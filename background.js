@@ -1,0 +1,1376 @@
+'use strict';
+
+/**
+ * Service worker: owns all running jobs.
+ *
+ * One "job" == one tab. A job can auto-reload the tab, auto-click inside it,
+ * watch it for keywords, or any combination. Clicks go through the Chrome
+ * DevTools Protocol (Input.dispatchMouseEvent) so the page receives genuine
+ * input events with isTrusted === true, at real viewport coordinates.
+ */
+
+const SESSION_KEY = 'jobs';
+const RULES_KEY = 'rules';
+const ALERTS_KEY = 'alerts';
+const KEEPALIVE_MS = 20000;
+const HEARTBEAT_ALARM = 'mcr-heartbeat';
+const SCHEDULE_ALARM = 'mcr-schedule';
+const CDP_VERSION = '1.3';
+
+const DEFAULTS = {
+  // reloading
+  reloadEnabled: true,
+  intervalMode: 'fixed', // 'fixed' | 'random' | 'custom'
+  reloadInterval: 30,
+  reloadMin: 15,
+  reloadMax: 60,
+  customH: 0,
+  customM: 5,
+  customS: 0,
+  bypassCache: false,
+  visualTimer: false,
+
+  // when to give up
+  stopMode: 'never', // 'never' | 'count' | 'duration' | 'datetime'
+  maxReloads: 0,
+  stopAfterH: 0,
+  stopAfterM: 10,
+  stopAfterS: 0,
+  stopAt: '', // 'YYYY-MM-DDTHH:MM'
+
+  // clicking
+  clickEnabled: false,
+  clickMode: 'coords', // 'coords' | 'selector'
+  x: 100,
+  y: 100,
+  selector: '',
+  clickTrigger: 'interval', // 'interval' | 'afterLoad'
+  clickInterval: 10,
+  clickDelay: 2,
+  clickCount: 1,
+
+  // watching
+  monitorEnabled: false,
+  keywords: [],
+  matchType: 'text', // 'text' | 'regex' | 'selector'
+  monitorMode: 'found', // 'found' | 'lost' | 'changed'
+  monitorScope: '',
+  matchSource: 'visible', // 'visible' | 'html'
+  caseSensitive: false,
+  monitorInterval: 0, // 0 = only after each page load
+  skipRepeat: true,
+
+  // what a match does
+  alertNotify: true,
+  alertSound: true,
+  alertTone: 'chime',
+  alertVolume: 0.5,
+  alertRepeat: 2,
+  alertFocus: false,
+  alertHighlight: true,
+  stopOnMatch: true,
+  clickOnMatch: false,
+  webhookUrl: '',
+
+  // shared
+  jitter: 0,
+  humanMove: true,
+};
+
+/** @type {Map<number, object>} tabId -> live job (timers are not serialisable) */
+const jobs = new Map();
+/** Tabs where the user pressed Stop, so URL rules don't immediately restart. */
+const suppressed = new Set();
+/** Short-lived record so the popup can explain why a job ended. */
+const lastStopped = new Map();
+/** notificationId -> tabId, for click-through from a desktop notification. */
+const notifTabs = new Map();
+let keepaliveTimer = null;
+let badgeTimer = null;
+
+// ---------------------------------------------------------------- utilities
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const rand = (min, max) => min + Math.random() * (max - min);
+const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+const hms = (h, m, s) => (Number(h) || 0) * 3600 + (Number(m) || 0) * 60 + (Number(s) || 0);
+
+/** Interval in ms for one reload cycle, honouring the interval mode + jitter. */
+function reloadDelay(cfg) {
+  if (cfg.intervalMode === 'random') {
+    const lo = Math.min(cfg.reloadMin, cfg.reloadMax);
+    const hi = Math.max(cfg.reloadMin, cfg.reloadMax);
+    return Math.max(200, rand(lo, hi) * 1000);
+  }
+  if (cfg.intervalMode === 'custom') {
+    return jitterMs(hms(cfg.customH, cfg.customM, cfg.customS) || 1, cfg.jitter);
+  }
+  return jitterMs(cfg.reloadInterval, cfg.jitter);
+}
+
+/** Interval in ms, with ±jitter% applied. Never drops below 200ms. */
+function jitterMs(seconds, jitterPct) {
+  const base = Number(seconds) * 1000;
+  if (!jitterPct) return Math.max(200, base);
+  const factor = 1 + (Math.random() * 2 - 1) * (jitterPct / 100);
+  return Math.max(200, base * factor);
+}
+
+function normalise(cfg = {}) {
+  const out = { ...DEFAULTS, ...cfg };
+  out.reloadInterval = clamp(Number(out.reloadInterval) || 30, 0.5, 86400);
+  out.reloadMin = clamp(Number(out.reloadMin) || 15, 0.5, 86400);
+  out.reloadMax = clamp(Number(out.reloadMax) || 60, 0.5, 86400);
+  out.customH = clamp(Math.round(Number(out.customH) || 0), 0, 23);
+  out.customM = clamp(Math.round(Number(out.customM) || 0), 0, 59);
+  out.customS = clamp(Math.round(Number(out.customS) || 0), 0, 59);
+  out.stopAfterH = clamp(Math.round(Number(out.stopAfterH) || 0), 0, 99);
+  out.stopAfterM = clamp(Math.round(Number(out.stopAfterM) || 0), 0, 59);
+  out.stopAfterS = clamp(Math.round(Number(out.stopAfterS) || 0), 0, 59);
+  out.clickInterval = clamp(Number(out.clickInterval) || 10, 0.2, 86400);
+  out.clickDelay = clamp(Number(out.clickDelay) || 0, 0, 600);
+  out.clickCount = clamp(Math.round(Number(out.clickCount) || 1), 1, 10);
+  out.jitter = clamp(Number(out.jitter) || 0, 0, 90);
+  out.maxReloads = clamp(Math.round(Number(out.maxReloads) || 0), 0, 1e6);
+  out.monitorInterval = clamp(Number(out.monitorInterval) || 0, 0, 86400);
+  out.alertVolume = clamp(Number(out.alertVolume) ?? 0.5, 0, 1);
+  out.alertRepeat = clamp(Math.round(Number(out.alertRepeat) || 1), 1, 10);
+  out.x = Math.round(Number(out.x) || 0);
+  out.y = Math.round(Number(out.y) || 0);
+  out.selector = String(out.selector || '');
+  out.monitorScope = String(out.monitorScope || '');
+  out.webhookUrl = String(out.webhookUrl || '').trim();
+  out.keywords = (Array.isArray(out.keywords) ? out.keywords : String(out.keywords || '')
+    .split('\n')).map((k) => String(k).trim()).filter(Boolean);
+  return out;
+}
+
+// ------------------------------------------------------------ state / badge
+
+function snapshot() {
+  return [...jobs.values()]
+    .filter((j) => j.running)
+    .map((j) => ({
+      tabId: j.tabId,
+      cfg: j.cfg,
+      paused: j.paused,
+      reloads: j.reloads,
+      clicks: j.clicks,
+      matches: j.matches,
+      nextReloadAt: j.nextReloadAt,
+      nextClickAt: j.nextClickAt,
+      nextMonitorAt: j.nextMonitorAt,
+      deadlineAt: j.deadlineAt,
+      startedAt: j.startedAt,
+    }));
+}
+
+const save = () => chrome.storage.session.set({ [SESSION_KEY]: snapshot() });
+
+/** Soonest upcoming action, in ms from now, or null if nothing is scheduled. */
+function nextFireIn(job) {
+  const times = [job.nextReloadAt, job.nextClickAt, job.nextMonitorAt].filter(Boolean);
+  if (!times.length) return null;
+  return Math.max(0, Math.min(...times) - Date.now());
+}
+
+/** Badge text is capped at ~4 glyphs, so step the unit up as it grows. */
+function countdownLabel(ms) {
+  const s = Math.ceil(ms / 1000);
+  if (s < 60) return String(s);
+  if (s < 3600) return `${Math.ceil(s / 60)}m`;
+  return `${Math.ceil(s / 3600)}h`;
+}
+
+async function setBadgeRaw(tabId, text, color) {
+  try {
+    await chrome.action.setBadgeText({ tabId, text });
+    if (text) await chrome.action.setBadgeBackgroundColor({ tabId, color });
+  } catch {
+    /* tab is gone */
+  }
+}
+
+/** Live countdown on the toolbar icon, ticking once a second. */
+function paintBadges() {
+  for (const job of jobs.values()) {
+    if (!job.running) continue;
+    if (job.paused) {
+      setBadgeRaw(job.tabId, '❙❙', '#E0B15E');
+      continue;
+    }
+    // A fresh match outranks the countdown for a few seconds.
+    if (job.lastMatchAt && Date.now() - job.lastMatchAt < 10000) {
+      setBadgeRaw(job.tabId, '!', '#E2705A');
+      continue;
+    }
+    const ms = nextFireIn(job);
+    setBadgeRaw(job.tabId, ms == null ? 'ON' : countdownLabel(ms), '#FA966E');
+  }
+}
+
+function updateBadgeTicker() {
+  if (anyRunning() && !badgeTimer) {
+    badgeTimer = setInterval(paintBadges, 1000);
+    paintBadges();
+  } else if (!anyRunning() && badgeTimer) {
+    clearInterval(badgeTimer);
+    badgeTimer = null;
+  }
+}
+
+const anyRunning = () => [...jobs.values()].some((j) => j.running);
+
+/**
+ * MV3 kills an idle service worker after ~30s. Touching a chrome.* API resets
+ * that timer, so we ping while work is outstanding. chrome.alarms is the
+ * backstop that resurrects us if we get killed anyway.
+ */
+function updateKeepalive() {
+  if (anyRunning() && !keepaliveTimer) {
+    keepaliveTimer = setInterval(() => chrome.runtime.getPlatformInfo(), KEEPALIVE_MS);
+    chrome.alarms.create(HEARTBEAT_ALARM, { periodInMinutes: 0.5 });
+  } else if (!anyRunning() && keepaliveTimer) {
+    clearInterval(keepaliveTimer);
+    keepaliveTimer = null;
+    chrome.alarms.clear(HEARTBEAT_ALARM);
+  }
+  updateBadgeTicker();
+}
+
+// ------------------------------------------------------------------- debugger
+
+async function ensureAttached(job) {
+  if (job.attached) return;
+  try {
+    await chrome.debugger.attach({ tabId: job.tabId }, CDP_VERSION);
+  } catch (e) {
+    const msg = String(e?.message || e);
+    // Re-attaching to a target we already hold is not an error worth failing on.
+    if (!/already attached/i.test(msg)) throw new Error(msg);
+  }
+  job.attached = true;
+}
+
+async function detach(job) {
+  if (!job.attached) return;
+  job.attached = false;
+  try {
+    await chrome.debugger.detach({ tabId: job.tabId });
+  } catch {
+    /* already detached, or tab closed */
+  }
+}
+
+const cdp = (tabId, method, params) =>
+  chrome.debugger.sendCommand({ tabId }, method, params);
+
+// ---------------------------------------------------------------- the click
+
+/** Glide the pointer to (x, y) over a few frames so hover states fire. */
+async function moveTo(job, x, y) {
+  const from = job.mouse || { x, y };
+  const steps = job.cfg.humanMove ? Math.round(rand(6, 12)) : 1;
+
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    // ease-in-out so the pointer accelerates and settles
+    const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    const wobble = job.cfg.humanMove && i < steps ? rand(-1.5, 1.5) : 0;
+    await cdp(job.tabId, 'Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: Math.round(from.x + (x - from.x) * e + wobble),
+      y: Math.round(from.y + (y - from.y) * e + wobble),
+      button: 'none',
+      buttons: 0,
+      pointerType: 'mouse',
+    });
+    if (steps > 1) await sleep(rand(8, 20));
+  }
+  job.mouse = { x, y };
+}
+
+/** Resolve the click target to viewport CSS pixels. */
+async function resolvePoint(job, overrideSelector) {
+  const sel = (overrideSelector
+    ?? (job.cfg.clickMode === 'selector' ? job.cfg.selector : '')).trim();
+  if (!sel) return { x: job.cfg.x, y: job.cfg.y };
+
+  const [hit] = await chrome.scripting.executeScript({
+    target: { tabId: job.tabId },
+    func: (s) => {
+      let el;
+      try {
+        el = document.querySelector(s);
+      } catch {
+        return { error: 'Invalid selector' };
+      }
+      if (!el) return { error: 'Selector matched nothing' };
+      el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) return { error: 'Element has no size' };
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    },
+    args: [sel],
+  });
+
+  const res = hit?.result;
+  if (!res || res.error) throw new Error(res?.error || 'Could not locate element');
+  return { x: Math.round(res.x), y: Math.round(res.y) };
+}
+
+async function doClick(job, overrideSelector) {
+  await ensureAttached(job);
+
+  let pt = await resolvePoint(job, overrideSelector);
+  if (job.cfg.humanMove) {
+    pt = { x: pt.x + Math.round(rand(-2, 2)), y: pt.y + Math.round(rand(-2, 2)) };
+  }
+
+  await moveTo(job, pt.x, pt.y);
+  await sleep(rand(40, 90));
+
+  for (let i = 1; i <= job.cfg.clickCount; i++) {
+    const common = { x: pt.x, y: pt.y, button: 'left', clickCount: i, pointerType: 'mouse' };
+    await cdp(job.tabId, 'Input.dispatchMouseEvent', {
+      ...common, type: 'mousePressed', buttons: 1,
+    });
+    await sleep(rand(45, 110)); // dwell time of a real press
+    await cdp(job.tabId, 'Input.dispatchMouseEvent', {
+      ...common, type: 'mouseReleased', buttons: 0,
+    });
+    if (i < job.cfg.clickCount) await sleep(rand(60, 120));
+  }
+
+  job.clicks++;
+  job.lastClickAt = Date.now();
+  job.lastError = null;
+}
+
+// ------------------------------------------------------- on-page count-down
+
+/** Runs in the page: a small pill that counts itself down to `deadline`. */
+function overlayTimer(deadline, gone) {
+  const ID = '__mcr_timer';
+  let el = document.getElementById(ID);
+
+  if (gone) {
+    if (el) el.remove();
+    if (window.__mcrTick) clearInterval(window.__mcrTick);
+    return;
+  }
+
+  if (!el) {
+    el = document.createElement('div');
+    el.id = ID;
+    el.style.cssText = [
+      'position:fixed', 'right:14px', 'bottom:14px', 'z-index:2147483646',
+      'background:rgba(30,30,30,.92)', 'color:#FAE6D2',
+      'font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace',
+      'padding:7px 11px', 'border-radius:999px', 'pointer-events:none',
+      'box-shadow:0 4px 16px rgba(0,0,0,.35)', 'letter-spacing:.04em',
+    ].join(';');
+    document.documentElement.appendChild(el);
+  }
+
+  const paint = () => {
+    const left = Math.max(0, deadline - Date.now());
+    const s = Math.ceil(left / 1000);
+    el.textContent = s >= 60
+      ? `↻ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+      : `↻ ${s}s`;
+  };
+
+  if (window.__mcrTick) clearInterval(window.__mcrTick);
+  window.__mcrTick = setInterval(paint, 250);
+  paint();
+}
+
+function pushOverlay(job, remove = false) {
+  if (!job.cfg.visualTimer && !remove) return;
+  chrome.scripting.executeScript({
+    target: { tabId: job.tabId },
+    func: overlayTimer,
+    args: [job.nextReloadAt || 0, remove],
+  }).catch(() => {});
+}
+
+// -------------------------------------------------------------- page monitor
+
+/**
+ * Runs inside the page. Returns which keywords are present plus a cheap
+ * fingerprint of the watched region, which 'changed' mode compares between
+ * runs. Kept dependency-free because it is injected as a bare function.
+ */
+function scanPage(opts) {
+  const root = opts.scope ? document.querySelector(opts.scope) : document.body;
+  if (!root) return { error: `Monitor area not found: ${opts.scope}` };
+
+  const raw = opts.source === 'html' ? root.innerHTML : (root.innerText || '');
+  const hay = opts.caseSensitive ? raw : raw.toLowerCase();
+
+  const hits = [];
+  for (const kw of opts.keywords) {
+    let hit = false;
+    if (opts.matchType === 'selector') {
+      try {
+        hit = !!root.querySelector(kw);
+      } catch {
+        return { error: `Invalid selector: ${kw}` };
+      }
+    } else if (opts.matchType === 'regex') {
+      try {
+        hit = new RegExp(kw, opts.caseSensitive ? '' : 'i').test(raw);
+      } catch {
+        return { error: `Invalid regex: ${kw}` };
+      }
+    } else {
+      hit = hay.includes(opts.caseSensitive ? kw : kw.toLowerCase());
+    }
+    if (hit) hits.push(kw);
+  }
+
+  let fp = 0;
+  for (let i = 0; i < raw.length; i++) fp = (Math.imul(fp, 31) + raw.charCodeAt(i)) | 0;
+  return { hits, fingerprint: `${fp}:${raw.length}` };
+}
+
+/** Runs inside the page: ring the matched element so it is findable by eye. */
+function highlightMatch(opts) {
+  const root = opts.scope ? document.querySelector(opts.scope) : document.body;
+  if (!root) return false;
+
+  let el = null;
+  if (opts.matchType === 'selector') {
+    try {
+      el = root.querySelector(opts.keyword);
+    } catch {
+      return false;
+    }
+  } else {
+    const needle = opts.caseSensitive ? opts.keyword : opts.keyword.toLowerCase();
+    const re = opts.matchType === 'regex'
+      ? new RegExp(opts.keyword, opts.caseSensitive ? '' : 'i')
+      : null;
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const txt = opts.caseSensitive ? n.nodeValue : n.nodeValue.toLowerCase();
+      if (re ? re.test(n.nodeValue) : txt.includes(needle)) {
+        el = n.parentElement;
+        break;
+      }
+    }
+  }
+  if (!el) return false;
+
+  const prev = el.style.outline;
+  el.style.outline = '3px solid #FA966E';
+  el.style.outlineOffset = '2px';
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  setTimeout(() => { el.style.outline = prev; }, 8000);
+  return true;
+}
+
+async function ensureOffscreen() {
+  if (await chrome.offscreen.hasDocument()) return;
+  await chrome.offscreen.createDocument({
+    url: 'offscreen.html',
+    reasons: ['AUDIO_PLAYBACK'],
+    justification: 'Play an alert tone when a watched page matches.',
+  });
+}
+
+async function playAlert(cfg) {
+  try {
+    await ensureOffscreen();
+    await chrome.runtime.sendMessage({
+      type: 'playAlert',
+      tone: cfg.alertTone,
+      volume: cfg.alertVolume,
+      repeat: cfg.alertRepeat,
+    });
+  } catch (e) {
+    console.warn('alert sound failed:', e);
+  }
+}
+
+/** Silence any repeating tone and clear every outstanding notification. */
+async function killAlarm() {
+  try {
+    if (await chrome.offscreen.hasDocument()) await chrome.offscreen.closeDocument();
+  } catch { /* nothing playing */ }
+  const all = await chrome.notifications.getAll();
+  await Promise.all(Object.keys(all).map((id) => chrome.notifications.clear(id)));
+  notifTabs.clear();
+}
+
+const getAlerts = async () => (await chrome.storage.session.get(ALERTS_KEY))[ALERTS_KEY] || [];
+
+async function recordAlert(entry) {
+  const list = await getAlerts();
+  list.unshift(entry);
+  await chrome.storage.session.set({ [ALERTS_KEY]: list.slice(0, 30) });
+}
+
+/** Everything that happens when a watch condition is met. */
+async function fireAlert(job, hits, why) {
+  const cfg = job.cfg;
+  job.matches++;
+  job.lastMatchAt = Date.now();
+  job.lastMatch = hits.join(', ') || why;
+
+  let url = '';
+  let host = '';
+  try {
+    url = (await chrome.tabs.get(job.tabId)).url;
+    host = new URL(url).host;
+  } catch {
+    /* tab may have gone */
+  }
+
+  await recordAlert({
+    tabId: job.tabId, host, match: job.lastMatch, mode: why, at: job.lastMatchAt,
+  });
+  await setBadgeRaw(job.tabId, '!', '#E2705A');
+
+  if (cfg.alertHighlight && hits.length) {
+    chrome.scripting.executeScript({
+      target: { tabId: job.tabId },
+      func: highlightMatch,
+      args: [{
+        keyword: hits[0], matchType: cfg.matchType,
+        scope: cfg.monitorScope, caseSensitive: cfg.caseSensitive,
+      }],
+    }).catch(() => {});
+  }
+
+  if (cfg.alertSound) playAlert(cfg);
+
+  if (cfg.alertNotify) {
+    const id = `mcr-${job.tabId}-${Date.now()}`;
+    notifTabs.set(id, job.tabId);
+    chrome.notifications.create(id, {
+      type: 'basic',
+      iconUrl: 'icons/icon128.png',
+      title: why === 'changed' ? 'Page changed' : `Match: ${hits.join(', ')}`,
+      message: host ? `on ${host}` : 'Watched page triggered',
+      priority: 2,
+      requireInteraction: true,
+    }, () => void chrome.runtime.lastError);
+  }
+
+  if (cfg.webhookUrl) {
+    // Deliberately metadata only — the page's contents are never posted out.
+    fetch(cfg.webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        event: 'match', mode: why, matched: hits, host, url,
+        at: new Date(job.lastMatchAt).toISOString(),
+      }),
+    }).catch((e) => { job.lastError = `Webhook failed: ${e.message}`; });
+  }
+
+  if (cfg.alertFocus) {
+    try {
+      const tab = await chrome.tabs.get(job.tabId);
+      await chrome.tabs.update(job.tabId, { active: true });
+      await chrome.windows.update(tab.windowId, { focused: true });
+    } catch { /* tab may have gone */ }
+  }
+
+  if (cfg.clickOnMatch) {
+    try {
+      await doClick(job);
+    } catch (e) {
+      job.lastError = String(e?.message || e);
+    }
+  }
+
+  if (cfg.stopOnMatch) {
+    await stopJob(job.tabId, `Matched "${job.lastMatch}" — stopped`);
+  }
+}
+
+async function runMonitor(job) {
+  const cfg = job.cfg;
+  if (!cfg.monitorEnabled) return;
+  if (cfg.monitorMode !== 'changed' && !cfg.keywords.length) return;
+
+  const [res] = await chrome.scripting.executeScript({
+    target: { tabId: job.tabId },
+    func: scanPage,
+    args: [{
+      keywords: cfg.keywords, matchType: cfg.matchType, scope: cfg.monitorScope,
+      source: cfg.matchSource, caseSensitive: cfg.caseSensitive,
+    }],
+  });
+
+  const out = res?.result;
+  if (!out) throw new Error('Monitor could not read the page');
+  if (out.error) throw new Error(out.error);
+
+  job.lastScanAt = Date.now();
+
+  if (cfg.monitorMode === 'changed') {
+    const prev = job.fingerprint;
+    job.fingerprint = out.fingerprint;
+    // The very first scan only establishes a baseline.
+    if (prev !== undefined && prev !== out.fingerprint) {
+      await fireAlert(job, [], 'changed');
+    }
+    return;
+  }
+
+  const wantFound = cfg.monitorMode === 'found';
+
+  // skipRepeat mutes a keyword that has already been reported once, so a value
+  // that flickers in and out doesn't alert every time it returns.
+  const fresh = wantFound && cfg.skipRepeat
+    ? out.hits.filter((k) => !job.seen.has(k))
+    : out.hits;
+
+  const condition = wantFound ? fresh.length > 0 : out.hits.length === 0;
+
+  // Edge-triggered: alert on the transition, not on every scan while it holds.
+  if (condition && job.lastCondition !== true) {
+    job.lastCondition = true;
+    if (wantFound && cfg.skipRepeat) fresh.forEach((k) => job.seen.add(k));
+    await fireAlert(job, wantFound ? fresh : cfg.keywords, cfg.monitorMode);
+  } else if (!condition) {
+    job.lastCondition = false;
+  }
+}
+
+// ------------------------------------------------------------- scheduling
+
+function clearTimers(job) {
+  for (const key of ['reload', 'click', 'afterLoad', 'monitor', 'deadline']) {
+    if (job.timers[key]) {
+      clearTimeout(job.timers[key]);
+      job.timers[key] = null;
+    }
+  }
+}
+
+/**
+ * Next delay for a repeating action, anchored to when this one was *due*
+ * rather than to when it finished. Without this, however long the work took
+ * (a click glide is several hundred ms) silently gets added to every gap and
+ * "every 1s" drifts into "every 1.5s".
+ */
+function nextDelay(due, computeMs) {
+  return Math.max(200, computeMs() - (Date.now() - due));
+}
+
+function scheduleReload(job, explicitDelay) {
+  if (!job.running || job.paused || !job.cfg.reloadEnabled) return;
+  const delay = explicitDelay ?? reloadDelay(job.cfg);
+  const due = Date.now() + delay;
+  job.nextReloadAt = due;
+  pushOverlay(job);
+
+  job.timers.reload = setTimeout(async () => {
+    if (!job.running || job.paused) return;
+    try {
+      await chrome.tabs.reload(job.tabId, { bypassCache: job.cfg.bypassCache });
+      job.reloads++;
+    } catch {
+      return stopJob(job.tabId, 'Tab closed');
+    }
+    // A non-zero cap always applies, whichever stop condition is showing in the
+    // UI — if two limits are set, the first one reached wins.
+    if (job.cfg.maxReloads > 0 && job.reloads >= job.cfg.maxReloads) {
+      return stopJob(job.tabId, `Stopped after ${job.reloads} reloads`);
+    }
+    scheduleReload(job, nextDelay(due, () => reloadDelay(job.cfg)));
+    save();
+  }, delay);
+}
+
+function scheduleClick(job, explicitDelay) {
+  if (!job.running || job.paused || !job.cfg.clickEnabled) return;
+  if (job.cfg.clickTrigger !== 'interval') return;
+
+  const delay = explicitDelay ?? jitterMs(job.cfg.clickInterval, job.cfg.jitter);
+  const due = Date.now() + delay;
+  job.nextClickAt = due;
+
+  job.timers.click = setTimeout(async () => {
+    if (!job.running || job.paused) return;
+    try {
+      await doClick(job);
+    } catch (e) {
+      job.lastError = String(e?.message || e);
+    }
+    if (!job.running) return; // stopped while the click was in flight
+    scheduleClick(job, nextDelay(due, () => jitterMs(job.cfg.clickInterval, job.cfg.jitter)));
+    save();
+  }, delay);
+}
+
+function scheduleMonitor(job, explicitDelay) {
+  if (!job.running || job.paused || !job.cfg.monitorEnabled || !job.cfg.monitorInterval) return;
+
+  const delay = explicitDelay ?? jitterMs(job.cfg.monitorInterval, job.cfg.jitter);
+  const due = Date.now() + delay;
+  job.nextMonitorAt = due;
+
+  job.timers.monitor = setTimeout(async () => {
+    if (!job.running || job.paused) return;
+    try {
+      await runMonitor(job);
+    } catch (e) {
+      job.lastError = String(e?.message || e);
+    }
+    if (!job.running) return; // a match may have stopped us
+    scheduleMonitor(job, nextDelay(due, () => jitterMs(job.cfg.monitorInterval, job.cfg.jitter)));
+    save();
+  }, delay);
+}
+
+/** 'duration' and 'datetime' stop modes both reduce to one deadline timer. */
+function scheduleDeadline(job, explicitAt) {
+  const cfg = job.cfg;
+  let at = explicitAt;
+  if (at == null) {
+    if (cfg.stopMode === 'duration') {
+      const secs = hms(cfg.stopAfterH, cfg.stopAfterM, cfg.stopAfterS);
+      if (secs > 0) at = Date.now() + secs * 1000;
+    } else if (cfg.stopMode === 'datetime' && cfg.stopAt) {
+      const t = new Date(cfg.stopAt).getTime();
+      if (!Number.isNaN(t)) at = t;
+    }
+  }
+  if (!at) return;
+
+  job.deadlineAt = at;
+  const wait = Math.max(0, at - Date.now());
+  job.timers.deadline = setTimeout(() => {
+    if (job.running) stopJob(job.tabId, 'Countdown finished');
+  }, wait);
+}
+
+// -------------------------------------------------------------- job control
+
+async function startJob(tabId, rawCfg, { auto = false } = {}) {
+  await stopJob(tabId, null, { silent: true });
+
+  const cfg = normalise(rawCfg);
+  if (!cfg.reloadEnabled && !cfg.clickEnabled && !cfg.monitorEnabled) {
+    throw new Error('Enable auto-reload, auto-click, or the page monitor.');
+  }
+
+  const tab = await chrome.tabs.get(tabId);
+  if (/^(chrome|edge|about|devtools|chrome-extension|view-source):/i.test(tab.url || '')) {
+    throw new Error('Chrome blocks automation on internal pages. Open a normal http(s) page.');
+  }
+
+  const job = {
+    tabId,
+    cfg,
+    running: true,
+    paused: false,
+    auto,
+    reloads: 0,
+    clicks: 0,
+    matches: 0,
+    startedAt: Date.now(),
+    nextReloadAt: null,
+    nextClickAt: null,
+    nextMonitorAt: null,
+    deadlineAt: null,
+    lastClickAt: null,
+    lastMatchAt: null,
+    lastMatch: null,
+    lastError: null,
+    attached: false,
+    mouse: null,
+    fingerprint: undefined,
+    lastCondition: undefined,
+    seen: new Set(),
+    remaining: null,
+    timers: { reload: null, click: null, afterLoad: null, monitor: null, deadline: null },
+  };
+  jobs.set(tabId, job);
+  if (!auto) suppressed.delete(tabId);
+
+  if (cfg.clickEnabled || cfg.clickOnMatch) {
+    try {
+      await ensureAttached(job);
+    } catch (e) {
+      jobs.delete(tabId);
+      throw new Error(`Could not attach debugger: ${e.message}`);
+    }
+  }
+
+  scheduleReload(job);
+  scheduleClick(job);
+  scheduleMonitor(job);
+  scheduleDeadline(job);
+
+  // Establish the monitor baseline immediately rather than waiting a cycle.
+  if (cfg.monitorEnabled) {
+    runMonitor(job).catch((e) => { job.lastError = String(e?.message || e); });
+  }
+
+  updateKeepalive();
+  paintBadges();
+  await save();
+  return status(tabId);
+}
+
+async function stopJob(tabId, reason, { silent = false } = {}) {
+  const job = jobs.get(tabId);
+  if (!job) return;
+
+  job.running = false;
+  clearTimers(job);
+  pushOverlay(job, true);
+  await detach(job);
+  jobs.delete(tabId);
+
+  if (!silent) {
+    lastStopped.set(tabId, {
+      reason,
+      reloads: job.reloads,
+      clicks: job.clicks,
+      matches: job.matches,
+      lastMatch: job.lastMatch,
+      at: Date.now(),
+    });
+    // A match badge stays until the user looks at the popup.
+    await setBadgeRaw(tabId, job.matches > 0 ? '!' : '', '#E2705A');
+  }
+  updateKeepalive();
+  await save();
+}
+
+function pauseJob(tabId) {
+  const job = jobs.get(tabId);
+  if (!job || !job.running || job.paused) return false;
+  const now = Date.now();
+  job.remaining = {
+    reload: job.nextReloadAt ? Math.max(200, job.nextReloadAt - now) : null,
+    click: job.nextClickAt ? Math.max(200, job.nextClickAt - now) : null,
+    monitor: job.nextMonitorAt ? Math.max(200, job.nextMonitorAt - now) : null,
+    deadline: job.deadlineAt ? Math.max(0, job.deadlineAt - now) : null,
+  };
+  clearTimers(job);
+  job.paused = true;
+  job.nextReloadAt = job.nextClickAt = job.nextMonitorAt = null;
+  pushOverlay(job, true);
+  paintBadges();
+  save();
+  return true;
+}
+
+function resumeJob(tabId) {
+  const job = jobs.get(tabId);
+  if (!job || !job.running || !job.paused) return false;
+  job.paused = false;
+  const r = job.remaining || {};
+  scheduleReload(job, r.reload ?? undefined);
+  scheduleClick(job, r.click ?? undefined);
+  scheduleMonitor(job, r.monitor ?? undefined);
+  if (r.deadline) scheduleDeadline(job, Date.now() + r.deadline);
+  job.remaining = null;
+  paintBadges();
+  save();
+  return true;
+}
+
+function status(tabId) {
+  const job = jobs.get(tabId);
+  if (!job || !job.running) {
+    return { running: false, last: lastStopped.get(tabId) || null };
+  }
+  return {
+    running: true,
+    paused: job.paused,
+    cfg: job.cfg,
+    auto: job.auto,
+    reloads: job.reloads,
+    clicks: job.clicks,
+    matches: job.matches,
+    nextReloadIn: job.nextReloadAt ? Math.max(0, job.nextReloadAt - Date.now()) : null,
+    nextClickIn: job.nextClickAt ? Math.max(0, job.nextClickAt - Date.now()) : null,
+    nextMonitorIn: job.nextMonitorAt ? Math.max(0, job.nextMonitorAt - Date.now()) : null,
+    deadlineIn: job.deadlineAt ? Math.max(0, job.deadlineAt - Date.now()) : null,
+    lastMatch: job.lastMatch,
+    lastMatchAt: job.lastMatchAt,
+    lastError: job.lastError,
+    startedAt: job.startedAt,
+  };
+}
+
+async function allJobs() {
+  const out = [];
+  for (const job of jobs.values()) {
+    if (!job.running) continue;
+    let title = '';
+    let host = '';
+    try {
+      const t = await chrome.tabs.get(job.tabId);
+      title = t.title || '';
+      host = new URL(t.url).host;
+    } catch { /* gone */ }
+    out.push({
+      tabId: job.tabId, host, title, paused: job.paused,
+      reloads: job.reloads, clicks: job.clicks, matches: job.matches,
+      nextIn: nextFireIn(job), startedAt: job.startedAt,
+    });
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ profiles
+
+function originOf(url) {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+}
+
+async function loadProfile(url) {
+  const origin = originOf(url);
+  if (!origin) return { ...DEFAULTS };
+  const key = `profile:${origin}`;
+  const got = await chrome.storage.local.get(key);
+  return normalise(got[key] || {});
+}
+
+async function saveProfile(url, cfg) {
+  const origin = originOf(url);
+  if (!origin) return;
+  await chrome.storage.local.set({ [`profile:${origin}`]: normalise(cfg) });
+}
+
+// -------------------------------------------------------- URL auto-start rules
+
+const getRules = async () => (await chrome.storage.local.get(RULES_KEY))[RULES_KEY] || [];
+const setRules = (rules) => chrome.storage.local.set({ [RULES_KEY]: rules });
+
+/**
+ * Patterns match anywhere in the URL, with `*` standing for any run of
+ * characters. Deliberately unanchored: people type `example.com/queue*`, not
+ * `https://example.com/queue*`, and anchoring would quietly match nothing.
+ * A pattern with no wildcard therefore behaves as a plain substring test.
+ */
+function ruleMatches(rule, url) {
+  if (!rule || rule.enabled === false || !rule.pattern || !url) return false;
+  const p = rule.pattern.trim();
+  if (!p) return false;
+  const re = new RegExp(
+    p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*'), 'i');
+  return re.test(url);
+}
+
+/** A schedule of {days:[0-6], from:'HH:MM', to:'HH:MM'}; no schedule = always. */
+function scheduleOpen(sched, now = new Date()) {
+  if (!sched || !sched.enabled) return true;
+  if (Array.isArray(sched.days) && sched.days.length && !sched.days.includes(now.getDay())) {
+    return false;
+  }
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const parse = (t) => {
+    const [h, m] = String(t || '').split(':').map(Number);
+    return Number.isFinite(h) ? h * 60 + (m || 0) : null;
+  };
+  const from = parse(sched.from);
+  const to = parse(sched.to);
+  if (from == null || to == null) return true;
+  // A window like 22:00->06:00 wraps past midnight.
+  return from <= to ? mins >= from && mins < to : mins >= from || mins < to;
+}
+
+async function maybeAutoStart(tabId, url) {
+  if (jobs.has(tabId) || suppressed.has(tabId)) return;
+  if (!/^https?:/i.test(url || '')) return;
+
+  const rules = await getRules();
+  const rule = rules.find((r) => ruleMatches(r, url) && scheduleOpen(r.schedule));
+  if (!rule) return;
+
+  try {
+    await startJob(tabId, { ...rule.cfg }, { auto: true });
+  } catch (e) {
+    console.warn('auto-start failed:', e?.message || e);
+  }
+}
+
+/** Runs each minute: opens jobs whose window just began, closes those that ended. */
+async function sweepSchedules() {
+  const rules = await getRules();
+  if (!rules.some((r) => r.schedule?.enabled)) return;
+
+  for (const job of [...jobs.values()]) {
+    if (!job.auto) continue;
+    let url = '';
+    try {
+      url = (await chrome.tabs.get(job.tabId)).url;
+    } catch {
+      continue;
+    }
+    const rule = rules.find((r) => ruleMatches(r, url));
+    if (rule?.schedule?.enabled && !scheduleOpen(rule.schedule)) {
+      await stopJob(job.tabId, 'Outside the scheduled window');
+    }
+  }
+
+  for (const tab of await chrome.tabs.query({ url: ['http://*/*', 'https://*/*'] })) {
+    if (jobs.has(tab.id)) continue;
+    const rule = rules.find((r) => ruleMatches(r, tab.url) && r.schedule?.enabled);
+    if (rule && scheduleOpen(rule.schedule) && !suppressed.has(tab.id)) {
+      startJob(tab.id, { ...rule.cfg }, { auto: true }).catch(() => {});
+    }
+  }
+}
+
+// -------------------------------------------------------------- restoration
+
+async function restore() {
+  const got = await chrome.storage.session.get(SESSION_KEY);
+  const saved = got[SESSION_KEY] || [];
+  if (!saved.length) return;
+
+  for (const s of saved) {
+    if (jobs.has(s.tabId)) continue;
+    try {
+      await chrome.tabs.get(s.tabId);
+    } catch {
+      continue; // tab is gone
+    }
+
+    const job = {
+      tabId: s.tabId,
+      cfg: normalise(s.cfg),
+      running: true,
+      paused: !!s.paused,
+      auto: false,
+      reloads: s.reloads || 0,
+      clicks: s.clicks || 0,
+      matches: s.matches || 0,
+      startedAt: s.startedAt || Date.now(),
+      nextReloadAt: null,
+      nextClickAt: null,
+      nextMonitorAt: null,
+      deadlineAt: null,
+      lastClickAt: null,
+      lastMatchAt: null,
+      lastMatch: null,
+      lastError: null,
+      attached: false,
+      mouse: null,
+      fingerprint: undefined,
+      lastCondition: undefined,
+      seen: new Set(),
+      remaining: null,
+      timers: { reload: null, click: null, afterLoad: null, monitor: null, deadline: null },
+    };
+    jobs.set(s.tabId, job);
+
+    if (job.cfg.clickEnabled || job.cfg.clickOnMatch) {
+      try {
+        await ensureAttached(job);
+      } catch (e) {
+        job.lastError = String(e?.message || e);
+      }
+    }
+
+    // Resume mid-interval rather than restarting the countdown.
+    const remain = (at) => (at ? Math.max(200, at - Date.now()) : undefined);
+    if (!job.paused) {
+      scheduleReload(job, remain(s.nextReloadAt));
+      scheduleClick(job, remain(s.nextClickAt));
+      scheduleMonitor(job, remain(s.nextMonitorAt));
+    }
+    if (s.deadlineAt) scheduleDeadline(job, s.deadlineAt);
+  }
+  updateKeepalive();
+  paintBadges();
+}
+
+// --------------------------------------------------------------- listeners
+
+chrome.runtime.onStartup.addListener(restore);
+chrome.runtime.onInstalled.addListener(restore);
+chrome.alarms.create(SCHEDULE_ALARM, { periodInMinutes: 1 });
+restore();
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === HEARTBEAT_ALARM) restore();
+  if (alarm.name === SCHEDULE_ALARM) sweepSchedules();
+});
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  if (jobs.has(tabId)) stopJob(tabId, 'Tab closed', { silent: true });
+  lastStopped.delete(tabId);
+  suppressed.delete(tabId);
+});
+
+chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
+  if (info.status !== 'complete') return;
+
+  const job = jobs.get(tabId);
+  if (!job || !job.running) {
+    // Navigating somewhere no rule covers re-arms auto-start for this tab.
+    if (info.url && suppressed.has(tabId)) {
+      const rules = await getRules();
+      if (!rules.some((r) => ruleMatches(r, tab.url))) suppressed.delete(tabId);
+    }
+    return maybeAutoStart(tabId, tab.url);
+  }
+
+  job.mouse = null; // pointer position is meaningless on a fresh document
+  pushOverlay(job); // the overlay died with the old document
+
+  if (job.cfg.clickEnabled && job.cfg.clickTrigger === 'afterLoad') {
+    if (job.timers.afterLoad) clearTimeout(job.timers.afterLoad);
+    job.timers.afterLoad = setTimeout(async () => {
+      if (!job.running || job.paused) return;
+      try {
+        await doClick(job);
+      } catch (e) {
+        job.lastError = String(e?.message || e);
+      }
+      save();
+    }, job.cfg.clickDelay * 1000);
+  }
+
+  if (job.cfg.monitorEnabled && !job.paused) {
+    try {
+      await runMonitor(job);
+    } catch (e) {
+      job.lastError = String(e?.message || e);
+    }
+  }
+});
+
+// User hit "Cancel" on the "Chrome is being debugged" bar, or DevTools opened.
+function handleDebuggerDetach(source, reason) {
+  const job = source.tabId != null && jobs.get(source.tabId);
+  if (!job) return;
+  job.attached = false; // it's already gone; don't try to detach it again
+  if (job.cfg.clickEnabled || job.cfg.clickOnMatch) {
+    stopJob(job.tabId, `Debugger detached (${reason}) — clicking stopped`);
+  }
+}
+
+chrome.debugger.onDetach.addListener(handleDebuggerDetach);
+
+chrome.notifications.onClicked.addListener((id) => {
+  const tabId = notifTabs.get(id);
+  if (tabId == null) return;
+  chrome.tabs.get(tabId).then((t) => {
+    chrome.tabs.update(tabId, { active: true });
+    chrome.windows.update(t.windowId, { focused: true });
+  }).catch(() => {});
+  chrome.notifications.clear(id);
+  notifTabs.delete(id);
+});
+
+chrome.notifications.onClosed.addListener((id) => notifTabs.delete(id));
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  (async () => {
+    try {
+      switch (msg?.type) {
+        case 'status':
+          sendResponse({ ok: true, data: status(msg.tabId) });
+          break;
+
+        case 'start': {
+          const data = await startJob(msg.tabId, msg.cfg);
+          const tab = await chrome.tabs.get(msg.tabId);
+          await saveProfile(tab.url, msg.cfg);
+          sendResponse({ ok: true, data });
+          break;
+        }
+
+        case 'stop':
+          suppressed.add(msg.tabId);
+          await stopJob(msg.tabId, 'Stopped manually');
+          sendResponse({ ok: true, data: status(msg.tabId) });
+          break;
+
+        case 'pause':
+          sendResponse({ ok: pauseJob(msg.tabId), data: status(msg.tabId) });
+          break;
+
+        case 'resume':
+          sendResponse({ ok: resumeJob(msg.tabId), data: status(msg.tabId) });
+          break;
+
+        case 'stopAll':
+          for (const id of [...jobs.keys()]) {
+            suppressed.add(id);
+            await stopJob(id, 'Stopped all');
+          }
+          sendResponse({ ok: true });
+          break;
+
+        case 'listJobs':
+          sendResponse({ ok: true, data: await allJobs() });
+          break;
+
+        case 'listAlerts':
+          sendResponse({ ok: true, data: await getAlerts() });
+          break;
+
+        case 'clearAlerts':
+          await chrome.storage.session.set({ [ALERTS_KEY]: [] });
+          sendResponse({ ok: true, data: [] });
+          break;
+
+        case 'killAlarm':
+          await killAlarm();
+          sendResponse({ ok: true });
+          break;
+
+        case 'testClick': {
+          const cfg = normalise(msg.cfg);
+          let job = jobs.get(msg.tabId);
+          const temporary = !job;
+          if (temporary) {
+            job = {
+              tabId: msg.tabId, cfg, running: false, clicks: 0,
+              attached: false, mouse: null, timers: {},
+            };
+          } else {
+            job.cfg = cfg;
+          }
+          await doClick(job);
+          if (temporary) await detach(job);
+          sendResponse({ ok: true });
+          break;
+        }
+
+        case 'testMonitor': {
+          const cfg = normalise(msg.cfg);
+          const [res] = await chrome.scripting.executeScript({
+            target: { tabId: msg.tabId },
+            func: scanPage,
+            args: [{
+              keywords: cfg.keywords, matchType: cfg.matchType,
+              scope: cfg.monitorScope, source: cfg.matchSource,
+              caseSensitive: cfg.caseSensitive,
+            }],
+          });
+          const out = res?.result || {};
+          if (out.error) throw new Error(out.error);
+          sendResponse({ ok: true, data: { hits: out.hits || [] } });
+          break;
+        }
+
+        case 'testAlert':
+          await playAlert(normalise(msg.cfg));
+          sendResponse({ ok: true });
+          break;
+
+        case 'testWebhook': {
+          const url = String(msg.url || '').trim();
+          if (!url) throw new Error('No webhook URL set');
+          const r = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ event: 'test', at: new Date().toISOString() }),
+          });
+          sendResponse({ ok: true, data: { status: r.status } });
+          break;
+        }
+
+        case 'pick':
+          // picker.js is injected as a file and can't take arguments, so leave
+          // the destination field in the isolated world for it to read.
+          await chrome.scripting.executeScript({
+            target: { tabId: msg.tabId },
+            func: (f) => { window.__mcrPickField = f; },
+            args: [msg.forField || 'click'],
+          });
+          await chrome.scripting.executeScript({
+            target: { tabId: msg.tabId },
+            files: ['picker.js'],
+          });
+          sendResponse({ ok: true });
+          break;
+
+        case 'picked': {
+          // Sent by picker.js from the content script context.
+          const tabId = sender.tab?.id;
+          if (tabId != null) {
+            const tab = await chrome.tabs.get(tabId);
+            const cfg = await loadProfile(tab.url);
+            if (msg.forField === 'monitorScope') {
+              if (msg.selector) cfg.monitorScope = msg.selector;
+            } else {
+              cfg.x = msg.x;
+              cfg.y = msg.y;
+              if (msg.selector) cfg.selector = msg.selector;
+            }
+            await saveProfile(tab.url, cfg);
+            const job = jobs.get(tabId);
+            if (job) Object.assign(job.cfg, { x: msg.x, y: msg.y });
+          }
+          sendResponse({ ok: true });
+          break;
+        }
+
+        case 'loadProfile': {
+          const tab = await chrome.tabs.get(msg.tabId);
+          sendResponse({ ok: true, data: await loadProfile(tab.url), url: tab.url });
+          break;
+        }
+
+        case 'saveProfile': {
+          const tab = await chrome.tabs.get(msg.tabId);
+          await saveProfile(tab.url, msg.cfg);
+          sendResponse({ ok: true });
+          break;
+        }
+
+        case 'getRules':
+          sendResponse({ ok: true, data: await getRules() });
+          break;
+
+        case 'addRule': {
+          const rules = await getRules();
+          rules.push({
+            id: `r${Date.now()}`,
+            pattern: String(msg.pattern || '').trim(),
+            enabled: true,
+            schedule: msg.schedule || null,
+            cfg: normalise(msg.cfg),
+          });
+          await setRules(rules);
+          sendResponse({ ok: true, data: rules });
+          break;
+        }
+
+        case 'updateRule': {
+          const rules = await getRules();
+          const r = rules.find((x) => x.id === msg.id);
+          if (r) Object.assign(r, msg.patch || {});
+          await setRules(rules);
+          sendResponse({ ok: true, data: rules });
+          break;
+        }
+
+        case 'deleteRule': {
+          const rules = (await getRules()).filter((x) => x.id !== msg.id);
+          await setRules(rules);
+          sendResponse({ ok: true, data: rules });
+          break;
+        }
+
+        default:
+          sendResponse({ ok: false, error: `Unknown message: ${msg?.type}` });
+      }
+    } catch (e) {
+      sendResponse({ ok: false, error: String(e?.message || e) });
+    }
+  })();
+  return true; // response is async
+});

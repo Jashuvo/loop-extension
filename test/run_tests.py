@@ -1,0 +1,978 @@
+#!/usr/bin/env python3
+"""
+End-to-end tests for the Mouse Clicker & Tab Reloader extension.
+
+Drives a real, throwaway Chrome over CDP: side-loads the unpacked extension,
+exercises the popup UI, the picker overlay, the message layer and the service
+worker, and asserts against what the page and the HTTP server actually saw.
+
+    pip install websocket-client
+    python3 test/run_tests.py
+
+Nothing here touches your normal Chrome profile.
+"""
+import base64, json, os, re, shutil, sys, tempfile, time, urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cdp import Browser, WsTarget, find_target, targets  # noqa: E402
+import server as fixture_server  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+EXT = os.path.dirname(HERE)
+PORT = 9333
+HTTP_PORT = 8765
+SITE = f"http://127.0.0.1:{HTTP_PORT}/"
+PROFILE = os.path.join(tempfile.gettempdir(), "mcr-test-profile")
+
+GREEN, RED, DIM, OFF = "\033[32m", "\033[31m", "\033[2m", "\033[0m"
+results = []
+_suite = ""
+
+
+def suite(name):
+    global _suite
+    _suite = name
+    print(f"\n{DIM}== {name} =={OFF}")
+
+
+def check(cond, msg):
+    cond = bool(cond)
+    print(f"  {GREEN}PASS{OFF}  {msg}" if cond else f"  {RED}FAIL{OFF}  {msg}")
+    results.append((cond, _suite, msg))
+    return cond
+
+
+def info(msg):
+    print(f"        {DIM}{msg}{OFF}")
+
+
+def http_json(path):
+    with urllib.request.urlopen(SITE.rstrip("/") + path) as f:
+        return json.load(f)
+
+
+# --------------------------------------------------------------- bootstrap
+
+fixture_server.serve(HTTP_PORT)
+shutil.rmtree(PROFILE, ignore_errors=True)
+
+suite("bootstrap")
+br = Browser([
+    f"--user-data-dir={PROFILE}",
+    "--enable-unsafe-extension-debugging",
+    "--no-first-run", "--no-default-browser-check", "--disable-sync",
+    "--window-size=1200,900",
+    SITE,
+], PORT)
+info(br.send("Browser.getVersion")["product"])
+
+ext_id = br.send("Extensions.loadUnpacked", {"path": EXT})["id"]
+check(bool(ext_id), f"extension side-loaded ({ext_id})")
+
+sw_t = find_target(PORT, lambda t: t["type"] == "service_worker" and ext_id in t["url"], 20)
+if not check(bool(sw_t), "service worker started"):
+    br.kill(); sys.exit(1)
+
+sw = WsTarget(sw_t["webSocketDebuggerUrl"])
+sw.send("Runtime.enable")
+sw.send("Log.enable")
+sw.drain(0.5)
+
+
+def worker_errors():
+    sw.drain(0.2)
+    return [e for e in sw.events
+            if e.get("method") == "Runtime.exceptionThrown"
+            or (e.get("method") == "Log.entryAdded"
+                and e["params"]["entry"].get("level") == "error")]
+
+
+check(not worker_errors(), "worker loaded with no errors or exceptions")
+
+page_t = find_target(PORT, lambda t: t["type"] == "page" and t["url"].startswith(SITE), 10)
+page = WsTarget(page_t["webSocketDebuggerUrl"])
+page.send("Runtime.enable")
+tab_id = sw.evaluate(f"chrome.tabs.query({{url:'{SITE}*'}}).then(t=>t[0].id)")
+check(isinstance(tab_id, int), f"extension sees the tab (id {tab_id})")
+
+
+# ------------------------------------------------------------------ helpers
+
+def repage():
+    """Reconnect to the fixture tab after a reload swapped its execution context."""
+    global page
+    t = find_target(PORT, lambda x: x["id"] == page_t["id"], 10)
+    page = WsTarget(t["webSocketDebuggerUrl"])
+    page.send("Runtime.enable")
+    return page
+
+
+def stats():
+    for _ in range(3):
+        try:
+            return page.evaluate("window.__stats()")
+        except Exception:
+            repage()
+            time.sleep(0.3)
+    raise RuntimeError("page unreachable")
+
+
+def start(cfg):
+    return sw.evaluate(f"startJob({tab_id}, {json.dumps(cfg)})"
+                       ".then(()=>'ok').catch(e=>'ERR: '+e.message)")
+
+
+def stop(tid=None):
+    return sw.evaluate(f"stopJob({tid or tab_id}, 'test').then(()=>'stopped')")
+
+
+def job_status(tid=None):
+    return json.loads(sw.evaluate(f"JSON.stringify(status({tid or tab_id}))"))
+
+
+def reset_page():
+    page.evaluate("window.__reset()")
+    page.send("Page.reload")
+    time.sleep(1.2)
+    repage()
+
+
+# chrome.action.openPopup() refuses unless Chrome is the OS-frontmost app,
+# which a headless-ish test run can't rely on without hijacking the user's
+# focus. Load popup.html as a tab instead and stub only the active-tab lookup;
+# the popup's DOM, its message layer and the background worker are all real.
+POPUP_STUB = """
+(() => {
+  const bind = () => {
+    const real = chrome.tabs.query.bind(chrome.tabs);
+    chrome.tabs.query = (q) => (q && q.active && q.currentWindow)
+      ? chrome.tabs.get(%d).then((t) => [t])
+      : real(q);
+  };
+  if (window.chrome && chrome.tabs) bind();
+  else document.addEventListener('readystatechange', bind, { once: true });
+})();
+"""
+popup_tab = None
+
+
+def open_popup():
+    global popup_tab
+    close_popup()
+    popup_tab = sw.evaluate(
+        f"chrome.tabs.create({{url:'chrome-extension://{ext_id}/popup.html',"
+        "active:false}).then(t=>t.id)")
+    t = find_target(PORT, lambda x: x["type"] == "page" and "popup.html" in x["url"], 10)
+    if not t:
+        return None
+    p = WsTarget(t["webSocketDebuggerUrl"])
+    p.send("Page.enable")
+    p.send("Runtime.enable")
+    # Install the stub, then reload so it lands before popup.js runs.
+    p.send("Page.addScriptToEvaluateOnNewDocument", {"source": POPUP_STUB % tab_id})
+    p.send("Page.reload")
+    time.sleep(1.4)  # popup.js loads the profile and starts its status poll
+    return p
+
+
+def close_popup():
+    global popup_tab
+    if popup_tab is not None:
+        sw.evaluate(f"chrome.tabs.remove({popup_tab}).then(()=>'ok').catch(()=>'gone')")
+        popup_tab = None
+        time.sleep(0.3)
+
+
+def overlay_count():
+    """The picker's host element, seen from the page. The picker's own
+    re-entry guard lives in the isolated world and is invisible from here."""
+    return page.evaluate(
+        "document.querySelectorAll('div[style*=\"2147483647\"]').length")
+
+
+# Segmented controls are <div data-group="key"><button data-v="value">.
+SEG_GROUPS = ["intervalMode", "stopMode", "clickMode", "clickTrigger",
+              "monitorMode", "matchType", "matchSource"]
+
+POPUP_SET = """
+(() => {
+  const groups = %s;
+  const set = (id, v) => {
+    const el = document.getElementById(id);
+    if (!el) throw new Error('no such field: ' + id);
+    if (el.type === 'checkbox') el.checked = v; else el.value = v;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  for (const [k, v] of Object.entries(%s)) {
+    if (groups.includes(k)) {
+      const b = document.querySelector(`[data-group="${k}"] .segb[data-v="${v}"]`);
+      if (!b) throw new Error('no such option: ' + k + '=' + v);
+      b.click();
+    } else set(k, v);
+  }
+  return 'set';
+})()
+"""
+
+
+def popup_set(pop, cfg):
+    return pop.evaluate(POPUP_SET % (json.dumps(SEG_GROUPS), json.dumps(cfg)))
+
+
+def seg_on(pop, group, value):
+    return pop.evaluate(
+        f"document.querySelector('[data-group=\"{group}\"] "
+        f".segb[data-v=\"{value}\"]').classList.contains('on')")
+
+
+# ------------------------------------------------------ 1. popup UI drives it
+
+suite("1. popup UI")
+reset_page()
+btn = page.evaluate("window.__rect('#btn')")
+far = page.evaluate("window.__rect('#far')")
+info(f"#btn at {btn}, #far at {far}")
+
+pop = open_popup()
+if check(pop is not None, "popup opened and attached"):
+    host = pop.evaluate("document.getElementById('host').textContent")
+    check(host == f"127.0.0.1:{HTTP_PORT}", f"popup shows the tab's host ({host})")
+    check(pop.evaluate("document.getElementById('toggle').textContent") == "Start",
+          "button reads Start when idle")
+    check(pop.evaluate("document.getElementById('stats').classList.contains('hidden')"),
+          "stats hidden when idle")
+
+    popup_set(pop, {
+        "reloadEnabled": False, "clickEnabled": True, "clickMode": "coords",
+        "x": btn["x"], "y": btn["y"], "clickTrigger": "interval",
+        "clickInterval": 1, "clickCount": 1, "jitter": 0, "humanMove": True,
+    })
+    check(pop.evaluate("document.getElementById('coordsFields').classList.contains('hidden')") is False,
+          "coordinate fields shown in coords mode")
+    check(pop.evaluate("document.getElementById('selectorFields').classList.contains('hidden')"),
+          "selector field hidden in coords mode")
+
+    pop.evaluate("document.getElementById('toggle').click()")
+    time.sleep(1.0)
+    st = job_status()
+    check(st["running"] is True, "clicking Start in the popup started the job")
+    check(st["cfg"]["x"] == btn["x"] and st["cfg"]["clickInterval"] == 1,
+          "popup form values reached the job config")
+    check(pop.evaluate("document.getElementById('toggle').textContent") == "Stop",
+          "button flips to Stop")
+    check(pop.evaluate("document.getElementById('stats').classList.contains('hidden')") is False,
+          "stats row appears while running")
+    check(pop.evaluate("document.getElementById('reloadInterval').disabled") is True,
+          "inputs lock while running")
+
+    time.sleep(2.5)
+    live = pop.evaluate("document.getElementById('statClicks').textContent")
+    check(int(live) >= 2, f"popup shows a live click count ({live})")
+
+    pop.evaluate("document.getElementById('toggle').click()")
+    time.sleep(0.8)
+    check(job_status()["running"] is False, "clicking Stop in the popup stopped the job")
+    check(pop.evaluate("document.getElementById('reloadInterval').disabled") is False,
+          "inputs unlock after stopping")
+close_popup()
+
+# ------------------------------------------------------- 2. profile memory
+
+suite("2. per-origin profile")
+pop = open_popup()
+if check(pop is not None, "popup reopened"):
+    check(pop.evaluate("document.getElementById('x').value") == str(btn["x"]),
+          "coordinates persisted across popup close/reopen")
+    check(pop.evaluate("document.getElementById('clickInterval').value") == "1",
+          "interval persisted")
+    check(seg_on(pop, "clickMode", "coords"), "click mode persisted")
+close_popup()
+
+# ------------------------------------------------------------- 3. the picker
+
+suite("3. coordinate picker")
+r = sw.evaluate(f"chrome.scripting.executeScript({{target:{{tabId:{tab_id}}},files:['picker.js']}})"
+                ".then(()=>'injected').catch(e=>e.message)")
+check(r == "injected", f"picker injects into the page: {r}")
+time.sleep(0.5)
+check(overlay_count() == 1, "overlay is in the DOM at top z-index")
+
+sw.evaluate(f"chrome.scripting.executeScript({{target:{{tabId:{tab_id}}},files:['picker.js']}})")
+time.sleep(0.4)
+check(overlay_count() == 1, "re-injecting does not stack a second overlay")
+
+# Move to #far and click it: a real CDP click, exactly like a user picking.
+for ev, extra in (("mouseMoved", {"buttons": 0}),
+                  ("mousePressed", {"button": "left", "buttons": 1, "clickCount": 1}),
+                  ("mouseReleased", {"button": "left", "buttons": 0, "clickCount": 1})):
+    page.send("Input.dispatchMouseEvent", {"type": ev, "x": far["x"], "y": far["y"], **extra})
+    time.sleep(0.15)
+time.sleep(0.8)
+
+check(overlay_count() == 0, "overlay removes itself from the DOM after the pick")
+check(stats()["farClicks"] == 0, "the picking click was swallowed, not passed to the page")
+
+prof = json.loads(sw.evaluate(
+    f"chrome.storage.local.get('profile:{SITE.rstrip('/')}')"
+    f".then(o=>JSON.stringify(o['profile:{SITE.rstrip('/')}']||{{}}))"))
+check(prof.get("x") == far["x"] and prof.get("y") == far["y"],
+      f"picked coordinates saved to the profile ({prof.get('x')},{prof.get('y')})")
+check("far" in str(prof.get("selector", "")),
+      f"picker also captured a selector: {prof.get('selector')}")
+
+pop = open_popup()
+if pop:
+    check(pop.evaluate("document.getElementById('x').value") == str(far["x"]),
+          "reopened popup shows the freshly picked point")
+close_popup()
+
+# Escape must cancel without saving.
+sw.evaluate(f"chrome.scripting.executeScript({{target:{{tabId:{tab_id}}},files:['picker.js']}})")
+time.sleep(0.5)
+page.send("Input.dispatchKeyEvent", {"type": "keyDown", "key": "Escape", "code": "Escape",
+                                     "windowsVirtualKeyCode": 27})
+page.send("Input.dispatchKeyEvent", {"type": "keyUp", "key": "Escape", "code": "Escape",
+                                     "windowsVirtualKeyCode": 27})
+time.sleep(0.6)
+check(overlay_count() == 0, "Escape cancels the picker and removes the overlay")
+
+# ------------------------------------------------------- 4. trusted clicking
+
+suite("4. trusted mouse input")
+reset_page()
+start({"reloadEnabled": False, "clickEnabled": True, "clickMode": "coords",
+       "x": btn["x"], "y": btn["y"], "clickTrigger": "interval",
+       "clickInterval": 1, "clickCount": 1, "jitter": 0, "humanMove": True})
+time.sleep(3.4)
+s = stats()
+stop()
+info(f"clicks={s['clicks']} hovers={s['hovers']} last={s['last']}")
+check(s["clicks"] >= 3, f"fired on schedule ({s['clicks']} clicks in 3.4s at 1s)")
+check(s["last"]["isTrusted"] is True, "events are trusted (isTrusted: true)")
+check(s["last"]["pointerType"] == "mouse", "events report pointerType 'mouse'")
+check(s["last"]["button"] == 0, "left button")
+check(s["hovers"] >= 1, f"pointer glide triggers mouseover ({s['hovers']})")
+check(abs(s["last"]["x"] - btn["x"]) <= 4 and abs(s["last"]["y"] - btn["y"]) <= 4,
+      "lands within the humanise wobble of the target")
+
+gaps = [round((b - a) / 1000, 2) for a, b in zip(s["times"], s["times"][1:])]
+info(f"gaps: {gaps}")
+check(gaps and all(0.85 <= g <= 1.2 for g in gaps),
+      f"interval holds at ~1.0s despite click duration ({gaps})")
+
+suite("5. selector mode and multi-click")
+reset_page()
+start({"reloadEnabled": False, "clickEnabled": True, "clickMode": "selector",
+       "selector": "#btn", "clickTrigger": "interval", "clickInterval": 1,
+       "clickCount": 2, "jitter": 0, "humanMove": False})
+time.sleep(2.6)
+s = stats()
+stop()
+check(s["clicks"] >= 2, f"selector resolved and clicked ({s['clicks']})")
+check(s["maxDetail"] == 2, f"clickCount 2 produces detail==2 ({s['maxDetail']})")
+check(s["dbl"] >= 1, f"browser synthesised dblclick ({s['dbl']})")
+
+suite("6. jitter")
+reset_page()
+start({"reloadEnabled": False, "clickEnabled": True, "clickMode": "selector",
+       "selector": "#btn", "clickTrigger": "interval", "clickInterval": 1,
+       "clickCount": 1, "jitter": 50, "humanMove": False})
+time.sleep(6.5)
+s = stats()
+stop()
+gaps = [round((b - a) / 1000, 2) for a, b in zip(s["times"], s["times"][1:])]
+info(f"gaps: {gaps}")
+check(len(gaps) >= 3, f"enough samples ({len(gaps)})")
+if len(gaps) >= 3:
+    check(max(gaps) - min(gaps) > 0.15, f"intervals actually vary (spread {max(gaps)-min(gaps):.2f}s)")
+    check(all(0.4 <= g <= 1.7 for g in gaps), "jitter stays inside ±50% of 1s")
+
+# --------------------------------------------------------------- 7. reloading
+
+suite("7. reloading")
+reset_page()
+http_json("/__reset")
+base = stats()["loads"]
+start({"reloadEnabled": True, "reloadInterval": 1.2, "clickEnabled": False, "jitter": 0})
+time.sleep(4.3)
+stop()
+time.sleep(0.6)
+repage()
+got = stats()["loads"] - base
+check(got >= 2, f"tab reloads on the timer ({got} reloads)")
+check(http_json("/__state")["hits"] >= 2, "server actually served the reloads")
+
+suite("8. hard reload bypasses cache")
+http_json("/__reset")
+start({"reloadEnabled": True, "reloadInterval": 0.8, "bypassCache": False,
+       "clickEnabled": False, "jitter": 0, "maxReloads": 1})
+time.sleep(2.2)
+soft = http_json("/__state")["last_headers"].get("cache-control", "")
+http_json("/__reset")
+start({"reloadEnabled": True, "reloadInterval": 0.8, "bypassCache": True,
+       "clickEnabled": False, "jitter": 0, "maxReloads": 1})
+time.sleep(2.2)
+hard = http_json("/__state")["last_headers"].get("cache-control", "")
+info(f"soft reload sent Cache-Control: {soft!r}; hard sent {hard!r}")
+check("no-cache" in hard, "hard reload sends Cache-Control: no-cache")
+check("no-cache" not in soft, "normal reload does not")
+repage()
+
+suite("9. reload limit")
+repage()
+base = stats()["loads"]
+start({"reloadEnabled": True, "reloadInterval": 0.8, "clickEnabled": False,
+       "jitter": 0, "maxReloads": 2})
+time.sleep(4.0)
+st = job_status()
+repage()
+check(st["running"] is False, "job stops itself at the limit")
+check("2 reloads" in str(st.get("last", {}).get("reason")),
+      f"reason reported to the popup: {st.get('last', {}).get('reason')}")
+check(stats()["loads"] - base == 2, "stopped after exactly 2 reloads")
+
+suite("10. click after each load")
+reset_page()
+start({"reloadEnabled": True, "reloadInterval": 2, "clickEnabled": True,
+       "clickMode": "selector", "selector": "#btn", "clickTrigger": "afterLoad",
+       "clickDelay": 0.3, "clickCount": 1, "jitter": 0, "humanMove": False})
+time.sleep(6.5)
+stop()
+time.sleep(0.5)
+repage()
+s = stats()
+info(f"loads={s['loads']} clicks={s['clicks']}")
+check(s["loads"] >= 3, f"reloads happened ({s['loads']})")
+check(s["clicks"] >= 2, f"clicked once per load ({s['clicks']})")
+check(abs(s["loads"] - s["clicks"]) <= 2, "clicks track loads, no runaway")
+
+# ------------------------------------------------------------- 11. lifecycle
+
+suite("11. badge")
+start({"reloadEnabled": True, "reloadInterval": 30, "clickEnabled": False, "jitter": 0})
+badge = sw.evaluate(f"chrome.action.getBadgeText({{tabId:{tab_id}}})")
+check(re.fullmatch(r"\d+[mh]?", badge or ""),
+      f"badge shows a live countdown while running (got {badge!r})")
+time.sleep(2.2)
+badge2 = sw.evaluate(f"chrome.action.getBadgeText({{tabId:{tab_id}}})")
+check(badge2 != badge, f"countdown ticks down ({badge} -> {badge2})")
+stop()
+badge = sw.evaluate(f"chrome.action.getBadgeText({{tabId:{tab_id}}})")
+check(badge == "", f"badge clears on stop (got {badge!r})")
+
+suite("12. worker restart recovery")
+reset_page()
+start({"reloadEnabled": False, "clickEnabled": True, "clickMode": "selector",
+       "selector": "#btn", "clickTrigger": "interval", "clickInterval": 1,
+       "clickCount": 1, "jitter": 0, "humanMove": False})
+time.sleep(1.6)
+before = stats()["clicks"]
+# Simulate the worker being evicted: drop all in-memory state, keep only what
+# was persisted, then run the same restore() path a fresh worker runs.
+wiped = sw.evaluate(
+    "(async()=>{for(const j of jobs.values()) clearTimers(j); jobs.clear();"
+    " const n=jobs.size; await restore(); return JSON.stringify({after:jobs.size,wiped:n})})()")
+info(f"restore: {wiped}")
+check(json.loads(wiped)["after"] == 1, "job restored from session storage")
+time.sleep(2.5)
+after = stats()["clicks"]
+stop()
+check(after > before, f"restored job keeps clicking ({before} -> {after})")
+check(job_status()["running"] is False, "and can still be stopped afterwards")
+
+suite("13. debugger detached out from under us")
+reset_page()
+start({"reloadEnabled": True, "reloadInterval": 30, "clickEnabled": True,
+       "clickMode": "selector", "selector": "#btn", "clickTrigger": "interval",
+       "clickInterval": 1, "jitter": 0, "humanMove": False})
+check(job_status()["running"] is True, "click job running")
+# What Chrome delivers when the user hits Cancel on the "being debugged" bar.
+sw.evaluate(f"handleDebuggerDetach({{tabId:{tab_id}}}, 'canceled_by_user')")
+time.sleep(0.6)
+st = job_status()
+check(st["running"] is False, "job stops when the debugger is pulled")
+check("canceled_by_user" in str(st.get("last", {}).get("reason")),
+      f"reason surfaced to the popup: {st.get('last', {}).get('reason')}")
+before = stats()["clicks"]
+time.sleep(1.8)
+check(stats()["clicks"] == before, "no clicks keep firing after the detach")
+check(sw.evaluate("jobs.size") == 0, "job cleaned up, not left half-alive")
+check(not worker_errors(), "detach path raises no errors")
+
+# A reload-only job has no debugger, so a stray detach must not kill it.
+start({"reloadEnabled": True, "reloadInterval": 30, "clickEnabled": False, "jitter": 0})
+sw.evaluate(f"handleDebuggerDetach({{tabId:{tab_id}}}, 'target_closed')")
+time.sleep(0.4)
+check(job_status()["running"] is True, "reload-only job survives an unrelated detach")
+stop()
+
+suite("14. cleanup on tab close")
+new_tab = sw.evaluate(f"chrome.tabs.create({{url:'{SITE}',active:false}}).then(t=>t.id)")
+time.sleep(1.5)
+sw.evaluate(f"startJob({new_tab}, {json.dumps({'reloadEnabled': True, 'reloadInterval': 30, 'clickEnabled': True, 'clickMode': 'selector', 'selector': '#btn', 'clickInterval': 30})}).then(()=>'ok')")
+check(sw.evaluate(f"jobs.has({new_tab})"), "second tab has a running job")
+check(sw.evaluate("jobs.size") == 1, "one job tracked")
+sw.evaluate(f"chrome.tabs.remove({new_tab})")
+time.sleep(1.0)
+check(sw.evaluate(f"!jobs.has({new_tab})"), "closing the tab removes its job")
+check(sw.evaluate("jobs.size") == 0, "job map is empty again")
+check(not worker_errors(), "no errors raised by the tab-close path")
+
+suite("15. two tabs at once")
+reset_page()
+t2 = sw.evaluate(f"chrome.tabs.create({{url:'{SITE}',active:false}}).then(t=>t.id)")
+time.sleep(1.6)
+start({"reloadEnabled": False, "clickEnabled": True, "clickMode": "selector",
+       "selector": "#btn", "clickTrigger": "interval", "clickInterval": 1,
+       "clickCount": 1, "jitter": 0, "humanMove": False})
+sw.evaluate(f"startJob({t2}, {json.dumps({'reloadEnabled': True, 'reloadInterval': 1.2, 'clickEnabled': False, 'jitter': 0})}).then(()=>'ok')")
+check(sw.evaluate("jobs.size") == 2, "two independent jobs run side by side")
+time.sleep(5.0)  # wide enough that one slow cycle can't fail the assertion
+s1 = stats()
+t2_target = find_target(PORT, lambda x: x["type"] == "page" and x["url"].startswith(SITE)
+                        and x["id"] != page_t["id"], 5)
+p2 = WsTarget(t2_target["webSocketDebuggerUrl"])
+p2.send("Runtime.enable")
+s2 = p2.evaluate("window.__stats()")
+info(f"tab1 clicks={s1['clicks']} tab2 loads={s2['loads']}")
+check(s1["clicks"] >= 2, "tab 1 clicked on its own schedule")
+check(s2["loads"] >= 2, "tab 2 reloaded on its own schedule")
+check(s2["clicks"] == 0, "tab 2 got no clicks (its job is reload-only)")
+stop()
+stop(t2)
+sw.evaluate(f"chrome.tabs.remove({t2})")
+p2.close()
+
+# ------------------------------------------------------------ 15. bad input
+
+suite("16. error handling")
+r = sw.evaluate(f"startJob({tab_id}, {{reloadEnabled:false, clickEnabled:false}})"
+                ".then(()=>'no error').catch(e=>e.message)")
+check("Enable auto-reload" in str(r), f"empty config rejected: {r}")
+
+r = sw.evaluate(
+    "(async()=>{const j={tabId:%d,cfg:normalise({clickMode:'selector',selector:'#nope'}),"
+    "attached:false,mouse:null,timers:{},clicks:0};"
+    "try{await doClick(j);return 'no error'}catch(e){return e.message}"
+    "finally{await detach(j)}})()" % tab_id)
+check("matched nothing" in str(r), f"missing selector reports cleanly: {r}")
+
+r = sw.evaluate(
+    "(async()=>{const j={tabId:%d,cfg:normalise({clickMode:'selector',selector:'!!bad'}),"
+    "attached:false,mouse:null,timers:{},clicks:0};"
+    "try{await doClick(j);return 'no error'}catch(e){return e.message}"
+    "finally{await detach(j)}})()" % tab_id)
+check("Invalid selector" in str(r), f"malformed selector reports cleanly: {r}")
+
+chrome_tab = sw.evaluate("chrome.tabs.create({url:'chrome://version',active:false}).then(t=>t.id)")
+time.sleep(1.2)
+r = sw.evaluate(f"startJob({chrome_tab}, {{reloadEnabled:true,reloadInterval:5}})"
+                ".then(()=>'no error').catch(e=>e.message)")
+check("internal pages" in str(r), f"chrome:// page refused with a clear message: {r}")
+sw.evaluate(f"chrome.tabs.remove({chrome_tab})")
+
+n = json.loads(sw.evaluate(
+    "JSON.stringify(normalise({reloadInterval:-50,clickCount:99,jitter:400,clickDelay:-3}))"))
+check(n["reloadInterval"] == 0.5 and n["clickCount"] == 10
+      and n["jitter"] == 90 and n["clickDelay"] == 0,
+      f"out-of-range values clamped: {n['reloadInterval']}/{n['clickCount']}/{n['jitter']}/{n['clickDelay']}")
+
+# --------------------------------------------------------- 16. state hygiene
+
+suite("17. state hygiene")
+start({"reloadEnabled": True, "reloadInterval": 30, "clickEnabled": True,
+       "clickMode": "selector", "selector": "#btn", "clickInterval": 30, "jitter": 0})
+saved = json.loads(sw.evaluate("chrome.storage.session.get('jobs').then(o=>JSON.stringify(o.jobs||[]))"))
+check(len(saved) == 1, "running job written to session storage")
+check(sw.evaluate(f"!!jobs.get({tab_id}).attached"), "debugger attached while clicking")
+stop()
+saved = json.loads(sw.evaluate("chrome.storage.session.get('jobs').then(o=>JSON.stringify(o.jobs||[]))"))
+check(saved == [], "session storage cleared on stop")
+check(sw.evaluate("jobs.size") == 0, "job map emptied")
+
+# getTargets().attached would also count this harness's own CDP sessions, so
+# prove release by re-attaching -- that only succeeds if the extension let go.
+r = sw.evaluate(f"chrome.debugger.attach({{tabId:{tab_id}}},'1.3')"
+                f".then(()=>chrome.debugger.detach({{tabId:{tab_id}}})).then(()=>'released')"
+                ".catch(e=>e.message)")
+check(r == "released", f"debugger attachment released: {r}")
+
+check(sw.evaluate("[...jobs.values()].every(j=>!j.timers.reload && !j.timers.click)"),
+      "no timers left dangling")
+
+errs = worker_errors()
+check(not errs, "no errors or uncaught exceptions across the entire run")
+for e in errs[:5]:
+    info(json.dumps(e)[:240])
+
+# ------------------------------------------------------- 18. the page monitor
+
+MON = {"reloadEnabled": False, "clickEnabled": False, "monitorEnabled": True,
+       "monitorInterval": 1, "alertSound": False, "alertNotify": False,
+       "alertHighlight": False, "stopOnMatch": True, "jitter": 0}
+
+
+def set_status(text):
+    return page.evaluate(f"window.__setStatus({json.dumps(text)})")
+
+
+suite("18. watch — keyword found")
+reset_page()
+set_status("idle")
+start({**MON, "keywords": ["JACKPOT"], "monitorMode": "found"})
+time.sleep(1.6)
+check(job_status()["running"] is True, "keeps watching while the keyword is absent")
+set_status("JACKPOT is here")
+time.sleep(2.2)
+st = job_status()
+check(st["running"] is False, "stops once the keyword appears")
+check("JACKPOT" in str(st.get("last", {}).get("reason")),
+      f"reason names the match: {st.get('last', {}).get('reason')}")
+check(st.get("last", {}).get("matches") == 1, "counted exactly one match")
+check(sw.evaluate(f"chrome.action.getBadgeText({{tabId:{tab_id}}})") == "!",
+      "badge flips to the match marker")
+
+suite("19. watch — keyword lost")
+set_status("present")
+start({**MON, "keywords": ["present"], "monitorMode": "lost"})
+time.sleep(1.6)
+check(job_status()["running"] is True, "keeps watching while the keyword is still there")
+set_status("vanished")
+time.sleep(2.2)
+check(job_status()["running"] is False, "stops once the keyword disappears")
+
+suite("20. watch — any change, scoped")
+set_status("baseline")
+start({**MON, "monitorMode": "changed", "monitorScope": "#area"})
+time.sleep(2.2)
+check(job_status()["running"] is True, "a stable region does not trigger")
+page.evaluate("document.getElementById('outside').textContent = 'churn ' + Date.now()")
+time.sleep(2.2)
+check(job_status()["running"] is True, "changes outside the scope are ignored")
+set_status("mutated")
+time.sleep(2.2)
+check(job_status()["running"] is False, "a change inside the scope triggers")
+
+suite("21. match types and scoping")
+reset_page()  # suite 20 overwrote #outside; reload restores the original markup
+set_status("Order #4821 shipped")
+
+
+def scan(**opts):
+    """Run the extension's own scanPage in the fixture tab."""
+    o = {"keywords": [], "matchType": "text", "scope": "",
+         "source": "visible", "caseSensitive": False}
+    o.update(opts)
+    return json.loads(sw.evaluate(
+        "(async()=>JSON.stringify((await chrome.scripting.executeScript("
+        f"{{target:{{tabId:{tab_id}}},func:scanPage,args:[{json.dumps(o)}]}}"
+        "))[0].result))()"))
+
+
+r = scan(keywords=[r"#\d{4}"], matchType="regex")
+check(r.get("hits") == [r"#\d{4}"], f"regex matches the order number: {r.get('hits')}")
+
+r = scan(keywords=["order"], caseSensitive=True)
+check(r.get("hits") == [], "case-sensitive text match respects case")
+r = scan(keywords=["order"], caseSensitive=False)
+check(r.get("hits") == ["order"], "case-insensitive text match finds it")
+
+r = scan(keywords=["outside-the-area-marker"], scope="#area")
+check(r.get("hits") == [], "scope keeps the search inside the region")
+r = scan(keywords=["outside-the-area-marker"])
+check(r.get("hits") == ["outside-the-area-marker"], "and finds it without a scope")
+
+r = scan(keywords=["#status"], matchType="selector")
+check(r.get("hits") == ["#status"], "selector match type finds the element")
+
+r = scan(keywords=["("], matchType="regex")
+check("Invalid regex" in str(r.get("error")), f"bad regex reports cleanly: {r.get('error')}")
+
+r = scan(keywords=["x"], scope="#nope")
+check("Monitor area not found" in str(r.get("error")),
+      f"missing scope reports cleanly: {r.get('error')}")
+
+r = scan(keywords=["<span"], source="html")
+check(r.get("hits") == ["<span"], "HTML source mode sees markup")
+r = scan(keywords=["<span"], source="visible")
+check(r.get("hits") == [], "visible-text mode does not")
+
+suite("22. alert actions")
+reset_page()
+set_status("idle")
+start({**MON, "keywords": ["BOOM"], "monitorMode": "found",
+       "stopOnMatch": False, "alertNotify": True, "alertSound": True,
+       "alertHighlight": True, "skipRepeat": False})
+set_status("BOOM")
+time.sleep(2.5)
+st = job_status()
+check(st["running"] is True, "stopOnMatch off keeps the job alive")
+check(st["matches"] >= 1, f"match recorded ({st['matches']})")
+check(st["matches"] == 1, "edge-triggered: one alert, not one per scan")
+check(sw.evaluate("chrome.offscreen.hasDocument()") is True,
+      "offscreen document created to play the sound")
+notes = json.loads(sw.evaluate(
+    "chrome.notifications.getAll().then(o=>JSON.stringify(Object.keys(o)))"))
+check(len(notes) >= 1, f"desktop notification raised ({len(notes)})")
+check(page.evaluate("!!document.querySelector('[style*=\"outline\"]')"),
+      "match outlined in the page")
+set_status("quiet")
+time.sleep(1.6)
+set_status("BOOM again")
+time.sleep(1.8)
+check(job_status()["matches"] == 2, "re-arms after the condition clears")
+stop()
+
+# Same sequence with skipRepeat on must alert only once.
+reset_page()
+set_status("idle")
+start({**MON, "keywords": ["BOOM"], "monitorMode": "found",
+       "stopOnMatch": False, "skipRepeat": True})
+set_status("BOOM")
+time.sleep(1.8)
+check(job_status()["matches"] == 1, "skipRepeat: first sighting alerts")
+set_status("quiet")
+time.sleep(1.6)
+set_status("BOOM again")
+time.sleep(1.8)
+check(job_status()["matches"] == 1, "skipRepeat: the same keyword stays muted")
+stop()
+sw.evaluate("chrome.notifications.getAll().then(o=>Promise.all("
+            "Object.keys(o).map(k=>chrome.notifications.clear(k))))")
+
+# --------------------------------------------------------- 23. URL rules
+
+suite("23. URL auto-start rules")
+sw.evaluate("chrome.storage.local.set({rules: []})")
+r = json.loads(sw.evaluate(
+    f"chrome.storage.local.get('rules').then(o=>JSON.stringify(o.rules||[]))"))
+check(r == [], "rule list starts empty")
+
+rule_cfg = {"reloadEnabled": True, "reloadInterval": 30, "clickEnabled": False,
+            "monitorEnabled": False, "jitter": 0}
+sw.evaluate(
+    "(async()=>{const rs=await getRules();rs.push({id:'test1',pattern:'127.0.0.1:%d*',"
+    "enabled:true,cfg:normalise(%s)});await setRules(rs);return 'ok'})()"
+    % (HTTP_PORT, json.dumps(rule_cfg)))
+
+check(sw.evaluate(f"ruleMatches({{pattern:'127.0.0.1:{HTTP_PORT}*',enabled:true}},'{SITE}')")
+      is True, "wildcard pattern matches the URL")
+check(sw.evaluate("ruleMatches({pattern:'example.com',enabled:true},"
+                  "'https://sub.example.com/x')") is True,
+      "bare pattern matches as a substring")
+check(sw.evaluate("ruleMatches({pattern:'example.com',enabled:false},"
+                  "'https://example.com')") is False, "disabled rules never match")
+check(sw.evaluate(f"ruleMatches({{pattern:'other.test*',enabled:true}},'{SITE}')")
+      is False, "non-matching pattern stays out of the way")
+
+rule_tab = sw.evaluate(f"chrome.tabs.create({{url:'{SITE}',active:false}}).then(t=>t.id)")
+time.sleep(2.5)
+st = job_status(rule_tab)
+check(st["running"] is True, "a matching tab auto-starts on load")
+check(st.get("auto") is True, "job is flagged as rule-started")
+
+sw.evaluate(f"(async()=>{{suppressed.add({rule_tab});await stopJob({rule_tab},'manual');"
+            "return 'ok'})()")
+sw.evaluate(f"chrome.tabs.reload({rule_tab})")
+time.sleep(2.5)
+check(job_status(rule_tab)["running"] is False,
+      "a manual stop suppresses the rule for that tab")
+
+sw.evaluate(f"chrome.tabs.remove({rule_tab})")
+sw.evaluate("chrome.storage.local.set({rules: []})")
+time.sleep(0.5)
+check(not worker_errors(), "rule handling raises no errors")
+
+suite("24. random interval mode")
+reset_page()
+http_json("/__reset")
+start({"reloadEnabled": True, "intervalMode": "random", "reloadMin": 1,
+       "reloadMax": 2, "clickEnabled": False, "monitorEnabled": False, "jitter": 0})
+time.sleep(6.5)
+stop()
+hits = http_json("/__state")["hits"]
+info(f"server hits in 6.5s with a 1-2s random range: {hits}")
+check(3 <= hits <= 7, f"random range reloads at a plausible rate ({hits})")
+repage()
+
+suite("25. custom h:m:s interval")
+check(sw.evaluate("Math.round(reloadDelay(normalise("
+                  "{intervalMode:'custom',customH:0,customM:0,customS:3,jitter:0})))") == 3000,
+      "custom 0h 0m 3s resolves to 3000ms")
+check(sw.evaluate("Math.round(reloadDelay(normalise("
+                  "{intervalMode:'custom',customH:1,customM:2,customS:3,jitter:0})))")
+      == 3723000, "custom 1h 2m 3s resolves to 3723000ms")
+reset_page()
+http_json("/__reset")
+base = stats()["loads"]
+start({"reloadEnabled": True, "intervalMode": "custom", "customH": 0, "customM": 0,
+       "customS": 2, "clickEnabled": False, "monitorEnabled": False, "jitter": 0})
+time.sleep(5.0)
+stop()
+repage()
+got = stats()["loads"] - base
+check(got >= 2, f"custom interval actually drives reloads ({got})")
+
+suite("26. visual countdown overlay")
+reset_page()
+start({"reloadEnabled": True, "reloadInterval": 30, "visualTimer": True,
+       "clickEnabled": False, "monitorEnabled": False, "jitter": 0})
+time.sleep(1.2)
+check(page.evaluate("!!document.getElementById('__mcr_timer')"), "overlay appears on the page")
+txt1 = page.evaluate("document.getElementById('__mcr_timer').textContent")
+time.sleep(1.6)
+txt2 = page.evaluate("document.getElementById('__mcr_timer').textContent")
+info(f"overlay showed {txt1!r} then {txt2!r}")
+check(txt1 != txt2, "overlay counts down")
+stop()
+time.sleep(0.6)
+check(not page.evaluate("!!document.getElementById('__mcr_timer')"),
+      "overlay is removed when the job stops")
+
+reset_page()
+start({"reloadEnabled": True, "reloadInterval": 30, "visualTimer": False,
+       "clickEnabled": False, "monitorEnabled": False, "jitter": 0})
+time.sleep(1.0)
+check(not page.evaluate("!!document.getElementById('__mcr_timer')"),
+      "no overlay when the option is off")
+stop()
+
+suite("27. stop conditions")
+reset_page()
+start({"reloadEnabled": True, "reloadInterval": 10, "clickEnabled": False,
+       "monitorEnabled": False, "jitter": 0, "stopMode": "duration",
+       "stopAfterH": 0, "stopAfterM": 0, "stopAfterS": 3})
+st = job_status()
+check(st["running"] is True, "duration job starts")
+check(2000 < st["deadlineIn"] <= 3000, f"deadline reported ({st['deadlineIn']}ms)")
+time.sleep(4.0)
+st = job_status()
+check(st["running"] is False, "job stops when the duration elapses")
+check("Countdown finished" in str(st.get("last", {}).get("reason")),
+      f"reason: {st.get('last', {}).get('reason')}")
+
+at = sw.evaluate("(()=>{const d=new Date(Date.now()+3000);"
+                 "const p=n=>String(n).padStart(2,'0');"
+                 "return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}"
+                 "T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`})()")
+start({"reloadEnabled": True, "reloadInterval": 10, "clickEnabled": False,
+       "monitorEnabled": False, "jitter": 0, "stopMode": "datetime", "stopAt": at})
+check(job_status()["running"] is True, "datetime job starts")
+time.sleep(4.5)
+check(job_status()["running"] is False, "job stops at the wall-clock time")
+
+suite("28. pause and resume")
+reset_page()
+http_json("/__reset")
+start({"reloadEnabled": True, "reloadInterval": 1.2, "clickEnabled": False,
+       "monitorEnabled": False, "jitter": 0})
+time.sleep(2.6)
+check(sw.evaluate(f"pauseJob({tab_id})") is True, "pauseJob reports success")
+st = job_status()
+check(st["paused"] is True, "status reports paused")
+check(st["nextReloadIn"] is None, "no reload is scheduled while paused")
+mid = http_json("/__state")["hits"]
+time.sleep(3.0)
+check(http_json("/__state")["hits"] == mid, "no reloads happen while paused")
+check(sw.evaluate(f"chrome.action.getBadgeText({{tabId:{tab_id}}})") == "❙❙",
+      "badge shows the paused marker")
+check(sw.evaluate(f"resumeJob({tab_id})") is True, "resumeJob reports success")
+check(job_status()["paused"] is False, "status reports running again")
+time.sleep(3.0)
+check(http_json("/__state")["hits"] > mid, "reloads resume")
+stop()
+repage()
+
+suite("29. tabs panel data")
+reset_page()
+start({"reloadEnabled": True, "reloadInterval": 30, "clickEnabled": False,
+       "monitorEnabled": False, "jitter": 0})
+jl = json.loads(sw.evaluate("allJobs().then(j=>JSON.stringify(j))"))
+check(len(jl) == 1, f"listJobs reports the running job ({len(jl)})")
+check(jl[0]["host"] == f"127.0.0.1:{HTTP_PORT}", f"job carries its host ({jl[0]['host']})")
+check(jl[0]["nextIn"] is not None, "job reports time to next action")
+
+sw.evaluate("chrome.storage.session.set({alerts:[]})")
+set_status("PING")
+sw.evaluate(f"(async()=>{{const j=jobs.get({tab_id});"
+            "j.cfg.monitorEnabled=true;j.cfg.keywords=['PING'];j.cfg.monitorMode='found';"
+            "j.cfg.stopOnMatch=false;j.cfg.alertSound=false;j.cfg.alertNotify=false;"
+            "await runMonitor(j);return 'ok'})()")
+al = json.loads(sw.evaluate("getAlerts().then(a=>JSON.stringify(a))"))
+check(len(al) == 1 and al[0]["match"] == "PING", f"alert recorded for the tabs panel: {al}")
+sw.evaluate("chrome.storage.session.set({alerts:[]})")
+
+sw.evaluate("(async()=>{for(const id of [...jobs.keys()]) await stopJob(id,'all');return 'ok'})()")
+check(sw.evaluate("jobs.size") == 0, "stopAll clears every job")
+
+suite("30. schedules")
+S = "(d)=>scheduleOpen(d, new Date('2026-08-10T10:00:00'))"  # a Monday
+check(sw.evaluate(f"({S})(null)") is True, "no schedule means always open")
+check(sw.evaluate(f"({S})({{enabled:false,days:[3],from:'00:00',to:'01:00'}})") is True,
+      "a disabled schedule never blocks")
+check(sw.evaluate(f"({S})({{enabled:true,days:[1],from:'09:00',to:'17:00'}})") is True,
+      "inside the window on a selected day")
+check(sw.evaluate(f"({S})({{enabled:true,days:[1],from:'11:00',to:'17:00'}})") is False,
+      "before the window opens")
+check(sw.evaluate(f"({S})({{enabled:true,days:[2],from:'09:00',to:'17:00'}})") is False,
+      "wrong day of the week")
+check(sw.evaluate(f"({S})({{enabled:true,days:[],from:'09:00',to:'17:00'}})") is True,
+      "an empty day list means every day")
+check(sw.evaluate(f"({S})({{enabled:true,days:[1],from:'22:00',to:'11:00'}})") is True,
+      "a window that wraps past midnight still covers the morning")
+check(sw.evaluate(f"({S})({{enabled:true,days:[1],from:'22:00',to:'09:00'}})") is False,
+      "and correctly excludes the gap")
+
+suite("31. webhook alerts")
+http_json("/__reset")
+r = json.loads(sw.evaluate(
+    f"fetch('{SITE}__hook',{{method:'POST',headers:{{'Content-Type':'application/json'}},"
+    "body:JSON.stringify({event:'probe'})}).then(r=>JSON.stringify({s:r.status}))"))
+check(r["s"] == 200, "fixture accepts webhook posts")
+
+reset_page()
+set_status("idle")
+start({**MON, "keywords": ["HOOKME"], "monitorMode": "found", "stopOnMatch": True,
+       "webhookUrl": f"{SITE}__hook", "alertSound": False, "alertNotify": False})
+set_status("HOOKME now")
+time.sleep(2.5)
+hooks = http_json("/__state")["hooks"]
+posted = [h for h in hooks if h.get("event") == "match"]
+info(f"webhook payloads: {posted}")
+check(len(posted) == 1, f"one webhook fired on the match ({len(posted)})")
+if posted:
+    check(posted[0]["matched"] == ["HOOKME"], "payload names the matched keyword")
+    check(posted[0]["host"] == f"127.0.0.1:{HTTP_PORT}", "payload carries the host")
+    check("status" not in json.dumps(posted[0]), "payload carries no page contents")
+
+suite("32. silence alerts")
+sw.evaluate("chrome.notifications.create('mcr-test-x',{type:'basic',"
+            "iconUrl:'icons/icon128.png',title:'t',message:'m'})")
+time.sleep(0.6)
+await_n = json.loads(sw.evaluate(
+    "chrome.notifications.getAll().then(o=>JSON.stringify(Object.keys(o)))"))
+check(len(await_n) >= 1, "a notification is outstanding")
+sw.evaluate("killAlarm().then(()=>'ok')")
+time.sleep(0.6)
+after = json.loads(sw.evaluate(
+    "chrome.notifications.getAll().then(o=>JSON.stringify(Object.keys(o)))"))
+check(after == [], f"killAlarm clears every notification ({after})")
+check(sw.evaluate("chrome.offscreen.hasDocument()") is False,
+      "killAlarm tears down the audio document")
+
+# ------------------------------------------------------------------- report
+
+passed = sum(1 for ok, _, _ in results if ok)
+failed = [(s, m) for ok, s, m in results if not ok]
+print("\n" + "=" * 60)
+if failed:
+    print(f"{RED}{len(failed)} failed{OFF}, {passed} passed")
+    for s, m in failed:
+        print(f"  {RED}x{OFF} [{s}] {m}")
+else:
+    print(f"{GREEN}all {passed} checks passed{OFF}")
+print("=" * 60 + "\n")
+
+br.kill()
+shutil.rmtree(PROFILE, ignore_errors=True)
+sys.exit(1 if failed else 0)

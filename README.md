@@ -1,0 +1,177 @@
+# Mouse Clicker & Tab Reloader
+
+A Chrome MV3 extension that reloads a tab on a timer, fires **real mouse
+events** inside the page, watches pages for keywords, and alerts you when they
+turn up. Clicks are dispatched through the DevTools Protocol, so the page sees
+`isTrusted: true` events at genuine viewport coordinates, with pointer
+movement, press/release timing, and hover states along the way.
+
+Settings are per-tab while running, remembered per-origin between sessions, and
+can be attached to URL patterns that start themselves.
+
+The popup has four tabs: **Reload**, **Click**, **Watch**, **Rules**. A green
+dot on a tab means that section is armed.
+
+## Install
+
+1. Open `chrome://extensions`
+2. Turn on **Developer mode** (top right)
+3. **Load unpacked** → select this folder
+4. Pin the extension so the popup is one click away
+
+## Use
+
+Open the target page, click the toolbar icon.
+
+**Auto-reload tab** — **Fixed** reloads every N seconds; **Random** picks a
+fresh delay in a min–max range each cycle. `Stop after` caps the run; `0` runs
+until you stop it. `Hard reload` bypasses the cache. `Jitter` adds ±N% wobble
+to every interval in every section.
+
+**Auto-click in page** — pick a target two ways:
+
+- **Coordinates** — type X/Y, or hit **Pick…** and click the spot on the page.
+  The picker shows a crosshair and live coordinates; Esc or right-click cancels.
+  The popup closes while you pick (it has to — the page needs the click), then
+  reopen it and your point is filled in.
+- **CSS selector** — e.g. `#refresh-btn`. Resolved fresh before every click, so
+  it survives re-renders and moved elements. The extension scrolls the element
+  into view and clicks its center. **Pick…** also fills in a selector guess for
+  whatever was under your cursor, so you can pick visually and then switch modes.
+
+Then choose when it fires:
+
+- **On a timer** — every N seconds, independent of page loads.
+- **After each load** — once per page load, N seconds after the page settles.
+  This is the one you want if the click depends on fresh content being there.
+
+`Clicks per fire` set to 2 produces a real double-click (`clickCount: 2`), not
+two separate clicks.
+
+**Test click once** fires immediately without starting a job — use it to confirm
+your coordinates or selector land where you think they do before committing.
+
+**Glide pointer** moves the cursor to the target over several eased steps with
+slight wobble instead of teleporting, which makes hover/mouseover handlers fire
+the way they would for a person.
+
+## Watch
+
+Watches the page and alerts you. Three modes:
+
+- **Found** — fire when a keyword appears.
+- **Lost** — fire when a keyword disappears.
+- **Any change** — fire when the watched region changes at all, keywords not
+  required. The first scan only sets a baseline.
+
+Keywords go one per line and are matched as plain **Text**, a **Regex**, or a
+CSS **Selector** (which fires when the element exists). `Area` narrows the
+search to one CSS selector — leave it blank for the whole page, or hit **Pick…**
+to choose the region by clicking it. **Visible text** scans rendered text;
+**HTML source** scans markup, so it can see attributes and hidden nodes.
+`Re-check` sets a scan interval; `0` scans once per page load, which is what you
+want when the watch is paired with auto-reload.
+
+Alerts are **edge-triggered** — you get one alert on the transition, not one per
+scan while the condition holds, and it re-arms once the condition clears.
+
+**On match** can raise a desktop notification (clicking it jumps to the tab),
+play a synthesised tone (Chime/Alarm/Ping/Buzz, repeatable — no audio files
+involved), bring the tab to the front, outline the matched element for eight
+seconds, click your configured click target, and/or stop the job. **Test match
+now** scans immediately and reports what it found, without starting anything.
+
+## Rules
+
+Attach the current settings to a URL pattern, and any tab that finishes loading
+a matching URL starts them automatically.
+
+Patterns match **anywhere** in the URL, so `example.com/queue` is enough — no
+scheme needed — and `*` stands for any run of characters. Pressing **Stop** on
+an auto-started job suppresses that rule for that tab until it navigates
+somewhere no rule covers, so a rule can't fight you.
+
+## What to expect
+
+- Chrome shows a **"… is debugging this browser"** bar whenever auto-click is
+  on. That's mandatory — the debugger API can't be attached silently. Clicking
+  **Cancel** on that bar detaches the debugger, and the extension stops the job
+  and tells you why. Reload-only jobs never attach the debugger and never show
+  the bar.
+- Only one debugger client per tab, so this conflicts with DevTools being open
+  on the same tab. Open DevTools on a different tab, or use reload-only mode.
+- Coordinates are **viewport CSS pixels** from the top-left of the page area,
+  not screen pixels. They're independent of where the window sits, but browser
+  zoom and window resizing will move your target — selector mode is the robust
+  choice if the layout shifts.
+- Chrome blocks automation on `chrome://`, `chrome-extension://`, `devtools://`
+  and the Web Store. The popup says so rather than failing silently.
+
+## Notes on reliability
+
+MV3 kills idle service workers after ~30 seconds, which would otherwise stop
+your timers mid-run. Two things prevent that:
+
+- While any job is running, the worker pings a `chrome.*` API every 20s, which
+  resets the idle timer.
+- A `chrome.alarms` heartbeat every 30s resurrects the worker and restores jobs
+  from `chrome.storage.session` if it gets killed anyway. Restored jobs resume
+  mid-interval rather than restarting their countdown.
+
+Jobs do not survive a browser restart — that's deliberate, so nothing is
+clicking on a page you forgot about.
+
+## Tests
+
+```bash
+pip install websocket-client && python3 test/run_tests.py
+```
+
+124 checks against a real Chrome. The suite launches a throwaway browser
+profile, side-loads the extension, and asserts on what the page and the HTTP
+server actually observed — not on internal state alone. Your normal Chrome
+profile is never touched, and the test browser is killed on exit.
+
+Covered: the popup UI end to end (Start/Stop, field binding, live counters,
+input locking); per-origin profile persistence; the picker overlay (capture,
+re-injection guard, Escape, click suppression); trusted input (`isTrusted`,
+`pointerType`, `detail`, landing coordinates, hover-on-approach); interval
+accuracy, jitter spread, and the random min-max range; reloads, hard reloads
+verified via the request's `Cache-Control` header, and the reload limit;
+click-after-load; the badge; recovery after the worker is evicted; the debugger
+being pulled out from under a running job; tab-close cleanup; two tabs running
+independently; rejected configs, bad selectors, `chrome://` pages, and input
+clamping; and that no timers, debugger attachments, or session state leak after
+a stop.
+
+Also covered for the watcher: Found / Lost / Any-change modes; scoping that
+ignores changes outside the region; text, regex and selector matching, case
+sensitivity, and visible-text versus HTML-source; clean errors for bad regexes
+and missing regions; edge-triggering (one alert per transition, re-arming after
+the condition clears); notification, sound, outline and stop-on-match actions;
+and URL rules — wildcard and substring matching, disabled rules, auto-start on
+load, and stop-suppression.
+
+Two caveats about what the suite can and cannot reach:
+
+- Worker eviction is *simulated* — the in-memory state is dropped and the same
+  `restore()` path a fresh worker runs is invoked. Attaching a debugger to an
+  MV3 worker prevents Chrome from evicting it, so a genuine eviction can't be
+  observed while also being instrumented.
+- `chrome.action.openPopup()` only works when Chrome is the frontmost app, so
+  the popup is loaded as a tab with just the active-tab lookup stubbed. The
+  popup's DOM, its message layer, and the background worker are all real.
+
+## Files
+
+| File | Role |
+| --- | --- |
+| `manifest.json` | MV3 manifest, permissions |
+| `background.js` | Service worker — jobs, timers, CDP input, watcher, alerts, rules |
+| `picker.js` | On-demand overlay for picking coordinates/selectors |
+| `offscreen.html/.js` | Synthesises alert tones (workers have no audio) |
+| `popup.html/.css/.js` | Tabbed control panel |
+| `test/run_tests.py` | End-to-end suite |
+| `test/cdp.py` | Minimal CDP client over websockets |
+| `test/server.py` | Fixture server that records requests and headers |
+| `test/fixture.html` | Instrumented click target |
