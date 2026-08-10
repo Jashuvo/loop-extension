@@ -1,4 +1,4 @@
-# Privacy Policy — ReloadMan
+# Privacy Policy — Loop
 
 _Last updated: 10 August 2026_
 

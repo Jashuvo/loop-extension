@@ -1,4 +1,4 @@
-# ReloadMan
+# Loop
 
 A Chrome MV3 extension that reloads a tab on a timer, fires **real mouse
 events** inside the page, watches pages for keywords, and alerts you when they

@@ -6,9 +6,10 @@ Versions follow [semver](https://semver.org). The `version` field in
 ## 3.1.0
 
 Changed
-- Renamed to **ReloadMan** — in the same family as MoneyMan, and it says what
-  the thing does. The store title keeps a keyword tail, "Auto Refresh, Click &
-  Page Monitor", because Chrome Web Store search weights the title heavily.
+- Renamed to **Loop**, listed as "Auto Refresh, Click & Page Monitor — Loop".
+  Chrome Web Store weights the start of the title most heavily and shows only
+  ~35 characters in search results, and every high-install competitor is
+  keyword-led — so the keywords come first and the brand rides at the end.
 - New icon in the MoneyMan language: an accentPrimary superellipse tile with a
   single bold circular reload arrow in warm near-black. No centre dot and no
   ornament — one glyph that reads as "reload" instantly and holds at 16px.

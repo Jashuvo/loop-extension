@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-End-to-end tests for the ReloadMan extension.
+End-to-end tests for the Loop extension.
 
 Drives a real, throwaway Chrome over CDP: side-loads the unpacked extension,
 exercises the popup UI, the picker overlay, the message layer and the service

@@ -1,6 +1,6 @@
 # Chrome Web Store submission
 
-Build the upload with `./pack.sh` → `dist/reloadman-<version>.zip`
+Build the upload with `./pack.sh` → `dist/loop-<version>.zip`
 (19 files, ~430 KB — `test/` and the repo metadata are excluded).
 
 ## Read this first: the `debugger` permission is your main review risk
@@ -69,7 +69,7 @@ Declare **no data collected**, and it must stay true:
 
 ## Listing copy
 
-**Name** — ReloadMan — Auto Refresh, Click & Page Monitor
+**Name** — Auto Refresh, Click & Page Monitor — Loop
 
 **Short description** (132 max)
 
