@@ -3,6 +3,26 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 4.1.0
+
+Changed
+- **Reverted the single-page composer.** 4.0 collapsed each capability behind
+  its switch, which read as features having been deleted — they had not (a
+  control-by-control diff showed 58 before, 59 after), but a layout that makes
+  people hunt is a bad layout regardless. The grouped, always-visible
+  arrangement is back, with the identity work kept: pill tab rail, warm
+  palette, icon tiles, and the signature numeral, now larger.
+- Wider popup (440px) and roomier number fields, so four-digit coordinates and
+  long values no longer clip.
+
+Kept from 4.0
+- Settings stay editable while a job runs; edits apply to the live job.
+
+Added
+- `INSTALL.md`, written for someone who has never side-loaded an extension.
+- `./pack.sh --share` builds a hand-off zip containing the extension folder and
+  that guide.
+
 ## 4.0.0
 
 Changed
