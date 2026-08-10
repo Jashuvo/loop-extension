@@ -3,6 +3,27 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 4.0.0
+
+Changed
+- **The popup is no longer a re-skin of the reference tool.** Four tabs named
+  after feature categories made sense for a product that has to fill four tabs;
+  this one composes a single job for a single page out of three capabilities,
+  so it now says so. Reload, Watch for, and Click are cards on one page, each
+  collapsing to a line of plain English — "every 5m", "3 phrases appear",
+  "#btn every 12s" — with only what you switch on taking up room. Run-until and
+  Remember-for sit below as quiet rows. Options read as sentences ("tell me
+  when it appears, then pause") rather than as a settings grid.
+- Wider popup (440px) with more separation between cards.
+- Interval is a large numeral with steppers and preset chips.
+
+Added
+- **Settings stay editable while a job runs.** Locking the form was hostile —
+  you notice the interval is wrong precisely because it is running. Edits now
+  apply to the live job immediately, rebuilding its timers while keeping the
+  counters and the deadline intact. The popup also stops repainting the form on
+  every poll, which would have fought whatever was being typed.
+
 ## 3.6.0
 
 Fixed

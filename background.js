@@ -1120,6 +1120,48 @@ function resumeJob(tabId) {
   return true;
 }
 
+/**
+ * Change a running job's settings in place. Locking the form while a job runs
+ * is hostile — you notice the interval is wrong precisely *because* it is
+ * running — so the popup edits live and the timers are rebuilt around the new
+ * config, keeping counters and the deadline intact.
+ */
+async function applyConfig(tabId, rawCfg) {
+  const job = jobs.get(tabId);
+  if (!job || !job.running) return null;
+
+  const cfg = normalise(rawCfg);
+  const wantsDebugger = cfg.clickEnabled || cfg.clickOnMatch;
+  const deadline = job.deadlineAt;
+  job.cfg = cfg;
+
+  clearTimers(job);
+  if (wantsDebugger && !job.attached) {
+    try {
+      await ensureAttached(job);
+    } catch (e) {
+      job.lastError = String(e?.message || e);
+    }
+  } else if (!wantsDebugger && job.attached) {
+    await detach(job);
+  }
+
+  if (!cfg.visualTimer) pushOverlay(job, true);
+
+  if (!job.paused) {
+    scheduleReload(job);
+    scheduleClick(job);
+    scheduleMonitor(job);
+  }
+  // Keep the existing deadline rather than restarting the countdown.
+  if (deadline) scheduleDeadline(job, deadline);
+  else scheduleDeadline(job);
+
+  paintBadges();
+  await save();
+  return status(tabId);
+}
+
 function status(tabId) {
   const job = jobs.get(tabId);
   if (!job || !job.running) {
@@ -1545,6 +1587,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           await stopJob(msg.tabId, 'Stopped manually');
           sendResponse({ ok: true, data: status(msg.tabId) });
           break;
+
+        case 'apply': {
+          const data = await applyConfig(msg.tabId, msg.cfg);
+          const tab = await chrome.tabs.get(msg.tabId);
+          await saveProfile(tab.url, msg.cfg, msg.scope);
+          sendResponse({ ok: !!data, data });
+          break;
+        }
 
         case 'pause':
           sendResponse({ ok: pauseJob(msg.tabId), data: status(msg.tabId) });

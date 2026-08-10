@@ -20,28 +20,17 @@
           <div id="host" class="host">—</div>
         </div>
       </div>
-
       <div class="hbtns">
-        <button type="button" id="toggle" class="cta">
-          <svg viewBox="0 0 24 24" class="ctaico" aria-hidden="true">
-            <path d="M7 4l12 8-12 8z" fill="currentColor" />
-          </svg>
-          <span id="toggleLabel">Start</span>
-        </button>
         <button type="button" id="pause" class="iconbtn hidden" title="Pause">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M9 5v14M15 5v14" stroke="currentColor" stroke-width="2.2"
-                  stroke-linecap="round" />
-          </svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"
+            stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg>
         </button>
         <button type="button" id="killAlarm" class="iconbtn" title="Silence alerts">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" fill="none"
                   stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
-            <path d="M10.3 21a2 2 0 0 0 3.4 0" fill="none" stroke="currentColor"
-                  stroke-width="2" stroke-linecap="round" />
-            <path d="M3 3l18 18" fill="none" stroke="currentColor"
-                  stroke-width="2" stroke-linecap="round" />
+            <path d="M10.3 21a2 2 0 0 0 3.4 0M3 3l18 18" fill="none"
+                  stroke="currentColor" stroke-width="2" stroke-linecap="round" />
           </svg>
         </button>
         <button type="button" id="openOptions" class="iconbtn" title="Settings">
@@ -54,430 +43,310 @@
       </div>
     </header>
 
-    <nav class="tabs" id="tabs">
-      <button type="button" class="tab on" data-panel="interval">Interval</button>
-      <button type="button" class="tab" data-panel="timer">Timer</button>
-      <button type="button" class="tab" data-panel="tabs">Tabs</button>
-      <button type="button" class="tab" data-panel="monitor">Monitor</button>
-    </nav>
-
     <div class="scroll" id="scroll">
       <div id="banner" class="banner hidden"></div>
 
-      <div id="stats" class="stats hidden">
-        <div><b id="statReloads">0</b><span>reloads</span></div>
-        <div><b id="statClicks">0</b><span>clicks</span></div>
-        <div><b id="statMatches">0</b><span>matches</span></div>
-        <div><b id="statNext">—</b><span>next</span></div>
+      <!-- One live readout, not a grid of tiles. -->
+      <div id="stats" class="live hidden">
+        <div class="livenum"><b id="statNext">—</b><span>until next</span></div>
+        <div class="livebars">
+          <div><b id="statReloads">0</b><span>reloads</span></div>
+          <div><b id="statClicks">0</b><span>clicks</span></div>
+          <div><b id="statMatches">0</b><span>matches</span></div>
+        </div>
       </div>
 
-      <!-- -------------------------------------------------------- interval -->
-      <section class="panel" data-panel="interval">
-        <div class="seg" data-group="intervalMode">
-          <button type="button" class="segb" data-v="fixed">Fixed</button>
-          <button type="button" class="segb" data-v="random">Random</button>
-          <button type="button" class="segb" data-v="custom">Custom</button>
-        </div>
-
-        <div class="card hero" id="heroFixed">
-          <div class="herotop"><span>Interval</span><span>seconds</span></div>
-          <div class="heromid">
-            <button type="button" class="step" id="minus" aria-label="Decrease">−</button>
-            <input type="number" id="reloadInterval" class="heronum" min="0.5" step="1" />
-            <button type="button" class="step" id="plus" aria-label="Increase">+</button>
+      <!-- ============================================================ RELOAD -->
+      <section class="cap">
+        <div class="caphead">
+          <div class="capico">
+            <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"
+              fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+              stroke-linejoin="round"/></svg>
           </div>
-          <div class="chips" id="presets"></div>
+          <div class="captxt"><b>Reload</b><span id="sumReload">off</span></div>
+          <label class="sw"><input type="checkbox" id="reloadEnabled" /><span></span></label>
         </div>
 
-        <div class="card hidden" id="heroRandom">
-          <div class="lbl">Random range</div>
-          <div class="row">
-            <input type="number" id="reloadMin" min="0.5" step="1" class="num" />
-            <span class="to">to</span>
-            <input type="number" id="reloadMax" min="0.5" step="1" class="num" />
+        <div class="capbody" data-for="reloadEnabled">
+          <div class="dial">
+            <div class="dialhead"><span>Interval</span><span>seconds</span></div>
+            <div class="dialrow">
+              <button type="button" class="step" id="minus" aria-label="Less">−</button>
+              <input type="number" id="reloadInterval" class="dialnum" min="0.5" step="1" />
+              <button type="button" class="step" id="plus" aria-label="More">+</button>
+            </div>
+            <div class="chips presets" id="presets"></div>
+          </div>
+
+          <div class="seg tiny" data-group="intervalMode">
+            <button type="button" class="segb" data-v="fixed">Steady</button>
+            <button type="button" class="segb" data-v="random">Vary</button>
+            <button type="button" class="segb" data-v="custom">Exact</button>
+          </div>
+
+          <div class="row hidden" id="heroRandom">
+            <span class="lbl2">Between</span>
+            <input type="number" id="reloadMin" min="0.5" step="1" class="num xs" />
+            <span class="to">and</span>
+            <input type="number" id="reloadMax" min="0.5" step="1" class="num xs" />
             <span class="unit">sec</span>
           </div>
-          <div class="note" id="randomNote">—</div>
-        </div>
 
-        <div class="card hidden" id="heroCustom">
-          <div class="lbl">Custom duration</div>
-          <div class="row hmsrow">
-            <div class="hms"><input type="number" id="customH" min="0" max="23" /><span>hrs</span></div>
-            <div class="hms"><input type="number" id="customM" min="0" max="59" /><span>min</span></div>
-            <div class="hms"><input type="number" id="customS" min="0" max="59" /><span>sec</span></div>
-          </div>
-          <div class="note" id="customNote">—</div>
-        </div>
-
-        <button type="button" class="grp open" data-acc="ivOpts">
-          <svg viewBox="0 0 24 24" class="gico"><circle cx="12" cy="12" r="3" fill="none"
-            stroke="currentColor" stroke-width="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"
-            stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          <span>Options</span>
-          <svg viewBox="0 0 24 24" class="chev"><path d="M6 9l6 6 6-6" fill="none"
-            stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round"/></svg>
-        </button>
-        <div class="accbody open" id="ivOpts">
-          <div class="orow">
-            <div class="oico"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"
-              fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-              stroke-linejoin="round"/></svg></div>
-            <div class="otxt"><b>Auto-reload</b><span>Reload this tab on the interval</span></div>
-            <label class="sw"><input type="checkbox" id="reloadEnabled" /><span></span></label>
-          </div>
-          <div class="orow">
-            <div class="oico"><svg viewBox="0 0 24 24"><path d="M13 2L4.5 13H11l-1 9 8.5-11H12l1-9z"
-              fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
-            <div class="otxt"><b>Hard refresh</b><span>Bypass cache on every reload</span></div>
-            <label class="sw"><input type="checkbox" id="bypassCache" /><span></span></label>
-          </div>
-          <div class="orow">
-            <div class="oico"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h7"
-              fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
-            <div class="otxt"><b>Set refresh number</b><span>Stop after a fixed count</span></div>
-            <input type="number" id="maxReloads" min="0" step="1" class="num sm" />
-          </div>
-          <div class="orow">
-            <div class="oico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none"
-              stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none"
-              stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
-            <div class="otxt"><b>Show visual timer</b><span>Overlay a countdown on the page</span></div>
-            <label class="sw"><input type="checkbox" id="visualTimer" /><span></span></label>
-          </div>
-          <div class="orow">
-            <div class="oico"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"
-              fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-              stroke-linejoin="round"/></svg></div>
-            <div class="otxt"><b>Jitter</b><span>Randomise each interval by ±%</span></div>
-            <input type="number" id="jitter" min="0" max="90" step="5" class="num sm" />
-          </div>
-          <div class="orow">
-            <div class="oico"><svg viewBox="0 0 24 24"><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"
-              fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle
-              cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/></svg></div>
-            <div class="otxt"><b>Use for the whole site</b>
-              <span id="scopeNote">Off: these settings apply to this page only</span></div>
-            <label class="sw"><input type="checkbox" id="scopeSite" /><span></span></label>
-          </div>
-          <div class="orow">
-            <div class="oico"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.5-1.5"
-              fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
-            <div class="otxt"><b>Autostart this page</b>
-              <span id="autoStartNote">Start by itself whenever this URL opens</span></div>
-            <label class="sw"><input type="checkbox" id="autoStartThis" /><span></span></label>
-          </div>
-        </div>
-      </section>
-
-      <!-- ----------------------------------------------------------- timer -->
-      <section class="panel hidden" data-panel="timer">
-        <div class="card">
-          <div class="lbl">Countdown timer</div>
-          <div class="seg" data-group="stopMode">
-            <button type="button" class="segb" data-v="never">Off</button>
-            <button type="button" class="segb" data-v="duration">Duration</button>
-            <button type="button" class="segb" data-v="datetime">Date &amp; time</button>
-          </div>
-
-          <div id="stopDuration" class="hidden">
-            <div class="lbl sub2">Countdown duration</div>
+          <div class="hidden" id="heroCustom">
             <div class="row hmsrow">
-              <div class="hms"><input type="number" id="stopAfterH" min="0" max="99" /><span>hours</span></div>
-              <div class="hms"><input type="number" id="stopAfterM" min="0" max="59" /><span>min</span></div>
-              <div class="hms"><input type="number" id="stopAfterS" min="0" max="59" /><span>sec</span></div>
+              <div class="hms"><input type="number" id="customH" min="0" max="23" /><span>h</span></div>
+              <div class="hms"><input type="number" id="customM" min="0" max="59" /><span>m</span></div>
+              <div class="hms"><input type="number" id="customS" min="0" max="59" /><span>s</span></div>
             </div>
-            <div class="note accent" id="durNote">—</div>
+          </div>
+          <div class="note" id="heroFixed">
+            <span id="randomNote"></span><span id="customNote"></span>
           </div>
 
-          <div id="stopAtCard" class="hidden">
-            <div class="lbl sub2">Stop at</div>
-            <input type="datetime-local" id="stopAt" class="wide" />
-            <div class="note accent" id="atNote">—</div>
+          <div class="minirow wrapped">
+            <label class="chk"><input type="checkbox" id="bypassCache" /><span>Skip cache</span></label>
+            <label class="chk"><input type="checkbox" id="visualTimer" /><span>On-page timer</span></label>
+            <label class="chk"><span class="cl">Vary</span>
+              <input type="number" id="jitter" min="0" max="90" step="5" class="num xs" /><span>%</span></label>
           </div>
-
-          <div id="stopNever" class="note">Runs until you stop it.</div>
-        </div>
-
-        <div class="card">
-          <div class="secthead">
-            <span class="lbl">Remaining</span>
-          </div>
-          <div class="bignote" id="deadlineLeft">not running</div>
-        </div>
-
-        <div class="card">
-          <div class="secthead">
-            <span class="lbl">Schedules</span>
-            <span class="pill" id="schedCount">0 active</span>
-          </div>
-          <p class="note">Run automatically at chosen times on selected days.
-            Schedules attach to autostart rules — manage them in Settings.</p>
-          <button type="button" id="openSchedules" class="ghost full">Open schedules</button>
         </div>
       </section>
 
-      <!-- ------------------------------------------------------------ tabs -->
-      <section class="panel hidden" data-panel="tabs">
-        <div class="secthead">
-          <span class="lbl">Refreshing <b id="jobCount" class="count">0</b></span>
-          <button type="button" id="stopAll" class="link">stop all</button>
-        </div>
-        <div id="jobList" class="list"></div>
-
-        <div class="secthead">
-          <span class="lbl">Alerts <b id="alertCount" class="count">0</b></span>
-          <button type="button" id="clearAlerts" class="link">clear all</button>
-        </div>
-        <div id="alertList" class="list"></div>
-      </section>
-
-      <!-- --------------------------------------------------------- monitor -->
-      <section class="panel hidden" data-panel="monitor">
-        <div class="card">
-          <div class="secthead">
-            <span class="lbl">Monitoring mode</span>
-            <label class="sw sm"><input type="checkbox" id="monitorEnabled" /><span></span></label>
+      <!-- ============================================================= WATCH -->
+      <section class="cap">
+        <div class="caphead">
+          <div class="capico">
+            <svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"
+              fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="2.6"
+              fill="none" stroke="currentColor" stroke-width="2.2"/></svg>
           </div>
-          <div class="seg" data-group="monitorMode">
-            <button type="button" class="segb" data-v="found">Found</button>
-            <button type="button" class="segb" data-v="lost">Lost</button>
-            <button type="button" class="segb" data-v="changed">Any change</button>
+          <div class="captxt"><b>Watch for</b><span id="sumWatch">off</span></div>
+          <label class="sw"><input type="checkbox" id="monitorEnabled" /><span></span></label>
+        </div>
+
+        <div class="capbody" data-for="monitorEnabled">
+          <div class="row">
+            <input type="text" id="kwInput" class="wide mono" placeholder="text to look for" />
+            <button type="button" id="kwAdd" class="ghost accentbtn">Add</button>
+          </div>
+          <div class="chips kwchips" id="kwChips"></div>
+          <div id="kwEmpty" class="empty">Nothing to look for yet.</div>
+
+          <div class="minirow">
+            <div class="seg tiny" data-group="matchType">
+              <button type="button" class="segb" data-v="text">Text</button>
+              <button type="button" class="segb" data-v="regex">Regex</button>
+              <button type="button" class="segb" data-v="selector">CSS</button>
+            </div>
+            <button type="button" id="kwClear" class="link danger">clear</button>
+          </div>
+
+          <div class="phrase">
+            <span>tell me when it</span>
+            <div class="seg tiny grow" data-group="monitorMode">
+              <button type="button" class="segb" data-v="found">appears</button>
+              <button type="button" class="segb" data-v="lost">goes</button>
+              <button type="button" class="segb" data-v="changed">changes</button>
+            </div>
           </div>
           <div class="note" id="modeNote">—</div>
 
-          <div id="kwBlock">
-            <div class="row">
-              <input type="text" id="kwInput" class="wide mono"
-                     placeholder="keyword, regex or selector" />
-              <button type="button" id="kwAdd" class="ghost accentbtn">Add</button>
-            </div>
-            <div class="chips kwchips" id="kwChips"></div>
-            <div id="kwEmpty" class="empty">No keywords yet — add at least one to start monitoring.</div>
-            <div class="chips">
-              <button type="button" class="chip danger" id="kwClear">Clear all</button>
-            </div>
-            <div class="seg" data-group="matchType">
-              <button type="button" class="segb" data-v="text">Text</button>
-              <button type="button" class="segb" data-v="regex">Regex</button>
-              <button type="button" class="segb" data-v="selector">Selector</button>
+          <div class="phrase">
+            <span>then</span>
+            <div class="seg tiny grow" data-group="onDetect">
+              <button type="button" class="segb" data-v="continue">carry on</button>
+              <button type="button" class="segb" data-v="pause">pause</button>
+              <button type="button" class="segb" data-v="stop">stop</button>
             </div>
           </div>
 
-          <button type="button" id="testWatch" class="ghost full">Test match now</button>
-        </div>
+          <div class="minirow wrapped">
+            <label class="chk"><input type="checkbox" id="alertNotify" /><span>Notify</span></label>
+            <label class="chk"><input type="checkbox" id="alertSound" /><span>Sound</span></label>
+            <label class="chk"><input type="checkbox" id="alertFocus" /><span>Focus tab</span></label>
+            <label class="chk"><input type="checkbox" id="alertHighlight" /><span>Outline</span></label>
+          </div>
 
-        <button type="button" class="grp" data-acc="areaGrp">
-          <svg viewBox="0 0 24 24" class="gico"><circle cx="11" cy="11" r="6" fill="none"
-            stroke="currentColor" stroke-width="2"/><path d="M20 20l-4.5-4.5" fill="none"
-            stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          <span>Monitored area</span>
-          <svg viewBox="0 0 24 24" class="chev"><path d="M6 9l6 6 6-6" fill="none"
-            stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round"/></svg>
-        </button>
-        <div class="accbody" id="areaGrp">
-          <div class="card">
+          <div class="row hidden" id="soundRow">
+            <select id="alertTone"></select>
+            <input type="number" id="alertRepeat" min="1" max="10" class="num xs" />
+            <span class="unit">×</span>
+            <button type="button" id="testSound" class="ghost">Play</button>
+          </div>
+
+          <button type="button" class="more" data-more="watchMore">Fine tuning</button>
+          <div class="moreBody" id="watchMore">
             <div class="row">
-              <span class="lbl2">Area</span>
+              <span class="lbl2">Only in</span>
               <input type="text" id="monitorScope" class="wide mono" placeholder="whole page" />
-              <button type="button" id="pickScope" class="ghost">Pick…</button>
+              <button type="button" id="pickScope" class="ghost">Pick</button>
             </div>
             <div class="row">
-              <span class="lbl2">Re-check</span>
-              <input type="number" id="monitorInterval" min="0" class="num" />
-              <span class="unit">sec (0 = each load)</span>
+              <span class="lbl2">Check every</span>
+              <input type="number" id="monitorInterval" min="0" class="num sm" />
+              <span class="unit">sec</span>
             </div>
-          </div>
-        </div>
-
-        <button type="button" class="grp open" data-acc="alertGrp">
-          <svg viewBox="0 0 24 24" class="gico"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"
-            fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-          <span>Alert settings</span>
-          <svg viewBox="0 0 24 24" class="chev"><path d="M6 9l6 6 6-6" fill="none"
-            stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round"/></svg>
-        </button>
-        <div class="accbody open" id="alertGrp">
-          <div class="orow">
-            <div class="oico"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10.3 21a2 2 0 0 0 3.4 0"
-              fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
-            <div class="otxt"><b>Desktop notification</b><span>Click it to jump to the tab</span></div>
-            <label class="sw"><input type="checkbox" id="alertNotify" /><span></span></label>
-          </div>
-          <div class="orow">
-            <div class="oico"><svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM16 9a4 4 0 0 1 0 6"
-              fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
-            <div class="otxt"><b>Sound</b><span>Play a tone on a match</span></div>
-            <label class="sw"><input type="checkbox" id="alertSound" /><span></span></label>
-          </div>
-          <div class="card" id="soundRow">
-            <div class="row">
-              <select id="alertTone"></select>
-              <input type="number" id="alertRepeat" min="1" max="10" class="num sm" />
-              <span class="unit">×</span>
-              <button type="button" id="testSound" class="ghost">Play</button>
+            <div class="minirow wrapped">
+              <label class="chk"><input type="checkbox" id="caseSensitive" /><span>Match case</span></label>
+              <label class="chk"><input type="checkbox" id="skipRepeat" /><span>Once only</span></label>
+              <label class="chk"><input type="checkbox" id="alarmOnCaptcha" /><span>Captcha</span></label>
+              <label class="chk"><input type="checkbox" id="alarmOnError" /><span>Error page</span></label>
             </div>
-          </div>
-          <div class="orow">
-            <div class="oico"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="2.5"
-              fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18" fill="none"
-              stroke="currentColor" stroke-width="2"/></svg></div>
-            <div class="otxt"><b>Focus the tab</b><span>Bring it to the front</span></div>
-            <label class="sw"><input type="checkbox" id="alertFocus" /><span></span></label>
-          </div>
-          <div class="orow">
-            <div class="oico"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2"
-              fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 3"/></svg></div>
-            <div class="otxt"><b>Outline the match</b><span>Ring the element for 8s</span></div>
-            <label class="sw"><input type="checkbox" id="alertHighlight" /><span></span></label>
-          </div>
-          <div class="card">
-            <div class="lbl">Webhook</div>
+            <div class="seg tiny" data-group="matchSource">
+              <button type="button" class="segb" data-v="text">All text</button>
+              <button type="button" class="segb" data-v="visible">Visible</button>
+              <button type="button" class="segb" data-v="html">HTML</button>
+            </div>
+            <div class="note" id="scanNote">—</div>
             <div class="row">
-              <input type="text" id="webhookUrl" class="wide mono"
-                     placeholder="https://hooks.example.com/…" />
+              <input type="text" id="webhookUrl" class="wide mono" placeholder="webhook URL (optional)" />
               <button type="button" id="testHook" class="ghost">Test</button>
             </div>
-            <div class="note">Posts keyword, type and URL. Never page contents.</div>
           </div>
-        </div>
 
-        <button type="button" class="grp" data-acc="behaveGrp">
-          <svg viewBox="0 0 24 24" class="gico"><circle cx="12" cy="12" r="9" fill="none"
-            stroke="currentColor" stroke-width="2"/><path d="M12 8v5l3 2" fill="none"
-            stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          <span>Detection behaviour</span>
-          <svg viewBox="0 0 24 24" class="chev"><path d="M6 9l6 6 6-6" fill="none"
-            stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round"/></svg>
-        </button>
-        <div class="accbody" id="behaveGrp">
-          <div class="card">
-            <div class="lbl">Action on detection</div>
-            <div class="seg" data-group="onDetect">
-              <button type="button" class="segb" data-v="continue">Keep going</button>
-              <button type="button" class="segb" data-v="pause">Pause</button>
-              <button type="button" class="segb" data-v="stop">Stop</button>
-            </div>
-          </div>
-          <div class="orow">
-            <div class="oico"><svg viewBox="0 0 24 24"><path d="M4 12h11M11 8l4 4-4 4M19 6v12"
-              fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
-            <div class="otxt"><b>Skip repeated keyword</b><span>Ignore one already reported</span></div>
-            <label class="sw"><input type="checkbox" id="skipRepeat" /><span></span></label>
-          </div>
-          <div class="orow">
-            <div class="oico"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h8M4 17h12"
-              fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
-            <div class="otxt"><b>Case sensitive</b><span>Match exact letter case</span></div>
-            <label class="sw"><input type="checkbox" id="caseSensitive" /><span></span></label>
-          </div>
-          <div class="orow">
-            <div class="oico"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"
-              fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 12h8" fill="none"
-              stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
-            <div class="otxt"><b>Alarm on captcha</b><span>Alert if a challenge appears</span></div>
-            <label class="sw"><input type="checkbox" id="alarmOnCaptcha" /><span></span></label>
-          </div>
-          <div class="orow">
-            <div class="oico"><svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z" fill="none"
-              stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 9v4M12 16h.01"
-              stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
-            <div class="otxt"><b>Alarm on error page</b><span>Alert on 4xx/5xx or an unreachable page</span></div>
-            <label class="sw"><input type="checkbox" id="alarmOnError" /><span></span></label>
-          </div>
-        </div>
-
-        <button type="button" class="grp" data-acc="clickGrp">
-          <svg viewBox="0 0 24 24" class="gico"><path d="M6 3l13 7-5.5 1.8L11 18z" fill="none"
-            stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-          <span>Click automation</span>
-          <svg viewBox="0 0 24 24" class="chev"><path d="M6 9l6 6 6-6" fill="none"
-            stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round"/></svg>
-        </button>
-        <div class="accbody" id="clickGrp">
-          <div class="orow">
-            <div class="oico"><svg viewBox="0 0 24 24"><path d="M6 3l13 7-5.5 1.8L11 18z" fill="none"
-              stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
-            <div class="otxt"><b>Auto-click targets</b><span>Real trusted mouse input</span></div>
-            <label class="sw"><input type="checkbox" id="clickEnabled" /><span></span></label>
-          </div>
-          <div class="gated" data-for="clickEnabled">
-            <div class="seg" data-group="clickMode">
-              <button type="button" class="segb" data-v="coords">Coordinates</button>
-              <button type="button" class="segb" data-v="selector">Selector</button>
-            </div>
-            <div class="card" id="coordsFields">
-              <div class="row">
-                <span class="lbl2">X / Y</span>
-                <input type="number" id="x" min="0" class="num sm" />
-                <input type="number" id="y" min="0" class="num sm" />
-                <button type="button" id="pick" class="ghost">Pick…</button>
-              </div>
-            </div>
-            <div class="card hidden" id="selectorFields">
-              <input type="text" id="selector" class="wide mono" placeholder="#refresh-btn" />
-            </div>
-            <div class="seg" data-group="clickTrigger">
-              <button type="button" class="segb" data-v="interval">On a timer</button>
-              <button type="button" class="segb" data-v="afterLoad">After each load</button>
-            </div>
-            <div class="card">
-              <div class="row" id="clickIntervalRow">
-                <span class="lbl2">Every</span>
-                <input type="number" id="clickInterval" min="0.2" step="0.5" class="num" />
-                <span class="unit">sec</span>
-              </div>
-              <div class="row hidden" id="clickDelayRow">
-                <span class="lbl2">Wait</span>
-                <input type="number" id="clickDelay" min="0" step="0.5" class="num" />
-                <span class="unit">sec after load</span>
-              </div>
-              <div class="row">
-                <span class="lbl2">Clicks</span>
-                <input type="number" id="clickCount" min="1" max="10" class="num" />
-                <span class="unit">per fire</span>
-              </div>
-            </div>
-            <div class="orow">
-              <div class="oico"><svg viewBox="0 0 24 24"><path d="M4 18c6-10 10-10 16 0" fill="none"
-                stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
-              <div class="otxt"><b>Glide pointer</b><span>Fire hover states on the way in</span></div>
-              <label class="sw"><input type="checkbox" id="humanMove" /><span></span></label>
-            </div>
-            <div class="orow">
-              <div class="oico"><svg viewBox="0 0 24 24"><path d="M9 11l3 3 6-6" fill="none"
-                stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                stroke-linejoin="round"/></svg></div>
-              <div class="otxt"><b>Click on keyword match</b><span>Also fire when the watch triggers</span></div>
-              <label class="sw"><input type="checkbox" id="clickOnMatch" /><span></span></label>
-            </div>
-            <button type="button" id="test" class="ghost full">Test click once</button>
-          </div>
-        </div>
-
-        <button type="button" class="grp" data-acc="scanGrp">
-          <svg viewBox="0 0 24 24" class="gico"><path d="M6 3h9l4 4v14H6z" fill="none"
-            stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-          <span>Scan method</span>
-          <svg viewBox="0 0 24 24" class="chev"><path d="M6 9l6 6 6-6" fill="none"
-            stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round"/></svg>
-        </button>
-        <div class="accbody" id="scanGrp">
-          <div class="seg" data-group="matchSource">
-            <button type="button" class="segb" data-v="text">All text</button>
-            <button type="button" class="segb" data-v="visible">Visible</button>
-            <button type="button" class="segb" data-v="html">HTML</button>
-          </div>
-          <div class="note" id="scanNote">—</div>
+          <button type="button" id="testWatch" class="ghost full">Check the page now</button>
         </div>
       </section>
+
+      <!-- ============================================================= CLICK -->
+      <section class="cap">
+        <div class="caphead">
+          <div class="capico">
+            <svg viewBox="0 0 24 24"><path d="M6 3l13 7-5.5 1.8L11 18z" fill="none"
+              stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="captxt"><b>Click</b><span id="sumClick">off</span></div>
+          <label class="sw"><input type="checkbox" id="clickEnabled" /><span></span></label>
+        </div>
+
+        <div class="capbody" data-for="clickEnabled">
+          <div class="seg tiny" data-group="clickMode">
+            <button type="button" class="segb" data-v="coords">A spot</button>
+            <button type="button" class="segb" data-v="selector">An element</button>
+          </div>
+          <div class="row" id="coordsFields">
+            <span class="lbl2">at</span>
+            <input type="number" id="x" min="0" class="num xs" />
+            <input type="number" id="y" min="0" class="num xs" />
+            <button type="button" id="pick" class="ghost">Pick</button>
+          </div>
+          <div class="row hidden" id="selectorFields">
+            <input type="text" id="selector" class="wide mono" placeholder="#refresh-btn" />
+          </div>
+
+          <div class="phrase">
+            <span>fire</span>
+            <div class="seg tiny grow" data-group="clickTrigger">
+              <button type="button" class="segb" data-v="interval">on a timer</button>
+              <button type="button" class="segb" data-v="afterLoad">after each load</button>
+            </div>
+          </div>
+          <div class="row" id="clickIntervalRow">
+            <span class="lbl2">every</span>
+            <input type="number" id="clickInterval" min="0.2" step="0.5" class="num sm" />
+            <span class="unit">sec ·</span>
+            <input type="number" id="clickCount" min="1" max="10" class="num xs" />
+            <span class="unit">click(s)</span>
+          </div>
+          <div class="row hidden" id="clickDelayRow">
+            <span class="lbl2">wait</span>
+            <input type="number" id="clickDelay" min="0" step="0.5" class="num sm" />
+            <span class="unit">sec after load</span>
+          </div>
+
+          <div class="minirow wrapped">
+            <label class="chk"><input type="checkbox" id="humanMove" /><span>Glide in</span></label>
+            <label class="chk"><input type="checkbox" id="clickOnMatch" /><span>Also on match</span></label>
+          </div>
+          <button type="button" id="test" class="ghost full">Try one click</button>
+        </div>
+      </section>
+
+      <!-- ======================================================= RUN & SCOPE -->
+      <section class="cap flat">
+        <div class="caphead">
+          <div class="capico">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none"
+              stroke="currentColor" stroke-width="2.2"/><path d="M12 7v5l3 2" fill="none"
+              stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          </div>
+          <div class="captxt"><b>Run until</b><span id="sumRun">you stop it</span></div>
+          <button type="button" class="more inline" data-more="runMore">edit</button>
+        </div>
+        <div class="moreBody" id="runMore">
+          <div class="seg tiny" data-group="stopMode">
+            <button type="button" class="segb" data-v="never">No limit</button>
+            <button type="button" class="segb" data-v="count">Count</button>
+            <button type="button" class="segb" data-v="duration">Time</button>
+            <button type="button" class="segb" data-v="datetime">Clock</button>
+          </div>
+          <div class="row hidden" id="stopCount">
+            <span class="lbl2">after</span>
+            <input type="number" id="maxReloads" min="0" step="1" class="num sm" />
+            <span class="unit">reloads</span>
+          </div>
+          <div class="hidden" id="stopDuration">
+            <div class="row hmsrow">
+              <div class="hms"><input type="number" id="stopAfterH" min="0" max="99" /><span>h</span></div>
+              <div class="hms"><input type="number" id="stopAfterM" min="0" max="59" /><span>m</span></div>
+              <div class="hms"><input type="number" id="stopAfterS" min="0" max="59" /><span>s</span></div>
+            </div>
+          </div>
+          <div class="row hidden" id="stopAtCard">
+            <input type="datetime-local" id="stopAt" class="wide" />
+          </div>
+          <div class="note" id="durNote"></div>
+          <div class="note" id="atNote"></div>
+          <div class="note hidden" id="stopNever"></div>
+          <div class="note" id="deadlineLeft">not running</div>
+        </div>
+
+        <div class="caphead">
+          <div class="capico">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none"
+              stroke="currentColor" stroke-width="2.2"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"
+              fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          </div>
+          <div class="captxt"><b>Remember for</b><span id="scopeNote">this page only</span></div>
+          <button type="button" class="more inline" data-more="scopeMore">edit</button>
+        </div>
+        <div class="moreBody" id="scopeMore">
+          <div class="minirow wrapped">
+            <label class="chk"><input type="checkbox" id="scopeSite" /><span>Whole site</span></label>
+            <label class="chk"><input type="checkbox" id="autoStartThis" />
+              <span id="autoStartNote">Start on its own</span></label>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= ELSEWHERE -->
+      <div class="elsewhere">
+        <button type="button" id="othersBtn" class="link">
+          <span id="jobCount">0</span> running elsewhere
+        </button>
+        <button type="button" id="alertsBtn" class="link">
+          <span id="alertCount">0</span> recent alerts
+        </button>
+      </div>
+      <div class="moreBody" id="othersBody">
+        <div class="secthead"><span class="lbl">Running</span>
+          <button type="button" id="stopAll" class="link">stop all</button></div>
+        <div id="jobList" class="list"></div>
+        <div class="secthead"><span class="lbl">Alerts</span>
+          <button type="button" id="clearAlerts" class="link">clear</button></div>
+        <div id="alertList" class="list"></div>
+      </div>
     </div>
+
+    <footer class="ftr">
+      <button type="button" id="toggle" class="cta">
+        <svg viewBox="0 0 24 24" class="ctaico" aria-hidden="true">
+          <path d="M7 4l12 8-12 8z" fill="currentColor" />
+        </svg>
+        <span id="toggleLabel">Start</span>
+      </button>
+    </footer>
 
     <script src="popup.js"></script>
   </body>

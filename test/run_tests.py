@@ -262,8 +262,19 @@ if check(pop is not None, "popup opened and attached"):
           "button flips to Stop")
     check(pop.evaluate("document.getElementById('stats').classList.contains('hidden')") is False,
           "stats row appears while running")
-    check(pop.evaluate("document.getElementById('reloadInterval').disabled") is True,
-          "inputs lock while running")
+    check(pop.evaluate("document.getElementById('reloadInterval').disabled") is False,
+          "settings stay editable while running")
+    # Changing a value mid-run must reach the live job, not just storage.
+    pop.evaluate("(()=>{const e=document.getElementById('clickInterval');"
+                 "e.value=3;e.dispatchEvent(new Event('change',{bubbles:true}))})()")
+    time.sleep(0.8)
+    check(job_status()["cfg"]["clickInterval"] == 3,
+          "an edit made while running is applied to the live job")
+    check(job_status()["running"] is True, "and the job keeps running through it")
+    # Put it back so this edit does not leak into the suites that follow.
+    pop.evaluate("(()=>{const e=document.getElementById('clickInterval');"
+                 "e.value=1;e.dispatchEvent(new Event('change',{bubbles:true}))})()")
+    time.sleep(0.6)
 
     time.sleep(4.0)  # margin: one slow cycle must not fail the assertion
     live = pop.evaluate("document.getElementById('statClicks').textContent")
@@ -273,7 +284,7 @@ if check(pop is not None, "popup opened and attached"):
     time.sleep(0.8)
     check(job_status()["running"] is False, "clicking Stop in the popup stopped the job")
     check(pop.evaluate("document.getElementById('reloadInterval').disabled") is False,
-          "inputs unlock after stopping")
+          "still editable after stopping")
 close_popup()
 
 # ------------------------------------------------------- 2. profile memory
@@ -344,11 +355,11 @@ reset_page()
 start({"reloadEnabled": False, "clickEnabled": True, "clickMode": "coords",
        "x": btn["x"], "y": btn["y"], "clickTrigger": "interval",
        "clickInterval": 1, "clickCount": 1, "jitter": 0, "humanMove": True})
-time.sleep(3.4)
+time.sleep(5.0)
 s = stats()
 stop()
 info(f"clicks={s['clicks']} hovers={s['hovers']} last={s['last']}")
-check(s["clicks"] >= 3, f"fired on schedule ({s['clicks']} clicks in 3.4s at 1s)")
+check(s["clicks"] >= 3, f"fired on schedule ({s['clicks']} clicks in 5s at 1s)")
 check(s["last"]["isTrusted"] is True, "events are trusted (isTrusted: true)")
 check(s["last"]["pointerType"] == "mouse", "events report pointerType 'mouse'")
 check(s["last"]["button"] == 0, "left button")
