@@ -13,15 +13,22 @@ const BOOLS = [
   'reloadEnabled', 'bypassCache', 'visualTimer', 'clickEnabled', 'humanMove',
   'monitorEnabled', 'caseSensitive', 'skipRepeat',
   'alertNotify', 'alertSound', 'alertFocus', 'alertHighlight',
-  'clickOnMatch', 'stopOnMatch',
+  'clickOnMatch', 'alarmOnCaptcha', 'alarmOnError',
 ];
 const TEXTS = ['selector', 'monitorScope', 'stopAt', 'webhookUrl'];
 
 /** Segmented controls, keyed by their data-group. */
 const SEG_KEYS = [
   'intervalMode', 'stopMode', 'clickMode', 'clickTrigger',
-  'monitorMode', 'matchType', 'matchSource',
+  'monitorMode', 'matchType', 'matchSource', 'onDetect',
 ];
+
+const SCAN_NOTE = {
+  text: 'Reads every text node in the page, including hidden, collapsed and '
+      + 'scrolled-away content, and same-origin frames.',
+  visible: 'Only what is actually rendered on screen.',
+  html: 'Raw markup, so attributes and hidden nodes count. Slower.',
+};
 
 const MODE_NOTE = {
   found: 'Alerts the moment a keyword shows up.',
@@ -33,9 +40,9 @@ let tabId = null;
 let running = false;
 let paused = false;
 let ticker = null;
+let pageKey = '';
 let seg = {};
 let keywords = [];
-let days = new Set();
 
 const send = (msg) => chrome.runtime.sendMessage({ tabId, ...msg });
 /** "1 match" / "2 matches" — sibilant endings take -es, not a bare -s. */
@@ -108,9 +115,10 @@ function sync() {
   $('heroRandom').classList.toggle('hidden', seg.intervalMode !== 'random');
   $('heroCustom').classList.toggle('hidden', seg.intervalMode !== 'custom');
 
-  $('stopCount').classList.toggle('hidden', seg.stopMode !== 'count');
   $('stopDuration').classList.toggle('hidden', seg.stopMode !== 'duration');
   $('stopAtCard').classList.toggle('hidden', seg.stopMode !== 'datetime');
+  $('stopNever').classList.toggle('hidden', seg.stopMode === 'duration'
+    || seg.stopMode === 'datetime');
 
   $('coordsFields').classList.toggle('hidden', seg.clickMode !== 'coords');
   $('selectorFields').classList.toggle('hidden', seg.clickMode !== 'selector');
@@ -119,8 +127,10 @@ function sync() {
 
   $('kwBlock').classList.toggle('hidden', seg.monitorMode === 'changed');
   $('modeNote').textContent = MODE_NOTE[seg.monitorMode] || '';
+  $('scanNote').textContent = SCAN_NOTE[seg.matchSource] || '';
   $('soundRow').classList.toggle('hidden', !$('alertSound').checked);
-  $('schedBody').classList.toggle('hidden', !$('schedOn').checked);
+  $('kwEmpty').classList.toggle('hidden',
+    keywords.length > 0 || seg.monitorMode === 'changed');
 
   all('.gated[data-for]').forEach((el) =>
     el.classList.toggle('off', !$(el.dataset.for).checked));
@@ -138,26 +148,31 @@ function sync() {
     ? `Stops at ${new Date($('stopAt').value).toLocaleString()}.`
     : 'Pick a date and time.';
 
-  // Armed markers on the nav
+  // A dot marks the tabs that are actually armed.
   const armed = {
     interval: $('reloadEnabled').checked,
-    click: $('clickEnabled').checked,
-    watch: $('monitorEnabled').checked,
     timer: seg.stopMode !== 'never',
+    monitor: $('monitorEnabled').checked || $('clickEnabled').checked,
   };
-  all('.navb').forEach((b) =>
-    b.classList.toggle('armed', !!armed[b.dataset.panel]));
+  all('.tab').forEach((t) => {
+    const dot = t.querySelector('.dot');
+    if (armed[t.dataset.panel]) {
+      if (!dot) t.insertAdjacentHTML('beforeend', '<span class="dot"></span>');
+    } else if (dot) {
+      dot.remove();
+    }
+  });
 
   all('.chip[data-sec]').forEach((c) =>
     c.classList.toggle('on', Number(c.dataset.sec) === Number($('reloadInterval').value)));
-  all('.chip[data-day]').forEach((c) =>
-    c.classList.toggle('on', days.has(Number(c.dataset.day))));
 }
 
 function lockForm(locked) {
-  all('input, select, .segb, .chip, .ghost, #addRule')
+  all('input, select, .segb, .chip, .ghost')
     .forEach((el) => { el.disabled = locked; });
-  all('.mini, .link').forEach((el) => { el.disabled = false; });
+  all('.mini, .link, .tab, .grp, #openOptions, #killAlarm').forEach((el) => {
+    el.disabled = false;
+  });
 }
 
 const persist = () => {
@@ -179,10 +194,10 @@ function paint(st) {
   running = !!st.running;
   paused = !!st.paused;
 
-  $('toggle').textContent = running ? 'Stop' : 'Start';
-  $('toggle').classList.toggle('stop', running);
+  $('toggleLabel').textContent = running ? 'Stop' : 'Start';
+  $('toggle').classList.toggle('running', running);
   $('pause').classList.toggle('hidden', !running);
-  $('pause').textContent = paused ? 'Resume' : 'Pause';
+  $('pause').title = paused ? 'Resume' : 'Pause';
   $('stats').classList.toggle('hidden', !running);
   lockForm(running);
 
@@ -248,6 +263,7 @@ async function loadTabs() {
   const jr = await send({ type: 'listJobs' });
   const box = $('jobList');
   box.textContent = '';
+  $('jobCount').textContent = (jr?.data || []).length;
   for (const j of (jr?.data || [])) {
     const d = row(j.host || `tab ${j.tabId}`,
       `${plural(j.reloads, 'reload')} · ${plural(j.clicks, 'click')} · `
@@ -268,6 +284,7 @@ async function loadTabs() {
   const ar = await send({ type: 'listAlerts' });
   const abox = $('alertList');
   abox.textContent = '';
+  $('alertCount').textContent = (ar?.data || []).length;
   for (const a of (ar?.data || [])) {
     const when = new Date(a.at).toLocaleTimeString();
     const d = row(a.match || a.mode, `${a.host} · ${when}`);
@@ -278,53 +295,15 @@ async function loadTabs() {
   }
 }
 
-// ------------------------------------------------------------------- rules
-
-function renderRules(rules) {
-  const box = $('ruleList');
-  box.textContent = '';
-  for (const r of rules) {
-    const what = [
-      r.cfg.reloadEnabled && 'reload',
-      r.cfg.clickEnabled && 'click',
-      r.cfg.monitorEnabled && 'watch',
-    ].filter(Boolean).join(' + ') || 'nothing';
-    const when = r.schedule?.enabled
-      ? ` · ${r.schedule.from}–${r.schedule.to}` : '';
-
-    const d = row(r.pattern, what + when, true);
-    const sw = document.createElement('label');
-    sw.className = 'sw';
-    const cb = document.createElement('input');
-    cb.type = 'checkbox';
-    cb.checked = r.enabled !== false;
-    cb.addEventListener('change', async () => {
-      const res = await send({ type: 'updateRule', id: r.id, patch: { enabled: cb.checked } });
-      if (res?.ok) renderRules(res.data);
-    });
-    sw.append(cb, document.createElement('span'));
-    d.appendChild(sw);
-    d.appendChild(mini('✕', 'Delete', 'x', async () => {
-      const res = await send({ type: 'deleteRule', id: r.id });
-      if (res?.ok) renderRules(res.data);
-    }));
-    box.appendChild(d);
-  }
-}
-
-async function loadRules() {
-  const res = await send({ type: 'getRules' });
-  if (res?.ok) renderRules(res.data);
-}
 
 // ------------------------------------------------------------------- wiring
 
-all('.navb').forEach((b) =>
+all('.tab').forEach((b) =>
   b.addEventListener('click', () => {
-    all('.navb').forEach((x) => x.classList.toggle('on', x === b));
+    all('.tab').forEach((x) => x.classList.toggle('on', x === b));
     all('.panel').forEach((p) =>
       p.classList.toggle('hidden', p.dataset.panel !== b.dataset.panel));
-    if (b.dataset.panel === 'rules') loadRules();
+    $('scroll').scrollTop = 0;
     if (b.dataset.panel === 'tabs') loadTabs();
   }));
 
@@ -336,7 +315,7 @@ all('.seg').forEach((g) =>
       persist();
     })));
 
-all('.acc').forEach((a) =>
+all('.acc, .grp').forEach((a) =>
   a.addEventListener('click', () => {
     a.classList.toggle('open');
     $(a.dataset.acc).classList.toggle('open');
@@ -345,7 +324,7 @@ all('.acc').forEach((a) =>
 all('input, select').forEach((el) =>
   el.addEventListener('change', () => {
     sync();
-    if (el.id !== 'rulePattern' && el.id !== 'kwInput') persist();
+    if (el.id !== 'kwInput') persist();
   }));
 
 $('reloadInterval').addEventListener('input', sync);
@@ -368,13 +347,6 @@ all('.chip[data-sec]').forEach((c) =>
     $('reloadInterval').value = c.dataset.sec;
     sync();
     persist();
-  }));
-
-all('.chip[data-day]').forEach((c) =>
-  c.addEventListener('click', () => {
-    const d = Number(c.dataset.day);
-    days.has(d) ? days.delete(d) : days.add(d);
-    sync();
   }));
 
 function addKeyword(v) {
@@ -425,18 +397,20 @@ function applyPrefs(p) {
   root.setAttribute('data-density', p.density || 'comfortable');
   document.body.dataset.buttons = p.buttonsTop ? 'top' : 'bottom';
 
-  // Focus mode hides only the advanced panels, never one that can trap you.
-  const advanced = ['timer', 'tabs', 'rules'];
-  all('.navb').forEach((b) =>
+  // Focus mode hides only the secondary tabs, never one that can trap you.
+  const advanced = ['timer', 'tabs'];
+  all('.tab').forEach((b) =>
     b.classList.toggle('hidden', !!p.focusMode && advanced.includes(b.dataset.panel)));
-  if (p.focusMode && advanced.includes(document.querySelector('.navb.on')?.dataset.panel)) {
-    document.querySelector('.navb[data-panel="interval"]').click();
+  if (p.focusMode && advanced.includes(document.querySelector('.tab.on')?.dataset.panel)) {
+    document.querySelector('.tab[data-panel="interval"]').click();
   }
 
-  if (Array.isArray(p.presets) && p.presets.length) {
+  {
+    const presets = Array.isArray(p.presets) && p.presets.length
+      ? p.presets : [5, 10, 30, 60, 300, 600, 1800];
     const box = $('presets');
     box.textContent = '';
-    for (const sec of p.presets) {
+    for (const sec of presets) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'chip';
@@ -499,20 +473,6 @@ $('clearAlerts').addEventListener('click', async () => {
   loadTabs();
 });
 
-$('addRule').addEventListener('click', async () => {
-  const pattern = $('rulePattern').value.trim();
-  if (!pattern) return banner('Enter a URL pattern first');
-  const schedule = $('schedOn').checked
-    ? { enabled: true, days: [...days], from: $('schedFrom').value || '00:00',
-        to: $('schedTo').value || '23:59' }
-    : null;
-  const res = await send({ type: 'addRule', pattern, cfg: readForm(), schedule });
-  if (!res?.ok) return banner(res?.error || 'Could not add the rule');
-  $('rulePattern').value = '';
-  renderRules(res.data);
-  banner(`Rule added for ${pattern}`, 'good');
-});
-
 $('pause').addEventListener('click', async () => {
   await send({ type: paused ? 'resume' : 'pause' });
   await refresh();
@@ -558,11 +518,14 @@ async function loadCustomTones() {
 
   try {
     const u = new URL(tab.url);
-    $('host').textContent = u.host;
-    $('rulePattern').placeholder = `${u.host}*`;
+    $('host').textContent = u.host + u.pathname;
+    pageKey = u.origin + u.pathname;
+    $('autoStartNote').textContent = `Start by itself whenever ${u.pathname} opens`;
   } catch {
     $('host').textContent = 'unsupported page';
   }
+  $('ver').textContent = `v${chrome.runtime.getManifest().version}`;
+  await syncAutoStart();
 
   const prof = await send({ type: 'loadProfile' });
   if (prof?.ok) writeForm(prof.data);
@@ -570,3 +533,29 @@ async function loadCustomTones() {
   await refresh();
   ticker = setInterval(refresh, 500);
 })();
+
+
+// ------------------------------------------------- autostart for this page
+
+/** The Autostart list is a global preference; this toggle edits one entry. */
+async function syncAutoStart() {
+  const { settings = {} } = await chrome.storage.local.get('settings');
+  const list = settings.autoStartUrls || [];
+  $('autoStartThis').checked = !!pageKey && list.includes(pageKey);
+}
+
+$('autoStartThis').addEventListener('change', async () => {
+  if (!pageKey) return;
+  const { settings = {} } = await chrome.storage.local.get('settings');
+  const list = new Set(settings.autoStartUrls || []);
+  if ($('autoStartThis').checked) list.add(pageKey);
+  else list.delete(pageKey);
+  await chrome.storage.local.set({
+    settings: { ...settings, autoStartUrls: [...list], refreshOnUrlOpen: true },
+  });
+  banner($('autoStartThis').checked
+    ? 'This page will start by itself when opened.'
+    : 'Autostart removed for this page.', 'good');
+});
+
+$('openSchedules').addEventListener('click', () => chrome.runtime.openOptionsPage());

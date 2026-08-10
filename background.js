@@ -57,7 +57,7 @@ const DEFAULTS = {
   monitorScope: '',
   matchSource: 'text', // 'text' (all DOM text) | 'visible' | 'html'
   caseSensitive: false,
-  monitorInterval: 0, // 0 = only after each page load
+  monitorInterval: 5, // seconds; 0 = only after each page load
   skipRepeat: false,
 
   // what a match does
@@ -68,8 +68,11 @@ const DEFAULTS = {
   alertRepeat: 2,
   alertFocus: false,
   alertHighlight: true,
-  stopOnMatch: true,
+  onDetect: 'stop', // 'continue' | 'stop' | 'pause'
+  stopOnMatch: true, // legacy mirror of onDetect === 'stop'
   clickOnMatch: false,
+  alarmOnCaptcha: false,
+  alarmOnError: false,
   webhookUrl: '',
 
   // shared
@@ -95,6 +98,7 @@ const PREF_DEFAULTS = {
   defaultVisualTimer: false,
   defaultStopMode: 'never',
   defaultMonitorMode: 'found',
+  defaultMonitorInterval: 5,
   defaultMatchType: 'text',
   defaultMatchSource: 'text',
   defaultSkipRepeat: false,
@@ -103,6 +107,9 @@ const PREF_DEFAULTS = {
   defaultFocus: false,
   defaultHighlight: true,
   defaultStopOnMatch: true,
+  defaultOnDetect: 'stop',
+  defaultAlarmCaptcha: false,
+  defaultAlarmError: false,
   presets: [5, 10, 30, 60, 300, 600, 1800],
   autoStartUrls: [],
   refreshOnUrlOpen: true,
@@ -189,6 +196,15 @@ function normalise(cfg = {}) {
   out.webhookUrl = String(out.webhookUrl || '').trim();
   out.keywords = (Array.isArray(out.keywords) ? out.keywords : String(out.keywords || '')
     .split('\n')).map((k) => String(k).trim()).filter(Boolean);
+
+  // onDetect is the real setting; stopOnMatch is the older boolean. Whichever
+  // the caller supplied, make them agree so neither path can contradict.
+  if (cfg.onDetect !== undefined) {
+    out.stopOnMatch = out.onDetect === 'stop';
+  } else if (cfg.stopOnMatch !== undefined) {
+    out.onDetect = out.stopOnMatch ? 'stop' : 'continue';
+  }
+  if (!['continue', 'stop', 'pause'].includes(out.onDetect)) out.onDetect = 'continue';
   return out;
 }
 
@@ -490,7 +506,25 @@ function scanPage(opts) {
 
   let fp = 0;
   for (let i = 0; i < raw.length; i++) fp = (Math.imul(fp, 31) + raw.charCodeAt(i)) | 0;
-  return { hits, fingerprint: `${fp}:${raw.length}` };
+
+  // Cheap heuristics for the two states worth interrupting a run for.
+  let captcha = false;
+  let errored = false;
+  if (opts.wantCaptcha || opts.wantError) {
+    const low = (document.body?.innerText || '').toLowerCase().slice(0, 4000);
+    if (opts.wantCaptcha) {
+      captcha = !!document.querySelector(
+        '.g-recaptcha, #g-recaptcha, .h-captcha, #cf-challenge-running, '
+        + 'iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="turnstile"]')
+        || /verify (that )?you( a|')re (a )?human|i'm not a robot|unusual traffic/.test(low);
+    }
+    if (opts.wantError) {
+      errored = /\b(4\d{2}|5\d{2})\b[^\n]{0,20}(error|forbidden|not found|unavailable)/.test(low)
+        || /(page|site) (can.?t be reached|not found)|internal server error|service unavailable|gateway time-?out/.test(low);
+    }
+  }
+
+  return { hits, fingerprint: `${fp}:${raw.length}`, captcha, errored };
 }
 
 /** Runs inside the page: ring the matched element so it is findable by eye. */
@@ -652,7 +686,10 @@ async function fireAlert(job, hits, why) {
     chrome.notifications.create(id, {
       type: 'basic',
       iconUrl: 'icons/icon128.png',
-      title: why === 'changed' ? 'Page changed' : `Match: ${hits.join(', ')}`,
+      title: why === 'changed' ? 'Page changed'
+        : why === 'captcha' ? 'Captcha detected'
+          : why === 'error' ? 'Error page detected'
+            : `Match: ${hits.join(', ')}`,
       message: host ? `on ${host}` : 'Watched page triggered',
       priority: 2,
       requireInteraction: true,
@@ -697,8 +734,33 @@ async function fireAlert(job, hits, why) {
     }
   }
 
-  if (cfg.stopOnMatch) {
+  if (cfg.onDetect === 'stop') {
     await stopJob(job.tabId, `Matched "${job.lastMatch}" — stopped`);
+  } else if (cfg.onDetect === 'pause') {
+    pauseJob(job.tabId);
+  }
+}
+
+/**
+ * `complete` fires when the document finished loading, but a single-page app
+ * fetches its content immediately afterwards — so one scan at that moment sees
+ * an empty shell and nothing more ever fires. Re-scan a few times over the
+ * next few seconds to catch content that arrives late.
+ */
+const AFTER_LOAD_SWEEP = [0, 1200, 3000, 6000];
+
+function sweepAfterLoad(job) {
+  for (const delay of AFTER_LOAD_SWEEP) {
+    const t = setTimeout(async () => {
+      job.sweeps.delete(t);
+      if (!job.running || job.paused || !job.cfg.monitorEnabled) return;
+      try {
+        await runMonitor(job);
+      } catch (e) {
+        job.lastError = String(e?.message || e);
+      }
+    }, delay);
+    job.sweeps.add(t);
   }
 }
 
@@ -716,6 +778,7 @@ async function runMonitor(job) {
     args: [{
       keywords: cfg.keywords, matchType: cfg.matchType, scope: cfg.monitorScope,
       source: cfg.matchSource, caseSensitive: cfg.caseSensitive,
+      wantCaptcha: cfg.alarmOnCaptcha, wantError: cfg.alarmOnError,
     }],
   });
 
@@ -728,7 +791,22 @@ async function runMonitor(job) {
   const out = {
     hits: [...new Set(good.flatMap((r) => r.hits))],
     fingerprint: good.map((r) => r.fingerprint).join('|'),
+    captcha: good.some((r) => r.captcha),
+    errored: good.some((r) => r.errored),
   };
+
+  // A captcha or an error page is worth interrupting for regardless of
+  // keywords, but only on the transition into that state.
+  for (const [flag, why] of [['captcha', 'captcha'], ['errored', 'error']]) {
+    if (!out[flag]) {
+      job[`saw_${flag}`] = false;
+      continue;
+    }
+    if (job[`saw_${flag}`]) continue;
+    job[`saw_${flag}`] = true;
+    await fireAlert(job, [], why);
+    if (!job.running) return;
+  }
 
   job.lastScanAt = Date.now();
 
@@ -765,6 +843,8 @@ async function runMonitor(job) {
 // ------------------------------------------------------------- scheduling
 
 function clearTimers(job) {
+  for (const t of job.sweeps || []) clearTimeout(t);
+  job.sweeps?.clear();
   for (const key of ['reload', 'click', 'afterLoad', 'monitor', 'deadline']) {
     if (job.timers[key]) {
       clearTimeout(job.timers[key]);
@@ -909,6 +989,7 @@ async function startJob(tabId, rawCfg, { auto = false } = {}) {
     fingerprint: undefined,
     lastCondition: undefined,
     seen: new Set(),
+    sweeps: new Set(),
     remaining: null,
     timers: { reload: null, click: null, afterLoad: null, monitor: null, deadline: null },
   };
@@ -1255,6 +1336,7 @@ async function restore() {
       fingerprint: undefined,
       lastCondition: undefined,
       seen: new Set(),
+      sweeps: new Set(),
       remaining: null,
       timers: { reload: null, click: null, afterLoad: null, monitor: null, deadline: null },
     };
@@ -1360,13 +1442,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
     }, job.cfg.clickDelay * 1000);
   }
 
-  if (job.cfg.monitorEnabled && !job.paused) {
-    try {
-      await runMonitor(job);
-    } catch (e) {
-      job.lastError = String(e?.message || e);
-    }
-  }
+  if (job.cfg.monitorEnabled && !job.paused) sweepAfterLoad(job);
 });
 
 // User hit "Cancel" on the "Chrome is being debugged" bar, or DevTools opened.

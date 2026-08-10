@@ -3,6 +3,32 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 3.5.0
+
+Fixed
+- **The watcher missed single-page apps entirely.** A dashboard loads its shell,
+  fires `complete`, then fetches the real content by XHR a moment later — so the
+  one scan at load time saw an empty page and nothing ever fired again. Every
+  load now sweeps at 0s, 1.2s, 3s and 6s, and the re-check interval defaults to
+  5s instead of 0 (load only). This is why a keyword only ever matched on the
+  very first start.
+
+Added
+- **Alarm on captcha** and **Alarm on error page** — alert when a challenge or a
+  4xx/5xx page appears, keywords or not, edge-triggered like every other alert.
+- **Action on detection**: keep going, pause, or stop. Replaces the plain
+  stop-on-match switch, which is kept in sync underneath for older profiles.
+
+Changed
+- **Popup reorganised into four tabs** — Interval, Timer, Tabs, Monitor —
+  matching the shape of the tool it is measured against. Start moved into the
+  header, clicking folded into Monitor as "Click automation", and settings are
+  grouped under labelled, collapsible headers with icon tiles. One scroll
+  container under fixed chrome, with an inset thumb.
+- Autostart for the current page is now a switch in the Interval options rather
+  than a separate Rules tab; full rule and schedule management stays in
+  Settings.
+
 ## 3.4.0
 
 Fixed

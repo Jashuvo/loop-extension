@@ -192,7 +192,7 @@ def overlay_count():
 
 # Segmented controls are <div data-group="key"><button data-v="value">.
 SEG_GROUPS = ["intervalMode", "stopMode", "clickMode", "clickTrigger",
-              "monitorMode", "matchType", "matchSource"]
+              "monitorMode", "matchType", "matchSource", "onDetect"]
 
 POPUP_SET = """
 (() => {
@@ -236,8 +236,8 @@ info(f"#btn at {btn}, #far at {far}")
 pop = open_popup()
 if check(pop is not None, "popup opened and attached"):
     host = pop.evaluate("document.getElementById('host').textContent")
-    check(host == f"127.0.0.1:{HTTP_PORT}", f"popup shows the tab's host ({host})")
-    check(pop.evaluate("document.getElementById('toggle').textContent") == "Start",
+    check(host == f"127.0.0.1:{HTTP_PORT}/", f"popup shows the current page ({host})")
+    check(pop.evaluate("document.getElementById('toggleLabel').textContent") == "Start",
           "button reads Start when idle")
     check(pop.evaluate("document.getElementById('stats').classList.contains('hidden')"),
           "stats hidden when idle")
@@ -258,7 +258,7 @@ if check(pop is not None, "popup opened and attached"):
     check(st["running"] is True, "clicking Start in the popup started the job")
     check(st["cfg"]["x"] == btn["x"] and st["cfg"]["clickInterval"] == 1,
           "popup form values reached the job config")
-    check(pop.evaluate("document.getElementById('toggle').textContent") == "Stop",
+    check(pop.evaluate("document.getElementById('toggleLabel').textContent") == "Stop",
           "button flips to Stop")
     check(pop.evaluate("document.getElementById('stats').classList.contains('hidden')") is False,
           "stats row appears while running")
