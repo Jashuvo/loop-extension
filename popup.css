@@ -68,7 +68,8 @@
 body {
   width: 372px;
   margin: 0;
-  padding: 14px 14px 0;
+  padding: 16px 14px 0;
+  border-top: 3px solid var(--accent);
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
@@ -97,7 +98,7 @@ body {
   width: 34px;
   height: 34px;
   flex: 0 0 34px;
-  border-radius: 12px;
+  border-radius: 50%;
   background: var(--accent);
   color: var(--bg);
   display: grid;
@@ -195,44 +196,42 @@ body {
 
 /* --------------------------------------------------------------------- nav */
 
+/* MoneyMan's own signifier: selected is a filled container, not an underline.
+   A recessed rail with a cream pill reads as this product, not as the tool it
+   is measured against. */
 .tabs {
   display: flex;
-  gap: 2px;
-  margin: 0 -14px;
-  padding: 0 14px;
-  border-bottom: 1px solid var(--recessed);
+  gap: 3px;
+  background: var(--recessed);
+  border-radius: 999px;
+  padding: 4px;
+  margin-bottom: 2px;
 }
 
 .tab {
   flex: 1;
   border: 0;
+  border-radius: 999px;
   background: transparent;
   color: var(--muted);
-  font: 600 12.5px/1 'Manrope', sans-serif;
-  padding: 11px 4px 10px;
+  font: 600 12px/1 'Manrope', sans-serif;
+  padding: 9px 4px;
   cursor: pointer;
-  position: relative;
-  transition: color 0.16s;
+  transition: background 0.18s, color 0.18s, transform 0.1s;
 }
 
 .tab:hover {
   color: var(--text);
 }
 
-.tab.on {
-  color: var(--accent);
-  font-weight: 700;
+.tab:active {
+  transform: scale(0.97);
 }
 
-.tab.on::after {
-  content: '';
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: -1px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--accent);
+.tab.on {
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 700;
 }
 
 .tab .dot {
@@ -243,6 +242,10 @@ body {
   background: var(--accent);
   margin-left: 5px;
   vertical-align: middle;
+}
+
+.tab.on .dot {
+  background: var(--bg);
 }
 
 /* One scroll container below the fixed header and tabs, so the chrome stays

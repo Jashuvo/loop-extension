@@ -45,6 +45,7 @@ let seg = {};
 let keywords = [];
 
 const send = (msg) => chrome.runtime.sendMessage({ tabId, ...msg });
+const scope = () => ($('scopeSite').checked ? 'site' : 'page');
 /** "1 match" / "2 matches" — sibilant endings take -es, not a bare -s. */
 const plural = (n, w) =>
   `${n} ${w}${n === 1 ? '' : /(ch|sh|s|x|z)$/.test(w) ? 'es' : 's'}`;
@@ -99,6 +100,7 @@ function renderKeywords() {
     b.addEventListener('click', () => {
       keywords.splice(i, 1);
       renderKeywords();
+      sync();
       persist();
     });
     box.appendChild(b);
@@ -128,6 +130,9 @@ function sync() {
   $('kwBlock').classList.toggle('hidden', seg.monitorMode === 'changed');
   $('modeNote').textContent = MODE_NOTE[seg.monitorMode] || '';
   $('scanNote').textContent = SCAN_NOTE[seg.matchSource] || '';
+  $('scopeNote').textContent = $('scopeSite').checked
+    ? 'On: every page on this site shares these settings'
+    : 'Off: these settings apply to this page only';
   $('soundRow').classList.toggle('hidden', !$('alertSound').checked);
   $('kwEmpty').classList.toggle('hidden',
     keywords.length > 0 || seg.monitorMode === 'changed');
@@ -176,7 +181,7 @@ function lockForm(locked) {
 }
 
 const persist = () => {
-  if (!running) send({ type: 'saveProfile', cfg: readForm() });
+  if (!running) send({ type: 'saveProfile', cfg: readForm(), scope: scope() });
 };
 
 // ------------------------------------------------------------------ banner
@@ -354,6 +359,7 @@ function addKeyword(v) {
   if (!kw || keywords.includes(kw)) return;
   keywords.push(kw);
   renderKeywords();
+  sync();
   persist();
 }
 
@@ -369,16 +375,10 @@ $('kwInput').addEventListener('keydown', (e) => {
   $('kwInput').value = '';
 });
 
-all('.chip.tpl').forEach((c) =>
-  c.addEventListener('click', () => {
-    seg.matchType = 'regex';
-    addKeyword(c.dataset.tpl);
-    sync();
-  }));
-
 $('kwClear').addEventListener('click', () => {
   keywords = [];
   renderKeywords();
+  sync();
   persist();
 });
 
@@ -483,7 +483,7 @@ $('toggle').addEventListener('click', async () => {
   if (running) {
     await send({ type: 'stop' });
   } else {
-    const res = await send({ type: 'start', cfg: readForm() });
+    const res = await send({ type: 'start', cfg: readForm(), scope: scope() });
     if (!res?.ok) return banner(res?.error || 'Could not start');
   }
   await refresh();
@@ -527,6 +527,9 @@ async function loadCustomTones() {
   $('ver').textContent = `v${chrome.runtime.getManifest().version}`;
   await syncAutoStart();
 
+  const sc = await send({ type: 'profileScope' });
+  $('scopeSite').checked = sc?.data?.scope === 'site';
+
   const prof = await send({ type: 'loadProfile' });
   if (prof?.ok) writeForm(prof.data);
 
@@ -553,9 +556,15 @@ $('autoStartThis').addEventListener('change', async () => {
   await chrome.storage.local.set({
     settings: { ...settings, autoStartUrls: [...list], refreshOnUrlOpen: true },
   });
-  banner($('autoStartThis').checked
-    ? 'This page will start by itself when opened.'
-    : 'Autostart removed for this page.', 'good');
+  if ($('autoStartThis').checked) {
+    const r = await send({ type: 'autoStartNow' });
+    banner(r?.ok ? 'Autostart on — running now.'
+      : r?.error || 'Autostart saved, but this tab could not start.',
+    r?.ok ? 'good' : 'err');
+    await refresh();
+  } else {
+    banner('Autostart removed for this page.', 'good');
+  }
 });
 
 $('openSchedules').addEventListener('click', () => chrome.runtime.openOptionsPage());

@@ -105,6 +105,13 @@
             wildcard-free entries can be reopened on restart — there is no
             single page for a pattern.
           </p>
+          <div class="formats">
+            <div class="lbl">Supported formats</div>
+            <div class="frow"><code>sub.demo.com</code><span>exact subdomain</span></div>
+            <div class="frow"><code>demo.com</code><span>exact domain</span></div>
+            <div class="frow"><code>example.com/path/*</code><span>wildcard path</span></div>
+            <div class="frow"><code>*.example.com/*</code><span>wildcard subdomain + path</span></div>
+          </div>
           <textarea id="autoStartUrls" class="wide mono" rows="7"
                     placeholder="example.com/queue&#10;https://status.example.com/incidents"></textarea>
           <div class="row wrap">
@@ -235,6 +242,25 @@
               <span>Show time to the next action on the toolbar badge</span></div>
             <label class="sw"><input type="checkbox" id="badgeCountdown" /><span></span></label>
           </div>
+          <h2>Webhooks</h2>
+          <p class="note">
+            Every enabled webhook receives a POST when a monitor triggers,
+            carrying <code>keyword</code>, <code>type</code> and
+            <code>url</code> — the field names most templates expect. Page
+            contents are never sent.
+          </p>
+          <div id="hookList" class="list"></div>
+          <div class="card">
+            <div class="row">
+              <input type="text" id="hookName" class="num wide2i" placeholder="Name" />
+              <input type="text" id="hookUrl" class="wide mono" placeholder="https://…" />
+            </div>
+            <div class="row">
+              <button type="button" id="hookAdd" class="ghost">Add webhook</button>
+              <span id="hookNote" class="note"></span>
+            </div>
+          </div>
+
           <h2>Custom sounds</h2>
           <p class="note">
             Add your own audio and it appears in the tone list here and in the

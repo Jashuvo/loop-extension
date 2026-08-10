@@ -64,8 +64,8 @@ const DEFAULTS = {
   alertNotify: true,
   alertSound: true,
   alertTone: 'chime',
-  alertVolume: 0.5,
-  alertRepeat: 2,
+  alertVolume: 1,
+  alertRepeat: 3,
   alertFocus: false,
   alertHighlight: true,
   onDetect: 'stop', // 'continue' | 'stop' | 'pause'
@@ -91,7 +91,7 @@ const PREF_DEFAULTS = {
   focusMode: false,
   badgeCountdown: true,
   defaultTone: 'chime',
-  defaultVolume: 50,
+  defaultVolume: 100,
   defaultInterval: 30,
   defaultJitter: 0,
   defaultBypass: false,
@@ -112,6 +112,7 @@ const PREF_DEFAULTS = {
   defaultAlarmError: false,
   presets: [5, 10, 30, 60, 300, 600, 1800],
   autoStartUrls: [],
+  webhooks: [],
   refreshOnUrlOpen: true,
   refreshOnRestart: false,
 };
@@ -473,14 +474,28 @@ function scanPage(opts) {
   const root = opts.scope ? document.querySelector(opts.scope) : document.body;
   if (!root) return { error: `Monitor area not found: ${opts.scope}` };
 
-  // 'text' is the default and reads every text node in the DOM, including
-  // nodes that are scrolled away, collapsed or display:none. 'visible' is
-  // innerText, which is only what is actually rendered.
+  // 'text' reads every text node in the DOM — including nodes that are
+  // scrolled away, collapsed or display:none — but *not* the contents of
+  // <script> and <style>. Plain textContent includes those, so a keyword
+  // appearing anywhere in a page's inline JavaScript would match forever and
+  // could never be seen to disappear. 'visible' is innerText, only what is
+  // actually rendered; 'html' is the raw markup.
+  const domText = (el) => {
+    const skip = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEMPLATE: 1, HEAD: 1 };
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (skip[n.parentNode && n.parentNode.nodeName]
+        ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    });
+    let out = '';
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) out += `${n.nodeValue} `;
+    return out;
+  };
+
   const raw = opts.source === 'html'
     ? root.innerHTML
     : opts.source === 'visible'
       ? (root.innerText || '')
-      : (root.textContent || '');
+      : domText(root);
   const hay = opts.caseSensitive ? raw : raw.toLowerCase();
 
   const hits = [];
@@ -696,9 +711,13 @@ async function fireAlert(job, hits, why) {
     }, () => void chrome.runtime.lastError);
   }
 
-  if (cfg.webhookUrl) {
+  const hooks = [
+    ...(cfg.webhookUrl ? [{ name: 'Webhook', url: cfg.webhookUrl, enabled: true }] : []),
+    ...(prefs.webhooks || []).filter((h) => h.enabled !== false && h.url),
+  ];
+  for (const hook of hooks) {
     // Deliberately metadata only — the page's contents are never posted out.
-    fetch(cfg.webhookUrl, {
+    fetch(hook.url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       // `keyword`, `type` and `url` are the names Auto Refresh Plus posts, so
@@ -715,7 +734,7 @@ async function fireAlert(job, hits, why) {
         mode: why,
         matched: hits,
       }),
-    }).catch((e) => { job.lastError = `Webhook failed: ${e.message}`; });
+    }).catch((e) => { job.lastError = `Webhook "${hook.name}" failed: ${e.message}`; });
   }
 
   if (cfg.alertFocus) {
@@ -757,14 +776,17 @@ function sweepAfterLoad(job) {
       try {
         await runMonitor(job);
       } catch (e) {
-        job.lastError = String(e?.message || e);
+        // A reload can tear the frame down mid-scan; the next sweep covers it.
+        if (!/Frame with ID|No frame with id|No tab with id/i.test(String(e?.message || e))) {
+          job.lastError = String(e?.message || e);
+        }
       }
     }, delay);
     job.sweeps.add(t);
   }
 }
 
-async function runMonitor(job) {
+async function runMonitor(job, { baseline = false } = {}) {
   const cfg = job.cfg;
   if (!cfg.monitorEnabled) return;
   if (cfg.monitorMode !== 'changed' && !cfg.keywords.length) return;
@@ -804,6 +826,7 @@ async function runMonitor(job) {
     }
     if (job[`saw_${flag}`]) continue;
     job[`saw_${flag}`] = true;
+    if (baseline) continue;
     await fireAlert(job, [], why);
     if (!job.running) return;
   }
@@ -813,8 +836,7 @@ async function runMonitor(job) {
   if (cfg.monitorMode === 'changed') {
     const prev = job.fingerprint;
     job.fingerprint = out.fingerprint;
-    // The very first scan only establishes a baseline.
-    if (prev !== undefined && prev !== out.fingerprint) {
+    if (!baseline && prev !== undefined && prev !== out.fingerprint) {
       await fireAlert(job, [], 'changed');
     }
     return;
@@ -829,6 +851,15 @@ async function runMonitor(job) {
     : out.hits;
 
   const condition = wantFound ? fresh.length > 0 : out.hits.length === 0;
+
+  // The very first scan of a job only records where things stand. Without
+  // this, starting on a page that already contains the keyword fires an alert
+  // instantly — and with "stop on detection" that killed the job before the
+  // first reload, which looked like the reloader never starting at all.
+  if (baseline) {
+    job.lastCondition = condition;
+    return;
+  }
 
   // Edge-triggered: alert on the transition, not on every scan while it holds.
   if (condition && job.lastCondition !== true) {
@@ -1005,15 +1036,23 @@ async function startJob(tabId, rawCfg, { auto = false } = {}) {
     }
   }
 
+  // Record where the page stands right now, silently, so the first real scan
+  // has something to compare against. This must finish *before* the monitor is
+  // scheduled: fired and forgotten, a slow scan resolves after the first real
+  // one and overwrites the edge state, losing the alert entirely.
+  if (cfg.monitorEnabled) {
+    try {
+      await runMonitor(job, { baseline: true });
+    } catch (e) {
+      job.lastError = String(e?.message || e);
+    }
+    if (!job.running) return status(tabId); // stopped while we were scanning
+  }
+
   scheduleReload(job);
   scheduleClick(job);
   scheduleMonitor(job);
   scheduleDeadline(job);
-
-  // Establish the monitor baseline immediately rather than waiting a cycle.
-  if (cfg.monitorEnabled) {
-    runMonitor(job).catch((e) => { job.lastError = String(e?.message || e); });
-  }
 
   updateKeepalive();
   paintBadges();
@@ -1182,10 +1221,22 @@ async function loadProfile(url) {
   return normalise(profileSeed());
 }
 
-async function saveProfile(url, cfg) {
-  const [pageKey] = profileKeys(url);
+/**
+ * `scope` decides which key the settings land under. Per page is the default
+ * because two queues on one dashboard usually want different intervals; whole
+ * site is there for when they don't, and it clears the page-level entry so the
+ * site-level one is what actually loads.
+ */
+async function saveProfile(url, cfg, scope = 'page') {
+  const [pageKey, originKey] = profileKeys(url);
   if (!pageKey) return;
-  await chrome.storage.local.set({ [pageKey]: normalise(cfg) });
+  const value = normalise(cfg);
+  if (scope === 'site' && originKey) {
+    await chrome.storage.local.set({ [originKey]: value });
+    await chrome.storage.local.remove(pageKey);
+  } else {
+    await chrome.storage.local.set({ [pageKey]: value });
+  }
 }
 
 // -------------------------------------------------------- URL auto-start rules
@@ -1484,7 +1535,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         case 'start': {
           const data = await startJob(msg.tabId, msg.cfg);
           const tab = await chrome.tabs.get(msg.tabId);
-          await saveProfile(tab.url, msg.cfg);
+          await saveProfile(tab.url, msg.cfg, msg.scope);
           sendResponse({ ok: true, data });
           break;
         }
@@ -1625,8 +1676,32 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
         case 'saveProfile': {
           const tab = await chrome.tabs.get(msg.tabId);
-          await saveProfile(tab.url, msg.cfg);
+          await saveProfile(tab.url, msg.cfg, msg.scope);
           sendResponse({ ok: true });
+          break;
+        }
+
+        case 'profileScope': {
+          // Which key the current page's settings actually came from.
+          const tab = await chrome.tabs.get(msg.tabId);
+          const [pageKey, originKey] = profileKeys(tab.url);
+          const got = await chrome.storage.local.get([pageKey, originKey]);
+          sendResponse({
+            ok: true,
+            data: { scope: got[pageKey] ? 'page' : got[originKey] ? 'site' : 'page' },
+          });
+          break;
+        }
+
+        case 'autoStartNow': {
+          // Toggling autostart on a tab that is already open should take
+          // effect now, not only after the next navigation.
+          const tab = await chrome.tabs.get(msg.tabId);
+          suppressed.delete(msg.tabId);
+          if (!jobs.has(msg.tabId)) {
+            await startJob(msg.tabId, await loadProfile(tab.url), { auto: true });
+          }
+          sendResponse({ ok: true, data: status(msg.tabId) });
           break;
         }
 

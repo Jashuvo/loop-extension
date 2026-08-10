@@ -34,6 +34,9 @@ function playTone(name, volume, repeat) {
   const steps = TONES[name] || TONES.chime;
   const c = audio();
   let at = c.currentTime;
+  // A bare oscillator at gain 1.0 is far quieter than a system sound, so the
+  // slider's top end drives a small make-up gain rather than unity.
+  const peak = Math.min(1, volume * 1.9);
 
   for (let r = 0; r < Math.max(1, repeat); r++) {
     for (const [freq, dur, gap] of steps) {
@@ -44,8 +47,8 @@ function playTone(name, volume, repeat) {
 
       // Short ramps instead of hard starts/stops, which would click audibly.
       gain.gain.setValueAtTime(0, at);
-      gain.gain.linearRampToValueAtTime(volume, at + 0.012);
-      gain.gain.setValueAtTime(volume, at + dur - 0.03);
+      gain.gain.linearRampToValueAtTime(peak, at + 0.012);
+      gain.gain.setValueAtTime(peak, at + dur - 0.03);
       gain.gain.linearRampToValueAtTime(0, at + dur);
 
       osc.connect(gain).connect(c.destination);
@@ -73,7 +76,7 @@ async function playBuffer(id, dataUrl, volume, repeat) {
     const src = c.createBufferSource();
     const gain = c.createGain();
     src.buffer = buf;
-    gain.gain.value = volume;
+    gain.gain.value = Math.min(1, volume * 1.6);
     src.connect(gain).connect(c.destination);
     src.start(at);
     at += buf.duration + 0.12;

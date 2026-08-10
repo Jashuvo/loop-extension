@@ -11,7 +11,7 @@ const DEFAULTS = {
   focusMode: false,
   badgeCountdown: true,
   defaultTone: 'chime',
-  defaultVolume: 50,
+  defaultVolume: 100,
   defaultInterval: 30,
   defaultJitter: 0,
   defaultBypass: false,
@@ -28,6 +28,7 @@ const DEFAULTS = {
   defaultStopOnMatch: true,
   presets: [5, 10, 30, 60, 300, 600, 1800],
   autoStartUrls: [],
+  webhooks: [],
   refreshOnUrlOpen: true,
   refreshOnRestart: false,
 };
@@ -280,6 +281,50 @@ async function addSound(file) {
   flashSaved();
 }
 
+/** Named webhooks, each independently switchable and testable. */
+function renderWebhooks() {
+  const box = $('hookList');
+  box.textContent = '';
+  (prefs.webhooks || []).forEach((h, i) => {
+    const row = itemRow(h.name || 'Webhook', h.url || '', true);
+
+    const sw = document.createElement('label');
+    sw.className = 'sw';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = h.enabled !== false;
+    cb.addEventListener('change', () => {
+      prefs.webhooks[i].enabled = cb.checked;
+      persist();
+    });
+    sw.append(cb, document.createElement('span'));
+
+    row.append(
+      sw,
+      miniBtn('↗', 'Send a test', '', async () => {
+        const r = await send({ type: 'testWebhook', url: h.url });
+        $('hookNote').textContent = r?.ok
+          ? `${h.name}: endpoint replied ${r.data.status}`
+          : `${h.name}: ${r?.error || 'failed'}`;
+      }),
+      miniBtn('✎', 'Edit', '', () => {
+        $('hookName').value = h.name || '';
+        $('hookUrl').value = h.url || '';
+        editing = i;
+        $('hookAdd').textContent = 'Save changes';
+      }),
+      miniBtn('✕', 'Delete', 'x', () => {
+        prefs.webhooks.splice(i, 1);
+        renderWebhooks();
+        persist();
+      }),
+    );
+    box.appendChild(row);
+  });
+}
+
+let editing = -1;
+
 async function loadCommands() {
   const box = $('cmdList');
   box.textContent = '';
@@ -338,7 +383,7 @@ all('.sideb').forEach((b) =>
     all('.osec').forEach((s) =>
       s.classList.toggle('hidden', s.dataset.sec !== b.dataset.sec));
     if (b.dataset.sec === 'hotkeys') loadCommands();
-    if (b.dataset.sec === 'notify') loadSounds();
+    if (b.dataset.sec === 'notify') { loadSounds(); renderWebhooks(); }
     if (b.dataset.sec === 'sites') loadSites();
     if (b.dataset.sec === 'autostart') loadRules();
   }));
@@ -404,6 +449,25 @@ $('soundFile').addEventListener('change', (e) => {
   if (f) addSound(f);
 });
 
+$('hookAdd').addEventListener('click', () => {
+  const name = $('hookName').value.trim() || 'Webhook';
+  const url = $('hookUrl').value.trim();
+  if (!/^https?:\/\//i.test(url)) {
+    $('hookNote').textContent = 'Enter a full http(s) URL.';
+    return;
+  }
+  prefs.webhooks = prefs.webhooks || [];
+  if (editing >= 0) prefs.webhooks[editing] = { ...prefs.webhooks[editing], name, url };
+  else prefs.webhooks.push({ name, url, enabled: true });
+  editing = -1;
+  $('hookAdd').textContent = 'Add webhook';
+  $('hookName').value = '';
+  $('hookUrl').value = '';
+  renderWebhooks();
+  persist();
+  $('hookNote').textContent = 'Saved.';
+});
+
 $('openShortcuts').addEventListener('click', () =>
   chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
 
@@ -446,5 +510,6 @@ $('support').addEventListener('click', (e) => {
   prefs = { ...DEFAULTS, ...(got.settings || {}) };
   await refreshToneOptions();   // before paint, so the saved tone can be selected
   paint();
+  renderWebhooks();
   await Promise.all([loadRules(), loadSites(), loadCommands(), loadSounds()]);
 })();

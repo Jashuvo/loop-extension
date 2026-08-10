@@ -1229,7 +1229,7 @@ time.sleep(3.0)
 st = job_status()
 check(st["running"] is True, "an unreachable webhook does not stop the job")
 check(st["matches"] == 1, "the match itself still counted")
-check("Webhook failed" in str(st.get("lastError")),
+check("failed:" in str(st.get("lastError")).lower(),
       f"the failure is surfaced: {st.get('lastError')}")
 stop()
 
@@ -1294,7 +1294,7 @@ st = job_status()
 stop()
 info(f"reloads={st['reloads']} matches={st['matches']}")
 check(st["matches"] >= 3, f"alerts on every reload, not just the first ({st['matches']})")
-check(abs(st["matches"] - (st["reloads"] + 1)) <= 1,
+check(abs(st["matches"] - st["reloads"]) <= 1,
       f"roughly one alert per load ({st['matches']} vs {st['reloads']} reloads)")
 
 # skipRepeat still mutes it when the user asks for that.
@@ -1343,6 +1343,151 @@ check(any(h == ["FRAMENEEDLE"] for h in frames if h),
       f"a same-origin iframe is searched too: {frames}")
 
 reset_page()
+
+
+# ------------------------------------------- 42. the tntdash-shaped case
+
+suite("42. single-page app that already contains the keyword")
+# Exactly the reported setup: content arrives after load, the keyword is
+# already present when Start is pressed, and the action is the default (stop).
+page.send("Page.navigate", {"url": f"{SITE}?spa=NONSTOP"})
+time.sleep(3.0)
+repage()
+http_json("/__reset")
+
+start({"reloadEnabled": True, "reloadInterval": 2, "clickEnabled": False,
+       "monitorEnabled": True, "keywords": ["NONSTOP"], "monitorMode": "found",
+       "monitorInterval": 5, "onDetect": "stop", "alertSound": False,
+       "alertNotify": False, "alertHighlight": False, "jitter": 0})
+time.sleep(1.2)
+st = job_status()
+check(st["running"] is True,
+      "pressing Start does not immediately alert and stop itself")
+check(st["matches"] == 0, f"no alert from the opening scan ({st['matches']})")
+
+# It must still reload, and alert when the keyword returns after a reload.
+time.sleep(5.0)
+st = job_status()
+info(f"reloads={st.get('reloads')} matches={st.get('matches')} running={st['running']}")
+check(st.get("reloads", (st.get("last") or {}).get("reloads", 0)) >= 1
+      or http_json("/__state")["hits"] >= 1, "the reloader actually runs")
+final = job_status()
+alerted = final["matches"] if final["running"] else (final.get("last") or {}).get("matches", 0)
+check(alerted >= 1, f"and alerts once the keyword reappears after a reload ({alerted})")
+if final["running"]:
+    stop()
+
+# With "keep going" it must alert repeatedly rather than once.
+page.send("Page.navigate", {"url": f"{SITE}?spa=NONSTOP"})
+time.sleep(3.0)
+repage()
+start({"reloadEnabled": True, "reloadInterval": 2, "clickEnabled": False,
+       "monitorEnabled": True, "keywords": ["NONSTOP"], "monitorMode": "found",
+       "monitorInterval": 5, "onDetect": "continue", "alertSound": False,
+       "alertNotify": False, "alertHighlight": False, "jitter": 0})
+time.sleep(11.0)
+st = job_status()
+stop()
+info(f"keep-going: reloads={st['reloads']} matches={st['matches']}")
+check(st["running"] is True, "keep-going leaves the job running")
+check(st["matches"] >= 2, f"and alerts on each reload ({st['matches']})")
+
+# Pause on detection should suspend rather than end the job.
+page.send("Page.navigate", {"url": f"{SITE}?spa=NONSTOP"})
+time.sleep(3.0)
+repage()
+start({"reloadEnabled": True, "reloadInterval": 2, "clickEnabled": False,
+       "monitorEnabled": True, "keywords": ["NONSTOP"], "monitorMode": "found",
+       "monitorInterval": 5, "onDetect": "pause", "alertSound": False,
+       "alertNotify": False, "alertHighlight": False, "jitter": 0})
+time.sleep(9.0)
+st = job_status()
+check(st["running"] is True and st["paused"] is True,
+      f"pause-on-detection pauses instead of stopping (running={st['running']}, paused={st.get('paused')})")
+stop()
+page.send("Page.navigate", {"url": SITE})
+time.sleep(1.5)
+repage()
+
+
+suite("43. script and style text is not searchable")
+reset_page()
+page.evaluate("""(() => {
+  const sc = document.createElement('script');
+  sc.type = 'text/plain';           // inert, but still a <script> node
+  sc.textContent = 'var SCRIPTONLYWORD = 1;';
+  document.body.appendChild(sc);
+  const st = document.createElement('style');
+  st.textContent = '.STYLEONLYWORD { color: red }';
+  document.body.appendChild(st);
+})()""")
+time.sleep(0.4)
+r = scan(keywords=["SCRIPTONLYWORD"], source="text")
+check(r.get("hits") == [], "a word only inside <script> does not match")
+r = scan(keywords=["STYLEONLYWORD"], source="text")
+check(r.get("hits") == [], "a word only inside <style> does not match")
+r = scan(keywords=["SCRIPTONLYWORD"], source="html")
+check(r.get("hits") == ["SCRIPTONLYWORD"], "HTML-source mode still sees it, by design")
+r = scan(keywords=["Click target"], source="text")
+check(r.get("hits") == ["Click target"], "ordinary copy still matches")
+reset_page()
+
+
+suite("44. settings scope: page versus whole site")
+sw.evaluate("chrome.storage.local.get(null).then(o=>Promise.all("
+            "Object.keys(o).filter(k=>k.startsWith('profile:')).map(k=>chrome.storage.local.remove(k))))")
+time.sleep(0.4)
+
+sw.evaluate(f"saveProfile('{SITE}one', normalise({{reloadInterval:15}}), 'site')")
+time.sleep(0.3)
+keys = json.loads(sw.evaluate(
+    "chrome.storage.local.get(null).then(o=>JSON.stringify("
+    "Object.keys(o).filter(k=>k.startsWith('profile:'))))"))
+check(keys == [f"profile:{SITE.rstrip('/')}"], f"site scope writes the origin key: {keys}")
+
+p2 = json.loads(sw.evaluate(f"loadProfile('{SITE}two').then(p=>JSON.stringify(p))"))
+check(p2["reloadInterval"] == 15, "a different page on the same site inherits it")
+
+sw.evaluate(f"saveProfile('{SITE}two', normalise({{reloadInterval:99}}), 'page')")
+time.sleep(0.3)
+p1 = json.loads(sw.evaluate(f"loadProfile('{SITE}one').then(p=>JSON.stringify(p))"))
+p2 = json.loads(sw.evaluate(f"loadProfile('{SITE}two').then(p=>JSON.stringify(p))"))
+check(p1["reloadInterval"] == 15 and p2["reloadInterval"] == 99,
+      f"a page override wins for that page only ({p1['reloadInterval']}, {p2['reloadInterval']})")
+
+# Switching that page back to site scope must drop its override.
+sw.evaluate(f"saveProfile('{SITE}two', normalise({{reloadInterval:42}}), 'site')")
+time.sleep(0.3)
+p2 = json.loads(sw.evaluate(f"loadProfile('{SITE}two').then(p=>JSON.stringify(p))"))
+check(p2["reloadInterval"] == 42, "switching to site scope clears the page override")
+sw.evaluate("chrome.storage.local.get(null).then(o=>Promise.all("
+            "Object.keys(o).filter(k=>k.startsWith('profile:')).map(k=>chrome.storage.local.remove(k))))")
+
+suite("45. multiple named webhooks")
+http_json("/__reset")
+hooks_cfg = {"webhooks": [
+    {"name": "A", "url": f"{SITE}__hook", "enabled": True},
+    {"name": "B", "url": f"{SITE}__hook", "enabled": True},
+    {"name": "C", "url": f"{SITE}__hook", "enabled": False},
+]}
+sw.evaluate(f"chrome.storage.local.set({{settings: {json.dumps(hooks_cfg)}}})")
+time.sleep(0.6)
+reset_page()
+set_status("idle")
+start({**MON, "keywords": ["MULTIHOOK"], "monitorMode": "found", "stopOnMatch": True,
+       "webhookUrl": "", "alertSound": False, "alertNotify": False})
+time.sleep(0.8)
+set_status("MULTIHOOK")
+time.sleep(3.5)
+st = job_status()
+fired = st["matches"] if st["running"] else (st.get("last") or {}).get("matches", 0)
+check(fired >= 1, f"the match itself fired ({fired})")
+hooks = [h for h in http_json("/__state")["hooks"] if h.get("event") == "match"]
+info(f"{len(hooks)} webhook deliveries")
+check(len(hooks) == 2, f"both enabled webhooks fire, the disabled one does not ({len(hooks)})")
+check(all(h["keyword"] == "MULTIHOOK" for h in hooks), "each carries the keyword")
+sw.evaluate("chrome.storage.local.remove('settings')")
+time.sleep(0.4)
 
 # ------------------------------------------------------------------- report
 

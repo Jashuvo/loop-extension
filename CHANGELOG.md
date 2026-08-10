@@ -3,6 +3,48 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 3.6.0
+
+Fixed
+- **Pressing Start fired one alert and killed the job.** The opening scan was a
+  real scan, so on a page that already contained the keyword it alerted
+  immediately — and with the default "stop on detection" that ended the job
+  before the first reload, which looked like the reloader never starting. The
+  opening scan is now a silent baseline, and it is awaited before the monitor
+  is scheduled (fired-and-forgotten, a slow scan resolved after the first real
+  one and swallowed the alert).
+- **Keywords could match text inside `<script>` and `<style>`.** `textContent`
+  includes them, so a keyword appearing anywhere in a page's inline JavaScript
+  matched forever and could never be seen to disappear. Script, style, noscript
+  and template contents are now excluded from text scanning; HTML-source mode
+  still sees them, by design.
+- **Multiple webhooks all posted to the wrong URL** — an edit landed on the
+  wrong line and left the original single-URL target in place.
+- "No keywords yet" showed even when keywords existed: adding or removing a
+  chip did not refresh the empty state.
+- Alert volume was far too quiet. The default is now 100% and the tone carries
+  make-up gain, since a bare oscillator at unity is much quieter than a system
+  sound.
+- A scan landing mid-reload no longer reports "Frame with ID 0 was removed" as
+  a user-facing error.
+
+Added
+- **Per-page or whole-site settings.** Settings are per page by default; a
+  switch applies them to the entire site instead, which clears the page-level
+  override so the site one is what loads. Two queues on one dashboard can keep
+  different intervals, or share one.
+- **Multiple named webhooks**, each independently switchable, testable and
+  editable, alongside the per-site webhook field.
+- Autostart now takes effect on a tab that is already open, rather than only
+  after the next navigation, and the settings page documents the supported URL
+  pattern formats.
+
+Changed
+- Removed the keyword template chips, which overlapped and were not wanted.
+- Own visual identity rather than a copy of the reference: a filled-pill tab
+  rail (selected = filled container, per the MoneyMan charter) instead of an
+  underline, a brand hairline across the top, and a round brand mark.
+
 ## 3.5.0
 
 Fixed

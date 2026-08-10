@@ -84,6 +84,18 @@
         document.getElementById('status').textContent = t;
         return t;
       };
+
+      // ?spa=WORD injects WORD ~900ms after load, the way a dashboard fetches
+      // its list once the shell is up. Nothing is present at load time.
+      const spa = new URLSearchParams(location.search).get('spa');
+      if (spa) {
+        setTimeout(() => {
+          const d = document.createElement('div');
+          d.id = 'late';
+          d.textContent = spa;
+          document.getElementById('area').appendChild(d);
+        }, 900);
+      }
       window.__pickerUp = () => !!window.__mcrPickerActive;
       render();
     </script>
