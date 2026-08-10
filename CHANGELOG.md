@@ -3,6 +3,33 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 3.3.0
+
+Added
+- **Custom alert sounds.** Upload your own audio on the settings page (1 MB
+  each, five in total, kept locally) and pick it as the tone in the popup or as
+  the default. Deleting one falls back to a built-in tone.
+
+Fixed
+- **Alert sounds were completely broken.** An offscreen document is granted
+  only `chrome.runtime` — `chrome.storage` is undefined there. Reading storage
+  from `offscreen.js` threw at load, which aborted the script before
+  `onMessage.addListener` ran, so nothing was listening and every alert sound
+  silently failed. Custom sounds now travel by message: the audio document
+  answers `need: 'data'` the first time it sees an id and caches the decoded
+  buffer afterwards.
+- The first alert after the audio document was created could be lost, because
+  `createDocument()` resolves before the document's script registers its
+  listener. Sends now retry briefly.
+- `playAlert` swallowed every failure. Errors now surface on the job.
+- Guarded `chrome.debugger` access so a build without that permission still
+  loads instead of taking the worker down at startup.
+
+Verified
+- `debugger` **cannot** be an optional permission — Chrome answers "Only
+  permissions specified in the manifest may be requested." The store notes
+  previously recommended that route and have been corrected.
+
 ## 3.2.0
 
 Added

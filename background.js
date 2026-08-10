@@ -290,6 +290,9 @@ function updateKeepalive() {
 
 async function ensureAttached(job) {
   if (job.attached) return;
+  if (!chrome.debugger) {
+    throw new Error('This build has clicking disabled (no debugger permission).');
+  }
   try {
     await chrome.debugger.attach({ tabId: job.tabId }, CDP_VERSION);
   } catch (e) {
@@ -528,19 +531,57 @@ async function ensureOffscreen() {
   });
 }
 
-async function playAlert(cfg) {
-  try {
-    await ensureOffscreen();
-    await chrome.runtime.sendMessage({
-      type: 'playAlert',
-      tone: cfg.alertTone,
-      volume: cfg.alertVolume,
-      repeat: cfg.alertRepeat,
-    });
-  } catch (e) {
-    console.warn('alert sound failed:', e);
+/**
+ * createDocument() resolves once the document exists, which is *before* its
+ * script has run and registered onMessage. Sending immediately therefore loses
+ * the first alert after the audio document is created — including the first one
+ * after "Silence alerts" tore it down. Retry briefly until the listener is up.
+ */
+async function sendToOffscreen(msg, tries = 6) {
+  for (let i = 0; ; i++) {
+    try {
+      return await chrome.runtime.sendMessage(msg);
+    } catch (e) {
+      const gone = /Receiving end does not exist/i.test(String(e?.message || e));
+      if (!gone || i >= tries - 1) throw e;
+      await sleep(50);
+    }
   }
 }
+
+async function playAlert(cfg) {
+  await ensureOffscreen();
+  const base = {
+    type: 'playAlert',
+    tone: cfg.alertTone,
+    volume: cfg.alertVolume,
+    repeat: cfg.alertRepeat,
+  };
+
+  let res = await sendToOffscreen(base);
+
+  // The audio document has no storage access, so it asks for the bytes the
+  // first time it meets a custom sound; afterwards it plays from its cache.
+  if (res?.need === 'data') {
+    const { sounds = [] } = await chrome.storage.local.get('sounds');
+    const found = sounds.find((s) => s.id === res.id);
+    if (!found) throw new Error('That custom sound is no longer saved');
+    res = await sendToOffscreen({ ...base, data: found.data });
+  }
+
+  if (res && res.ok === false) throw new Error(res.error || 'Could not play the alert');
+  return res;
+}
+
+// Uploaded audio changed: drop whatever the audio document decoded earlier.
+chrome.storage.onChanged.addListener(async (changes, area) => {
+  if (area !== 'local' || !changes.sounds) return;
+  try {
+    if (await chrome.offscreen.hasDocument()) {
+      await sendToOffscreen({ type: 'forgetSounds' }, 2);
+    }
+  } catch { /* nothing listening; it will decode fresh anyway */ }
+});
 
 /** Silence any repeating tone and clear every outstanding notification. */
 async function killAlarm() {
@@ -592,7 +633,9 @@ async function fireAlert(job, hits, why) {
     }).catch(() => {});
   }
 
-  if (cfg.alertSound) playAlert(cfg);
+  if (cfg.alertSound) {
+    playAlert(cfg).catch((e) => { job.lastError = `Alert sound: ${e.message}`; });
+  }
 
   if (cfg.alertNotify) {
     const id = `mcr-${job.tabId}-${Date.now()}`;
@@ -1284,7 +1327,10 @@ function handleDebuggerDetach(source, reason) {
   }
 }
 
-chrome.debugger.onDetach.addListener(handleDebuggerDetach);
+// Guarded so a build without the debugger permission (reload + watch only)
+// still loads: chrome.debugger would be undefined and this would throw at
+// top level, taking the whole worker down with it.
+if (chrome.debugger) chrome.debugger.onDetach.addListener(handleDebuggerDetach);
 
 chrome.notifications.onClicked.addListener((id) => {
   const tabId = notifTabs.get(id);

@@ -185,6 +185,101 @@ async function loadSites() {
   }
 }
 
+// Chrome gives an extension ~10 MB of local storage; these caps keep the
+// audio well inside it with room for profiles and rules.
+const SOUND_MAX_BYTES = 1024 * 1024;
+const SOUND_MAX_COUNT = 5;
+
+const getSounds = async () => (await chrome.storage.local.get('sounds')).sounds || [];
+
+async function loadSounds() {
+  const sounds = await getSounds();
+  const box = $('soundList');
+  box.textContent = '';
+
+  for (const s of sounds) {
+    const row = itemRow(s.name, `${Math.round(s.bytes / 1024)} KB`, false);
+    row.append(
+      miniBtn('▶', 'Play', '', () =>
+        send({
+          type: 'testAlert',
+          cfg: {
+            alertTone: `custom:${s.id}`,
+            alertVolume: Number($('defaultVolume').value) / 100,
+            alertRepeat: 1,
+          },
+        }).then((r) => {
+          if (!r?.ok) $('soundNote').textContent = r?.error || 'Could not play that.';
+        })),
+      miniBtn('✕', 'Delete', 'x', async () => {
+        const left = (await getSounds()).filter((x) => x.id !== s.id);
+        await chrome.storage.local.set({ sounds: left });
+        // Anything still pointing at the deleted sound falls back to a tone.
+        if (prefs.defaultTone === `custom:${s.id}`) {
+          prefs.defaultTone = 'chime';
+          await persist();
+        }
+        await Promise.all([loadSounds(), refreshToneOptions()]);
+        flashSaved();
+      }),
+    );
+    box.appendChild(row);
+  }
+  $('addSound').disabled = sounds.length >= SOUND_MAX_COUNT;
+}
+
+/** Keep the tone <select> in step with whatever custom sounds exist. */
+async function refreshToneOptions() {
+  const sel = $('defaultTone');
+  const current = prefs.defaultTone;
+  [...sel.querySelectorAll('option[data-custom]')].forEach((o) => o.remove());
+  for (const s of await getSounds()) {
+    const o = document.createElement('option');
+    o.value = `custom:${s.id}`;
+    o.textContent = s.name;
+    o.dataset.custom = '1';
+    sel.appendChild(o);
+  }
+  sel.value = [...sel.options].some((o) => o.value === current) ? current : 'chime';
+}
+
+async function addSound(file) {
+  const note = $('soundNote');
+  if (file.size > SOUND_MAX_BYTES) {
+    note.textContent = `Too large: ${Math.round(file.size / 1024)} KB, limit is 1 MB.`;
+    return;
+  }
+  const sounds = await getSounds();
+  if (sounds.length >= SOUND_MAX_COUNT) {
+    note.textContent = `Already holding ${SOUND_MAX_COUNT} sounds — delete one first.`;
+    return;
+  }
+
+  const data = await new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = () => rej(new Error('could not read that file'));
+    r.readAsDataURL(file);
+  });
+
+  const entry = {
+    id: `s${Date.now()}`,
+    name: file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Custom',
+    bytes: file.size,
+    data,
+  };
+
+  try {
+    await chrome.storage.local.set({ sounds: [...sounds, entry] });
+  } catch (e) {
+    note.textContent = `Could not save: ${e.message}`;
+    return;
+  }
+  await Promise.all([loadSounds(), refreshToneOptions()]);
+  note.textContent = `Added ${entry.name}.`;
+  flashSaved();
+}
+
 async function loadCommands() {
   const box = $('cmdList');
   box.textContent = '';
@@ -243,6 +338,7 @@ all('.sideb').forEach((b) =>
     all('.osec').forEach((s) =>
       s.classList.toggle('hidden', s.dataset.sec !== b.dataset.sec));
     if (b.dataset.sec === 'hotkeys') loadCommands();
+    if (b.dataset.sec === 'notify') loadSounds();
     if (b.dataset.sec === 'sites') loadSites();
     if (b.dataset.sec === 'autostart') loadRules();
   }));
@@ -301,6 +397,13 @@ $('importUrlsFile').addEventListener('change', async (e) => {
   $('urlNote').textContent = `Imported ${lines.length}, ${prefs.autoStartUrls.length} total.`;
 });
 
+$('addSound').addEventListener('click', () => $('soundFile').click());
+$('soundFile').addEventListener('change', (e) => {
+  const f = e.target.files?.[0];
+  e.target.value = '';
+  if (f) addSound(f);
+});
+
 $('openShortcuts').addEventListener('click', () =>
   chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
 
@@ -316,8 +419,9 @@ $('reset').addEventListener('click', async () => {
   if (!confirm('Delete every saved site, rule and preference? This cannot be undone.')) return;
   await chrome.storage.local.clear();
   prefs = { ...DEFAULTS };
+  await refreshToneOptions();
   paint();
-  await Promise.all([loadRules(), loadSites()]);
+  await Promise.all([loadRules(), loadSites(), loadSounds()]);
   $('dataNote').textContent = 'Everything reset.';
 });
 
@@ -340,6 +444,7 @@ $('support').addEventListener('click', (e) => {
 
   const got = await chrome.storage.local.get('settings');
   prefs = { ...DEFAULTS, ...(got.settings || {}) };
+  await refreshToneOptions();   // before paint, so the saved tone can be selected
   paint();
-  await Promise.all([loadRules(), loadSites(), loadCommands()]);
+  await Promise.all([loadRules(), loadSites(), loadCommands(), loadSounds()]);
 })();

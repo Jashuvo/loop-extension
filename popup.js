@@ -533,9 +533,24 @@ window.addEventListener('unload', () => clearInterval(ticker));
 
 // --------------------------------------------------------------------- init
 
+/** Custom sounds added on the settings page show up in the tone list here. */
+async function loadCustomTones() {
+  const { sounds = [] } = await chrome.storage.local.get('sounds');
+  const sel = $('alertTone');
+  [...sel.querySelectorAll('option[data-custom]')].forEach((o) => o.remove());
+  for (const s of sounds) {
+    const o = document.createElement('option');
+    o.value = `custom:${s.id}`;
+    o.textContent = s.name;
+    o.dataset.custom = '1';
+    sel.appendChild(o);
+  }
+}
+
 (async function init() {
   const got = await chrome.storage.local.get('settings');
   applyPrefs(got.settings || {});
+  await loadCustomTones(); // before the profile loads, so its tone can be selected
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab) return;

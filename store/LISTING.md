@@ -10,21 +10,28 @@ high-risk permission and rejections are common. It is genuinely required — it 
 the only way to produce `isTrusted: true` input, which is the feature — but you
 should expect scrutiny, and you must justify it precisely in the dashboard.
 
-Three ways to improve the odds, in the order I'd try them:
+**Verified, August 2026:** `debugger` **cannot** be made an optional
+permission. Declaring it under `optional_permissions` and calling
+`chrome.permissions.request({permissions:['debugger']})` from an extension page
+with a user gesture fails with *"Only permissions specified in the manifest may
+be requested."*, and the permission is never granted. Chrome treats it as
+install-time only. An earlier draft of this document recommended that route; it
+is not available.
 
-1. **Move `debugger` to `optional_permissions`** and request it at runtime, only
-   when the user turns auto-click on. Reload-only and watch-only users then
-   never grant it. This is the strongest signal to a reviewer that the
-   capability is opt-in. Cost: Chrome shows a permission prompt at the moment
-   auto-click is enabled, and the automated suite can't dismiss that prompt, so
-   the tests need a manual path. **Not implemented** — it is the right call for
-   a store release but it restructures a tested flow, so it's your decision, not
-   one to make silently at the end of a build.
-2. **Ship reload + watch only** as the store build and keep clicking for the
-   unpacked version. Removes the risk entirely at the cost of the headline
-   feature.
-3. **Submit as-is** with the justification below and be ready to reply to the
-   reviewer.
+That leaves two real options:
+
+1. **Submit as-is** with the justification below — recommended. Extensions using
+   `chrome.debugger` do ship on the store; the permission is scrutinised, not
+   banned. Your case is unusually defensible: the capability is the product's
+   stated purpose, it attaches only to a tab the user starts a job on, it
+   detaches on stop, and Chrome's own "being debugged" banner makes it visible
+   to the user the entire time it is active. Be ready to answer a reviewer.
+2. **Ship a reload-and-watch build** with `debugger` removed from the manifest.
+   The code already tolerates this: the `onDetach` listener is guarded and
+   `ensureAttached` fails with a clear message, so the worker still loads and
+   the reload and watch features work untouched. You lose real clicking, which
+   is the differentiator, so treat this as the fallback if review goes badly
+   rather than the opening move.
 
 ## Permission justifications
 

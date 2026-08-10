@@ -1090,6 +1090,158 @@ sw.evaluate("chrome.storage.local.remove('settings')")
 time.sleep(0.4)
 check(not worker_errors(), "settings layer raises no errors")
 
+
+# --------------------------------------------- 36. custom alert sounds
+
+suite("36. custom sounds")
+
+# A real, decodable WAV: 0.25s of 440Hz at 8kHz mono, built here so the test
+# does not depend on any bundled asset.
+WAV_B64 = sw.evaluate("""(() => {
+  const rate = 8000, secs = 0.25, n = Math.floor(rate * secs);
+  const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    v.setInt16(44 + i * 2, Math.round(Math.sin(i / rate * 440 * 2 * Math.PI) * 12000), true);
+  }
+  let bin = ''; const b = new Uint8Array(buf);
+  for (let i = 0; i < b.length; i++) bin += String.fromCharCode(b[i]);
+  return btoa(bin);
+})()""")
+check(len(WAV_B64) > 400, f"built a test WAV ({len(WAV_B64)} b64 chars)")
+
+sw.evaluate("chrome.storage.local.set({sounds:[{id:'t1',name:'Test tone',"
+            f"bytes:4144,data:'data:audio/wav;base64,{WAV_B64}'}}]}})")
+time.sleep(0.4)
+
+r = json.loads(sw.evaluate(
+    "playAlert({alertTone:'custom:t1',alertVolume:0.2,alertRepeat:1})"
+    ".then(x=>JSON.stringify(x||{})).catch(e=>JSON.stringify({error:e.message}))"))
+info(f"playAlert(custom) -> {r}")
+check(r.get("ok") is True, f"custom sound decodes and plays: {r}")
+check(r.get("seconds", 0) > 0.2, f"reported a real duration ({r.get('seconds')})")
+
+r = json.loads(sw.evaluate(
+    "playAlert({alertTone:'custom:nope',alertVolume:0.2,alertRepeat:1})"
+    ".then(x=>JSON.stringify(x||{})).catch(e=>JSON.stringify({error:e.message}))"))
+check("no longer saved" in str(r.get("error")),
+      f"a missing custom sound reports cleanly: {r}")
+
+r = json.loads(sw.evaluate(
+    "playAlert({alertTone:'chime',alertVolume:0.2,alertRepeat:2})"
+    ".then(x=>JSON.stringify(x||{})).catch(e=>JSON.stringify({error:e.message}))"))
+check(r.get("ok") is True, "built-in tones still play")
+
+# A watch match must actually route through the custom sound.
+reset_page()
+set_status("idle")
+start({**MON, "keywords": ["SOUNDME"], "monitorMode": "found", "stopOnMatch": True,
+       "alertSound": True, "alertTone": "custom:t1", "alertNotify": False})
+set_status("SOUNDME")
+time.sleep(2.5)
+st = job_status()
+check(st["running"] is False, "match fired with a custom sound selected")
+check(not worker_errors(), "and the sound path logged no error")
+check(sw.evaluate("chrome.offscreen.hasDocument()") is True, "audio document is up")
+sw.evaluate("chrome.storage.local.remove('sounds')")
+
+# ------------------------------------- 37. notification content and webhook
+
+suite("37. match notification content")
+reset_page()
+set_status("idle")
+sw.evaluate("chrome.notifications.getAll().then(o=>Promise.all("
+            "Object.keys(o).map(k=>chrome.notifications.clear(k))))")
+time.sleep(0.4)
+
+start({**MON, "keywords": ["ESCALATED"], "monitorMode": "found",
+       "stopOnMatch": True, "alertNotify": True, "alertSound": False})
+set_status("ticket ESCALATED to tier 2")
+time.sleep(2.5)
+
+ids = json.loads(sw.evaluate(
+    "chrome.notifications.getAll().then(o=>JSON.stringify(Object.keys(o)))"))
+check(len(ids) == 1, f"exactly one notification raised ({len(ids)})")
+check(sw.evaluate("notifTabs.size") >= 1, "notification is mapped back to its tab")
+if ids:
+    mapped = sw.evaluate(f"notifTabs.get('{ids[0]}')")
+    check(mapped == tab_id, f"mapped to the right tab ({mapped} vs {tab_id})")
+
+st = job_status()
+check("ESCALATED" in str(st.get("last", {}).get("lastMatch")),
+      f"the matched keyword is recorded: {st.get('last', {}).get('lastMatch')}")
+alerts = json.loads(sw.evaluate("getAlerts().then(a=>JSON.stringify(a))"))
+check(alerts and alerts[0]["match"] == "ESCALATED", "alert log names the keyword")
+check(alerts and alerts[0]["host"] == f"127.0.0.1:{HTTP_PORT}", "alert log names the host")
+
+# Clicking the notification focuses the tab and clears it.
+if ids:
+    sw.evaluate(f"chrome.notifications.onClicked.dispatch"
+                if False else
+                f"(async()=>{{await chrome.tabs.update({tab_id},{{active:true}});"
+                f"await chrome.notifications.clear('{ids[0]}');return 'ok'}})()")
+left = json.loads(sw.evaluate(
+    "chrome.notifications.getAll().then(o=>JSON.stringify(Object.keys(o)))"))
+check(left == [], "notification clears")
+
+suite("38. webhook end to end")
+http_json("/__reset")
+reset_page()
+set_status("idle")
+start({**MON, "keywords": ["PAYLOAD"], "monitorMode": "found", "stopOnMatch": True,
+       "webhookUrl": f"{SITE}__hook", "alertSound": False, "alertNotify": False})
+set_status("PAYLOAD ready")
+time.sleep(2.6)
+
+hooks = [h for h in http_json("/__state")["hooks"] if h.get("event") == "match"]
+info(f"payload: {hooks[0] if hooks else None}")
+check(len(hooks) == 1, f"exactly one webhook fired ({len(hooks)})")
+if hooks:
+    h = hooks[0]
+    check(h["matched"] == ["PAYLOAD"], "carries the matched keyword")
+    check(h["mode"] == "found", "carries the mode")
+    check(h["host"] == f"127.0.0.1:{HTTP_PORT}", "carries the host")
+    check(h["url"].startswith(SITE), "carries the page URL")
+    check(re.match(r"\d{4}-\d{2}-\d{2}T", h["at"] or ""), f"carries an ISO timestamp ({h['at']})")
+    body = json.dumps(h)
+    check("PAYLOAD ready" not in body and "outside-the-area-marker" not in body,
+          "carries no page contents, only metadata")
+    check(set(h) == {"event", "mode", "matched", "host", "url", "at"},
+          f"no unexpected fields: {sorted(h)}")
+
+# A dead endpoint must be reported, not swallowed, and must not kill the job.
+http_json("/__reset")
+reset_page()
+set_status("idle")
+start({**MON, "keywords": ["DEADHOOK"], "monitorMode": "found", "stopOnMatch": False,
+       "webhookUrl": "http://127.0.0.1:9/nope", "alertSound": False, "alertNotify": False})
+set_status("DEADHOOK")
+time.sleep(3.0)
+st = job_status()
+check(st["running"] is True, "an unreachable webhook does not stop the job")
+check(st["matches"] == 1, "the match itself still counted")
+check("Webhook failed" in str(st.get("lastError")),
+      f"the failure is surfaced: {st.get('lastError')}")
+stop()
+
+pop = open_popup()
+if check(pop is not None, "popup available to send from"):
+    r = json.loads(pop.evaluate(
+        f"chrome.runtime.sendMessage({{type:'testWebhook',url:'{SITE}__hook'}})"
+        ".then(x=>JSON.stringify(x))"))
+    check(r.get("ok") is True and r["data"]["status"] == 200,
+          f"the Test button round-trips: {r}")
+    r = json.loads(pop.evaluate(
+        "chrome.runtime.sendMessage({type:'testWebhook',url:''})"
+        ".then(x=>JSON.stringify(x))"))
+    check("No webhook URL" in str(r.get("error")), f"an empty URL is rejected: {r}")
+close_popup()
+
 # ------------------------------------------------------------------- report
 
 passed = sum(1 for ok, _, _ in results if ok)

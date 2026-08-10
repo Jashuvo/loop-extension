@@ -200,6 +200,20 @@
             <div class="otxt"><b>Volume</b><span id="volLabel">50%</span></div>
             <input type="range" id="defaultVolume" min="0" max="100" step="5" class="rng" />
           </div>
+
+          <h2>Custom sounds</h2>
+          <p class="note">
+            Add your own audio and it appears in the tone list here and in the
+            popup. Stored on this machine, up to
+            <b id="soundLimit">1 MB</b> each and <b id="soundMax">5</b> in
+            total — Chrome caps how much an extension may keep locally.
+          </p>
+          <div id="soundList" class="list"></div>
+          <div class="row wrap">
+            <button type="button" id="addSound" class="ghost">Add a sound…</button>
+            <input type="file" id="soundFile" accept="audio/*" class="hidden" />
+            <span id="soundNote" class="note"></span>
+          </div>
           <div class="orow">
             <div class="otxt"><b>Focus the tab</b><span>Bring it to the front on a match</span></div>
             <label class="sw"><input type="checkbox" id="defaultFocus" /><span></span></label>
