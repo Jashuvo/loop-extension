@@ -9,8 +9,8 @@ movement, press/release timing, and hover states along the way.
 Settings are per-tab while running, remembered per-origin between sessions, and
 can be attached to URL patterns that start themselves.
 
-The popup has four tabs: **Reload**, **Click**, **Watch**, **Rules**. A green
-dot on a tab means that section is armed.
+The popup has six panels behind an icon nav — **Interval**, **Timer**, **Click**, **Watch**, **Tabs**, **Rules** — plus a settings page behind the
+gear. A dot on a nav icon means that section is armed.
 
 ## Install
 
@@ -134,7 +134,7 @@ settings — the defaults only seed new ones.
 pip install websocket-client && python3 test/run_tests.py
 ```
 
-124 checks against a real Chrome. The suite launches a throwaway browser
+194 checks against a real Chrome. The suite launches a throwaway browser
 profile, side-loads the extension, and asserts on what the page and the HTTP
 server actually observed — not on internal state alone. Your normal Chrome
 profile is never touched, and the test browser is killed on exit.
@@ -158,6 +158,14 @@ and missing regions; edge-triggering (one alert per transition, re-arming after
 the condition clears); notification, sound, outline and stop-on-match actions;
 and URL rules — wildcard and substring matching, disabled rules, auto-start on
 load, and stop-suppression.
+
+And for the rest: custom h:m:s intervals, the on-page countdown overlay, the
+duration and wall-clock stop conditions, pause/resume preserving time
+remaining, the Tabs panel's job and alert lists, schedules including windows
+that wrap past midnight, webhook payloads (and that they carry no page
+contents), silencing alerts, the settings page and its sidebar, theme override
+in both directions, and global defaults seeding new sites without touching
+configured ones.
 
 Two caveats about what the suite can and cannot reach:
 
