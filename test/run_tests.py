@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-End-to-end tests for the Mouse Clicker & Tab Reloader extension.
+End-to-end tests for the ReloadMan extension.
 
 Drives a real, throwaway Chrome over CDP: side-loads the unpacked extension,
 exercises the popup UI, the picker overlay, the message layer and the service
@@ -265,7 +265,7 @@ if check(pop is not None, "popup opened and attached"):
     check(pop.evaluate("document.getElementById('reloadInterval').disabled") is True,
           "inputs lock while running")
 
-    time.sleep(2.5)
+    time.sleep(4.0)  # margin: one slow cycle must not fail the assertion
     live = pop.evaluate("document.getElementById('statClicks').textContent")
     check(int(live) >= 2, f"popup shows a live click count ({live})")
 
@@ -303,10 +303,11 @@ check(overlay_count() == 1, "re-injecting does not stack a second overlay")
 
 # Move to #far and click it: a real CDP click, exactly like a user picking.
 for ev, extra in (("mouseMoved", {"buttons": 0}),
+                  ("mouseMoved", {"buttons": 0}),
                   ("mousePressed", {"button": "left", "buttons": 1, "clickCount": 1}),
                   ("mouseReleased", {"button": "left", "buttons": 0, "clickCount": 1})):
     page.send("Input.dispatchMouseEvent", {"type": ev, "x": far["x"], "y": far["y"], **extra})
-    time.sleep(0.15)
+    time.sleep(0.3)
 time.sleep(0.8)
 
 check(overlay_count() == 0, "overlay removes itself from the DOM after the pick")

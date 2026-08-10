@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Mouse Clicker & Tab Reloader",
-  "version": "3.0.0",
-  "description": "Auto-reload tabs, fire real trusted mouse clicks, watch pages for keywords, and get alerted — with per-site auto-start rules.",
+  "name": "ReloadMan — Auto Refresh, Click & Page Monitor",
+  "version": "3.1.0",
+  "description": "Auto-refresh tabs, click with real mouse input, and get alerted the moment a page shows the text you're waiting for.",
   "minimum_chrome_version": "116",
   "permissions": [
     "debugger",
@@ -34,5 +34,6 @@
     "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
-  }
+  },
+  "short_name": "ReloadMan"
 }

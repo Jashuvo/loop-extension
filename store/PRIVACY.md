@@ -1,4 +1,4 @@
-# Privacy Policy — Mouse Clicker & Tab Reloader
+# Privacy Policy — ReloadMan
 
 _Last updated: 10 August 2026_
 

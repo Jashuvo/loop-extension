@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 VERSION=$(python3 -c "import json;print(json.load(open('manifest.json'))['version'])")
-OUT="dist/mouse-clicker-reloader-${VERSION}.zip"
+OUT="dist/reloadman-${VERSION}.zip"
 mkdir -p dist && rm -f "$OUT"
 zip -qr "$OUT" \
   manifest.json background.js popup.html popup.css popup.js \

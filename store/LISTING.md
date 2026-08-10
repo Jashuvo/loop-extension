@@ -1,6 +1,6 @@
 # Chrome Web Store submission
 
-Build the upload with `./pack.sh` → `dist/mouse-clicker-reloader-<version>.zip`
+Build the upload with `./pack.sh` → `dist/reloadman-<version>.zip`
 (19 files, ~430 KB — `test/` and the repo metadata are excluded).
 
 ## Read this first: the `debugger` permission is your main review risk
@@ -69,7 +69,7 @@ Declare **no data collected**, and it must stay true:
 
 ## Listing copy
 
-**Name** — Mouse Clicker & Tab Reloader
+**Name** — ReloadMan — Auto Refresh, Click & Page Monitor
 
 **Short description** (132 max)
 
@@ -117,7 +117,7 @@ Declare **no data collected**, and it must stay true:
 
 - [ ] Screenshots, 1280×800 or 640×400, 1–5 of them. Use the popup over a real
       page; the Interval and Watch panels show best.
-- [ ] Small promo tile 440×280.
+- [x] Small promo tile 440×280 — `store/promo-440x280.png`.
 - [x] 128×128 icon — in `icons/`.
 - [ ] Privacy policy hosted at a public URL.
 
