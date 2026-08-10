@@ -415,6 +415,43 @@ $('killAlarm').addEventListener('click', async () => {
   banner('Alerts silenced.', 'good');
 });
 
+$('openOptions').addEventListener('click', () => chrome.runtime.openOptionsPage());
+
+/** Apply the options page's cosmetic preferences to this popup. */
+function applyPrefs(p) {
+  const root = document.documentElement;
+  if (!p.theme || p.theme === 'system') root.removeAttribute('data-theme');
+  else root.setAttribute('data-theme', p.theme);
+  root.setAttribute('data-density', p.density || 'comfortable');
+  document.body.dataset.buttons = p.buttonsTop ? 'top' : 'bottom';
+
+  // Focus mode hides only the advanced panels, never one that can trap you.
+  const advanced = ['timer', 'tabs', 'rules'];
+  all('.navb').forEach((b) =>
+    b.classList.toggle('hidden', !!p.focusMode && advanced.includes(b.dataset.panel)));
+  if (p.focusMode && advanced.includes(document.querySelector('.navb.on')?.dataset.panel)) {
+    document.querySelector('.navb[data-panel="interval"]').click();
+  }
+
+  if (Array.isArray(p.presets) && p.presets.length) {
+    const box = $('presets');
+    box.textContent = '';
+    for (const sec of p.presets) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.dataset.sec = sec;
+      b.textContent = sec >= 3600 ? `${sec / 3600}h` : sec >= 60 ? `${sec / 60}m` : `${sec}s`;
+      b.addEventListener('click', () => {
+        $('reloadInterval').value = sec;
+        sync();
+        persist();
+      });
+      box.appendChild(b);
+    }
+  }
+}
+
 $('pick').addEventListener('click', async () => {
   const res = await send({ type: 'pick', forField: 'click' });
   if (!res?.ok) return banner(res?.error || 'Could not open the picker');
@@ -497,6 +534,9 @@ window.addEventListener('unload', () => clearInterval(ticker));
 // --------------------------------------------------------------------- init
 
 (async function init() {
+  const got = await chrome.storage.local.get('settings');
+  applyPrefs(got.settings || {});
+
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab) return;
   tabId = tab.id;

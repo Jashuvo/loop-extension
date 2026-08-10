@@ -3,6 +3,33 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 3.2.0
+
+Added
+- **Settings page** (`options.html`) with sidebar navigation, mirroring the
+  sections a user of this category expects: Time interval, Autostart,
+  Countdown, Page monitor, Notifications, Hotkeys, Appearance, Saved sites,
+  Data, About.
+- Defaults for new sites — interval, jitter, hard refresh, visual timer, watch
+  mode, match type, scan method, alert actions, tone and volume. A site with a
+  saved profile ignores them.
+- Autostart: "Refresh on URL opening" and "Refresh on browser restart", a bulk
+  URL pattern list, and Import/Export URLs. Restart only reopens wildcard-free
+  entries, because a pattern has no single page.
+- Keyboard shortcuts: start/stop (Alt+Shift+R), pause/resume (Alt+Shift+P),
+  silence alerts (Alt+Shift+S), listed with their live bindings and a link to
+  Chrome's own shortcuts page.
+- Editable interval presets, theme override (light/dark/system), compact
+  density, buttons-on-top, focus mode, and a badge-countdown switch.
+- Export and import of all settings as JSON, per-site forget, and a full reset.
+- Gear button in the popup header.
+
+Not included, deliberately: **Custom Scripts**. Running user-authored JavaScript
+on pages is a Chrome Web Store rejection risk and a security footgun for a
+one-person project. Synchronizing, Devices and Settings Profiles are account
+features on the competitor's website rather than extension settings; Export and
+Import cover the practical need without a backend.
+
 ## 3.1.0
 
 Changed

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Auto Refresh, Click & Page Monitor — Loop",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "Auto-refresh tabs, click with real mouse input, and get alerted the moment a page shows the text you're waiting for.",
   "minimum_chrome_version": "116",
   "permissions": [
@@ -35,5 +35,29 @@
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
-  "short_name": "Loop"
+  "short_name": "Loop",
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "commands": {
+    "toggle-job": {
+      "suggested_key": {
+        "default": "Alt+Shift+R"
+      },
+      "description": "Start or stop on the current tab"
+    },
+    "pause-job": {
+      "suggested_key": {
+        "default": "Alt+Shift+P"
+      },
+      "description": "Pause or resume the current tab"
+    },
+    "silence-alerts": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Silence alerts"
+    }
+  }
 }

@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Loop — Settings</title>
+    <link rel="stylesheet" href="popup.css" />
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body class="opt">
+    <header class="topbar">
+      <div class="brand">
+        <div class="mark">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor"
+                  stroke-width="2.4" stroke-linecap="round" />
+            <path d="M20 4v5h-5" fill="none" stroke="currentColor"
+                  stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <div class="btxt">
+          <div class="bname">Loop</div>
+          <div class="host">Auto Refresh, Click &amp; Page Monitor · v<span id="ver">—</span></div>
+        </div>
+      </div>
+      <div id="saved" class="savedchip hidden">Saved</div>
+    </header>
+
+    <div class="layout">
+      <nav class="side" id="side">
+        <div class="sgroup">Extension settings</div>
+        <button type="button" class="sideb on" data-sec="interval">Time interval</button>
+        <button type="button" class="sideb" data-sec="autostart">Autostart</button>
+        <button type="button" class="sideb" data-sec="countdown">Countdown</button>
+        <button type="button" class="sideb" data-sec="monitor">Page monitor</button>
+        <button type="button" class="sideb" data-sec="notify">Notifications</button>
+        <button type="button" class="sideb" data-sec="hotkeys">Hotkeys</button>
+        <div class="sgroup">Application</div>
+        <button type="button" class="sideb" data-sec="appearance">Appearance</button>
+        <button type="button" class="sideb" data-sec="sites">Saved sites</button>
+        <button type="button" class="sideb" data-sec="data">Data</button>
+        <button type="button" class="sideb" data-sec="about">About</button>
+      </nav>
+
+      <main class="main">
+        <!-- ------------------------------------------------ time interval -->
+        <section class="osec" data-sec="interval">
+          <h1>Time interval</h1>
+          <p class="lead">Defaults for a site you have not configured yet.
+            Sites you have already set up keep their own settings.</p>
+
+          <div class="orow">
+            <div class="otxt"><b>Interval</b><span>Seconds between reloads</span></div>
+            <input type="number" id="defaultInterval" min="0.5" step="1" class="num" />
+          </div>
+          <div class="orow">
+            <div class="otxt"><b>Jitter</b><span>Randomise every interval by ±%</span></div>
+            <input type="number" id="defaultJitter" min="0" max="90" step="5" class="num" />
+          </div>
+          <div class="orow">
+            <div class="otxt"><b>Hard refresh</b><span>Bypass the cache on every reload</span></div>
+            <label class="sw"><input type="checkbox" id="defaultBypass" /><span></span></label>
+          </div>
+          <div class="orow">
+            <div class="otxt"><b>Visual timer</b><span>Overlay a countdown on the page itself</span></div>
+            <label class="sw"><input type="checkbox" id="defaultVisualTimer" /><span></span></label>
+          </div>
+
+          <h2>Preset buttons</h2>
+          <p class="note">The quick-pick chips under the interval dial, in
+            seconds. Comma separated.</p>
+          <div class="row">
+            <input type="text" id="presets" class="wide mono" placeholder="5, 10, 30, 60, 300" />
+            <button type="button" id="presetsReset" class="ghost">Reset</button>
+          </div>
+        </section>
+
+        <!-- ---------------------------------------------------- autostart -->
+        <section class="osec hidden" data-sec="autostart">
+          <h1>Autostart</h1>
+          <p class="lead">Which URLs start refreshing by themselves when opened,
+            or when Chrome starts.</p>
+
+          <div class="orow">
+            <div class="otxt"><b>Refresh on URL opening</b>
+              <span>Start automatically when one of these URLs is opened</span></div>
+            <label class="sw"><input type="checkbox" id="refreshOnUrlOpen" /><span></span></label>
+          </div>
+          <div class="orow">
+            <div class="otxt"><b>Refresh on browser restart</b>
+              <span>Reopen these URLs and start them when Chrome launches</span></div>
+            <label class="sw"><input type="checkbox" id="refreshOnRestart" /><span></span></label>
+          </div>
+
+          <h2>Auto start URLs</h2>
+          <p class="note">
+            One per line. Patterns match anywhere in the URL and <code>*</code>
+            is a wildcard, so <code>example.com/queue</code> is enough. Each one
+            starts with whatever that site was last configured with. Only
+            wildcard-free entries can be reopened on restart — there is no
+            single page for a pattern.
+          </p>
+          <textarea id="autoStartUrls" class="wide mono" rows="7"
+                    placeholder="example.com/queue&#10;https://status.example.com/incidents"></textarea>
+          <div class="row wrap">
+            <button type="button" id="importUrls" class="ghost">Import URLs</button>
+            <input type="file" id="importUrlsFile" accept=".txt,text/plain" class="hidden" />
+            <button type="button" id="exportUrls" class="ghost">Export URLs</button>
+            <span id="urlNote" class="note"></span>
+          </div>
+
+          <h2>URL rules</h2>
+          <p class="note">Rules carry their own saved settings and optional
+            day-and-hour windows. Add them from the popup's Rules panel.</p>
+          <div id="ruleList" class="list"></div>
+        </section>
+
+        <!-- ---------------------------------------------------- countdown -->
+        <section class="osec hidden" data-sec="countdown">
+          <h1>Countdown</h1>
+          <p class="lead">How a job ends, unless a site says otherwise.</p>
+          <div class="orow">
+            <div class="otxt"><b>Stop condition</b><span>Applied to newly configured sites</span></div>
+            <div class="seg wide2" data-group="defaultStopMode">
+              <button type="button" class="segb" data-v="never">Never</button>
+              <button type="button" class="segb" data-v="count">Count</button>
+              <button type="button" class="segb" data-v="duration">Duration</button>
+              <button type="button" class="segb" data-v="datetime">At time</button>
+            </div>
+          </div>
+          <p class="note">
+            The exact count, duration or wall-clock time is per site — set it in
+            the popup's Timer panel. A non-zero reload cap always applies, so if
+            two limits are set the first one reached wins.
+          </p>
+        </section>
+
+        <!-- ------------------------------------------------- page monitor -->
+        <section class="osec hidden" data-sec="monitor">
+          <h1>Page monitor</h1>
+          <p class="lead">Defaults for watching a page you have not set up yet.</p>
+          <div class="orow">
+            <div class="otxt"><b>Mode</b><span>When a watch should fire</span></div>
+            <div class="seg wide2" data-group="defaultMonitorMode">
+              <button type="button" class="segb" data-v="found">Found</button>
+              <button type="button" class="segb" data-v="lost">Lost</button>
+              <button type="button" class="segb" data-v="changed">Any change</button>
+            </div>
+          </div>
+          <div class="orow">
+            <div class="otxt"><b>Match type</b><span>How keywords are interpreted</span></div>
+            <div class="seg wide2" data-group="defaultMatchType">
+              <button type="button" class="segb" data-v="text">Text</button>
+              <button type="button" class="segb" data-v="regex">Regex</button>
+              <button type="button" class="segb" data-v="selector">Selector</button>
+            </div>
+          </div>
+          <div class="orow">
+            <div class="otxt"><b>Scan method</b>
+              <span>HTML source is slower and sees hidden nodes</span></div>
+            <div class="seg wide2" data-group="defaultMatchSource">
+              <button type="button" class="segb" data-v="visible">Visible text</button>
+              <button type="button" class="segb" data-v="html">HTML source</button>
+            </div>
+          </div>
+          <div class="orow">
+            <div class="otxt"><b>Skip repeats</b><span>Mute a keyword after its first report</span></div>
+            <label class="sw"><input type="checkbox" id="defaultSkipRepeat" /><span></span></label>
+          </div>
+          <div class="orow">
+            <div class="otxt"><b>Stop after matching</b><span>End the job once it fires</span></div>
+            <label class="sw"><input type="checkbox" id="defaultStopOnMatch" /><span></span></label>
+          </div>
+        </section>
+
+        <!-- ------------------------------------------------- notifications -->
+        <section class="osec hidden" data-sec="notify">
+          <h1>Notifications</h1>
+          <p class="lead">What happens when a watched page matches.</p>
+          <div class="orow">
+            <div class="otxt"><b>Desktop notification</b><span>Click it to jump to the tab</span></div>
+            <label class="sw"><input type="checkbox" id="defaultNotify" /><span></span></label>
+          </div>
+          <div class="orow">
+            <div class="otxt"><b>Sound</b><span>Play a tone on a match</span></div>
+            <label class="sw"><input type="checkbox" id="defaultSound" /><span></span></label>
+          </div>
+          <div class="orow">
+            <div class="otxt"><b>Tone</b><span>Synthesised, no audio files involved</span></div>
+            <div class="row narrowrow">
+              <select id="defaultTone">
+                <option value="chime">Chime</option>
+                <option value="alarm">Alarm</option>
+                <option value="ping">Ping</option>
+                <option value="buzz">Buzz</option>
+              </select>
+              <button type="button" id="playTone" class="ghost">Play</button>
+            </div>
+          </div>
+          <div class="orow">
+            <div class="otxt"><b>Volume</b><span id="volLabel">50%</span></div>
+            <input type="range" id="defaultVolume" min="0" max="100" step="5" class="rng" />
+          </div>
+          <div class="orow">
+            <div class="otxt"><b>Focus the tab</b><span>Bring it to the front on a match</span></div>
+            <label class="sw"><input type="checkbox" id="defaultFocus" /><span></span></label>
+          </div>
+          <div class="orow">
+            <div class="otxt"><b>Outline the match</b><span>Ring the element for eight seconds</span></div>
+            <label class="sw"><input type="checkbox" id="defaultHighlight" /><span></span></label>
+          </div>
+          <div class="orow">
+            <div class="otxt"><b>Countdown on the icon</b>
+              <span>Show time to the next action on the toolbar badge</span></div>
+            <label class="sw"><input type="checkbox" id="badgeCountdown" /><span></span></label>
+          </div>
+        </section>
+
+        <!-- ------------------------------------------------------ hotkeys -->
+        <section class="osec hidden" data-sec="hotkeys">
+          <h1>Hotkeys</h1>
+          <p class="lead">Chrome owns keyboard shortcuts, so the bindings
+            themselves are changed on Chrome's shortcuts page.</p>
+          <div id="cmdList" class="list"></div>
+          <div class="row">
+            <button type="button" id="openShortcuts" class="ghost">
+              Change shortcuts in Chrome
+            </button>
+          </div>
+        </section>
+
+        <!-- --------------------------------------------------- appearance -->
+        <section class="osec hidden" data-sec="appearance">
+          <h1>Appearance</h1>
+          <div class="orow">
+            <div class="otxt"><b>Theme</b><span>Light, dark, or follow the system</span></div>
+            <div class="seg tri" data-group="theme">
+              <button type="button" class="segb" data-v="light" title="Light">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2" fill="none"
+                  stroke="currentColor" stroke-width="2"/><path
+                  d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"
+                  stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              </button>
+              <button type="button" class="segb" data-v="dark" title="Dark">
+                <svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"
+                  fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+              </button>
+              <button type="button" class="segb" data-v="system" title="System">
+                <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"
+                  fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 21h8"
+                  stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="orow">
+            <div class="otxt"><b>Buttons on top</b><span>Put Start and Pause above the panels</span></div>
+            <label class="sw"><input type="checkbox" id="buttonsTop" /><span></span></label>
+          </div>
+          <div class="orow">
+            <div class="otxt"><b>Focus mode</b><span>Hide the advanced panels: Timer, Tabs, Rules</span></div>
+            <label class="sw"><input type="checkbox" id="focusMode" /><span></span></label>
+          </div>
+          <div class="orow">
+            <div class="otxt"><b>Density</b><span>Comfortable, or compact to fit more</span></div>
+            <div class="seg" data-group="density">
+              <button type="button" class="segb" data-v="comfortable">Comfortable</button>
+              <button type="button" class="segb" data-v="compact">Compact</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- -------------------------------------------------- saved sites -->
+        <section class="osec hidden" data-sec="sites">
+          <h1>Saved sites</h1>
+          <p class="lead">One saved configuration per origin.</p>
+          <div id="siteList" class="list"></div>
+        </section>
+
+        <!-- --------------------------------------------------------- data -->
+        <section class="osec hidden" data-sec="data">
+          <h1>Data</h1>
+          <p class="lead">Everything lives on this machine. Nothing is
+            uploaded, and there is no account.</p>
+          <div class="row wrap">
+            <button type="button" id="export" class="ghost">Export settings</button>
+            <button type="button" id="importBtn" class="ghost">Import…</button>
+            <input type="file" id="importFile" accept="application/json" class="hidden" />
+            <button type="button" id="reset" class="ghost danger">Reset everything</button>
+          </div>
+          <div id="dataNote" class="note"></div>
+        </section>
+
+        <!-- -------------------------------------------------------- about -->
+        <section class="osec hidden" data-sec="about">
+          <h1>About</h1>
+          <div class="orow">
+            <div class="otxt"><b id="aboutName">Loop</b><span id="aboutVer">—</span></div>
+            <a class="ghost" id="support" href="#">Support</a>
+          </div>
+          <p class="note">
+            Clicking uses Chrome's debugger API — that is what makes the input
+            real rather than synthetic, and it is why Chrome shows a "being
+            debugged" banner whenever auto-click is running. Reloading and
+            watching never attach it.
+          </p>
+          <p class="note">
+            Manrope and Chakra Petch are bundled under the SIL Open Font
+            License.
+          </p>
+        </section>
+      </main>
+    </div>
+
+    <script src="options.js"></script>
+  </body>
+</html>

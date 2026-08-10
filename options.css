@@ -1,0 +1,240 @@
+/* Options page. Reuses every token and component from popup.css; this file
+   only changes the frame — a sidebar-navigated sheet instead of a 372px popup.
+   The data-theme / data-density overrides live in popup.css so both surfaces
+   share exactly one copy. */
+
+body.opt {
+  width: auto;
+  max-width: none;
+  padding: 0;
+  min-height: 100vh;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 26px;
+  background: var(--card);
+}
+
+.topbar .mark {
+  width: 40px;
+  height: 40px;
+  flex-basis: 40px;
+  border-radius: 14px;
+}
+
+.topbar .mark svg {
+  width: 22px;
+  height: 22px;
+}
+
+.topbar .bname {
+  font-size: 16px;
+}
+
+.topbar .host {
+  max-width: none;
+}
+
+.savedchip {
+  border-radius: 999px;
+  padding: 7px 15px;
+  font: 600 12px/1 'Manrope', sans-serif;
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 26px;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 24px 26px 72px;
+}
+
+/* ------------------------------------------------------------------ side */
+
+.side {
+  position: sticky;
+  top: 24px;
+  flex: 0 0 208px;
+  width: 208px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sgroup {
+  font: 700 10px/1.2 'Manrope', sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--dim);
+  padding: 14px 12px 6px;
+}
+
+.sgroup:first-child {
+  padding-top: 0;
+}
+
+.sideb {
+  text-align: left;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text2);
+  font: 500 13px/1 'Manrope', sans-serif;
+  padding: 10px 12px;
+  cursor: pointer;
+  transition: background 0.16s, color 0.16s;
+}
+
+.sideb:hover {
+  background: var(--card);
+  color: var(--text);
+}
+
+.sideb.on {
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 700;
+}
+
+/* ------------------------------------------------------------------ main */
+
+.main {
+  flex: 1;
+  min-width: 0;
+}
+
+.osec h1 {
+  margin: 0 0 4px;
+  font: 700 22px/1.2 'Manrope', sans-serif;
+  letter-spacing: -0.015em;
+}
+
+.osec h2 {
+  margin: 26px 0 6px;
+  font: 700 10.5px/1.2 'Manrope', sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+
+.lead {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  max-width: 60ch;
+}
+
+.osec .note {
+  margin: 0 0 10px;
+  max-width: 66ch;
+}
+
+.osec .orow {
+  margin-bottom: 6px;
+}
+
+.osec .row {
+  margin-bottom: 8px;
+}
+
+.osec textarea {
+  width: 100%;
+  border: 0;
+  border-radius: 14px;
+  background: var(--recessed);
+  color: var(--text);
+  padding: 12px 14px;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  resize: vertical;
+  margin-bottom: 10px;
+}
+
+.narrowrow {
+  flex: 0 0 auto;
+  width: 220px;
+  margin: 0;
+}
+
+.seg.tri {
+  flex: 0 0 132px;
+  width: 132px;
+}
+
+.seg.tri .segb {
+  display: grid;
+  place-items: center;
+  padding: 6px 0;
+}
+
+.seg.tri svg {
+  width: 16px;
+  height: 16px;
+}
+
+.seg.wide2 {
+  flex: 0 0 300px;
+  width: 300px;
+}
+
+.rng {
+  flex: 0 0 180px;
+  width: 180px;
+  accent-color: var(--accent);
+  background: transparent;
+  padding: 0;
+}
+
+.row.wrap {
+  flex-wrap: wrap;
+}
+
+.ghost.danger {
+  color: var(--error);
+}
+
+.ghost.danger:hover {
+  background: var(--error);
+  color: var(--bg);
+}
+
+a.ghost {
+  text-decoration: none;
+  display: inline-block;
+}
+
+.kbd {
+  font: 600 11px/1 ui-monospace, Menlo, monospace;
+  background: var(--recessed);
+  color: var(--text);
+  border-radius: 7px;
+  padding: 6px 9px;
+  white-space: nowrap;
+}
+
+@media (max-width: 780px) {
+  .layout {
+    flex-direction: column;
+  }
+
+  .side {
+    position: static;
+    flex: 1 1 auto;
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .sgroup {
+    display: none;
+  }
+}

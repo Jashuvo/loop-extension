@@ -36,7 +36,10 @@ Don't re-derive these. They cost real debugging time to establish.
 | `popup.*` | Six-panel control surface (interval/timer/click/watch/tabs/rules) |
 | `picker.js` | Injected crosshair for picking coordinates or a selector |
 | `offscreen.*` | Alert tone synthesis |
-| `test/run_tests.py` | 169 checks against a real Chrome over CDP |
+| `options.*` | Settings page — global prefs, autostart list, hotkeys |
+| `test/run_tests.py` | 194 checks against a real Chrome over CDP |
+
+Two layers of state: **prefs** (global, `storage.local.settings`, mirrored as `PREF_DEFAULTS` in background.js and `DEFAULTS` in options.js — keep them in step) and **profiles** (per origin, seeded from prefs only when a site has none).
 
 One job per tab, keyed by `tabId` in the `jobs` Map. Config is normalised
 through `normalise()` — add new settings to `DEFAULTS` and clamp them there.

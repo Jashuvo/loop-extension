@@ -961,6 +961,135 @@ check(after == [], f"killAlarm clears every notification ({after})")
 check(sw.evaluate("chrome.offscreen.hasDocument()") is False,
       "killAlarm tears down the audio document")
 
+
+# ------------------------------------------------------ 33. options page
+
+suite("33. options page")
+
+
+def open_options():
+    sw.evaluate(f"chrome.tabs.create({{url:'chrome-extension://{ext_id}/options.html',"
+                "active:false}).then(t=>t.id)")
+    t = find_target(PORT, lambda x: x["type"] == "page" and "options.html" in x["url"], 10)
+    if not t:
+        return None
+    o = WsTarget(t["webSocketDebuggerUrl"])
+    o.send("Page.enable")
+    o.send("Runtime.enable")
+    time.sleep(1.2)
+    return o
+
+
+sw.evaluate("chrome.storage.local.remove('settings')")
+opt = open_options()
+if check(opt is not None, "options page opens"):
+    check(opt.evaluate("document.querySelectorAll('.sideb').length") == 10,
+          "sidebar lists every section")
+    check(opt.evaluate("document.querySelector('.osec[data-sec=\"interval\"]')"
+                       ".classList.contains('hidden')") is False,
+          "first section is visible")
+    opt.evaluate("document.querySelector('.sideb[data-sec=\"autostart\"]').click()")
+    time.sleep(0.3)
+    check(opt.evaluate("document.querySelector('.osec[data-sec=\"autostart\"]')"
+                       ".classList.contains('hidden')") is False,
+          "sidebar switches sections")
+    check(opt.evaluate("document.querySelector('.osec[data-sec=\"interval\"]')"
+                       ".classList.contains('hidden')") is True,
+          "and hides the previous one")
+
+    # Theme choice must win over the OS preference, in both directions.
+    opt.evaluate("document.querySelector('[data-group=\"theme\"] "
+                 ".segb[data-v=\"light\"]').click()")
+    time.sleep(0.4)
+    check(opt.evaluate("document.documentElement.getAttribute('data-theme')") == "light",
+          "light theme applies")
+    saved = json.loads(sw.evaluate(
+        "chrome.storage.local.get('settings').then(o=>JSON.stringify(o.settings||{}))"))
+    check(saved.get("theme") == "light", "theme persisted to storage")
+    opt.evaluate("document.querySelector('[data-group=\"theme\"] "
+                 ".segb[data-v=\"system\"]').click()")
+    time.sleep(0.4)
+    check(opt.evaluate("document.documentElement.hasAttribute('data-theme')") is False,
+          "system theme clears the override")
+
+    opt.evaluate("(()=>{const e=document.getElementById('defaultInterval');"
+                 "e.value=77;e.dispatchEvent(new Event('change',{bubbles:true}))})()")
+    time.sleep(0.5)
+    saved = json.loads(sw.evaluate(
+        "chrome.storage.local.get('settings').then(o=>JSON.stringify(o.settings||{}))"))
+    check(saved.get("defaultInterval") == 77, "numeric preference persists")
+
+    opt.evaluate("(()=>{const e=document.getElementById('presets');"
+                 "e.value='7, 21, 90';e.dispatchEvent(new Event('change',{bubbles:true}))})()")
+    time.sleep(0.4)
+    saved = json.loads(sw.evaluate(
+        "chrome.storage.local.get('settings').then(o=>JSON.stringify(o.settings||{}))"))
+    check(saved.get("presets") == [7, 21, 90], f"presets parse to numbers: {saved.get('presets')}")
+
+    check(opt.evaluate("document.querySelectorAll('#cmdList .item').length") == 3,
+          "hotkeys section lists all three commands")
+
+suite("34. defaults feed new sites")
+sw.evaluate("chrome.storage.local.remove('profile:http://127.0.0.1:%d')" % HTTP_PORT)
+sw.evaluate("""chrome.storage.local.set({settings:{defaultInterval:123,defaultJitter:35,
+  defaultBypass:true,defaultVisualTimer:true,defaultTone:'buzz',defaultVolume:20,
+  defaultMonitorMode:'lost',defaultMatchType:'regex',defaultStopOnMatch:false}})""")
+time.sleep(0.6)
+prof = json.loads(sw.evaluate(
+    f"loadProfile('{SITE}').then(p=>JSON.stringify(p))"))
+check(prof["reloadInterval"] == 123, f"unset site inherits the default interval ({prof['reloadInterval']})")
+check(prof["jitter"] == 35, "inherits jitter")
+check(prof["bypassCache"] is True and prof["visualTimer"] is True, "inherits the switches")
+check(prof["alertTone"] == "buzz" and abs(prof["alertVolume"] - 0.2) < 1e-6,
+      f"inherits tone and volume ({prof['alertTone']}, {prof['alertVolume']})")
+check(prof["monitorMode"] == "lost" and prof["matchType"] == "regex",
+      "inherits the watch defaults")
+check(prof["stopOnMatch"] is False, "inherits stop-on-match")
+
+# A site with its own saved profile must ignore the defaults entirely.
+sw.evaluate("chrome.storage.local.set({'profile:http://127.0.0.1:%d':"
+            "{reloadInterval:9, jitter:0}})" % HTTP_PORT)
+prof = json.loads(sw.evaluate(f"loadProfile('{SITE}').then(p=>JSON.stringify(p))"))
+check(prof["reloadInterval"] == 9, "a configured site keeps its own settings")
+
+suite("35. autostart list and badge preference")
+sw.evaluate("chrome.storage.local.set({settings:{badgeCountdown:false}})")
+time.sleep(0.5)
+reset_page()
+start({"reloadEnabled": True, "reloadInterval": 30, "clickEnabled": False,
+       "monitorEnabled": False, "jitter": 0})
+time.sleep(1.4)
+check(sw.evaluate(f"chrome.action.getBadgeText({{tabId:{tab_id}}})") == "ON",
+      "badge falls back to ON when the countdown is switched off")
+stop()
+
+sw.evaluate("chrome.storage.local.set({settings:{badgeCountdown:true,"
+            "refreshOnUrlOpen:true,autoStartUrls:['127.0.0.1:%d']}})" % HTTP_PORT)
+time.sleep(0.5)
+check(sw.evaluate(f"autoStartHit('{SITE}')") is True, "autostart list matches the URL")
+check(sw.evaluate("autoStartHit('https://example.com/')") is False,
+      "and leaves other URLs alone")
+
+sw.evaluate("chrome.storage.local.set({rules:[]})")
+at = sw.evaluate(f"chrome.tabs.create({{url:'{SITE}',active:false}}).then(t=>t.id)")
+time.sleep(2.5)
+st = job_status(at)
+check(st["running"] is True, "a tab opening an autostart URL starts by itself")
+check(st.get("auto") is True, "and is flagged as automatic")
+sw.evaluate(f"chrome.tabs.remove({at})")
+
+sw.evaluate("chrome.storage.local.set({settings:{refreshOnUrlOpen:false,"
+            "autoStartUrls:['127.0.0.1:%d']}})" % HTTP_PORT)
+time.sleep(0.5)
+bt = sw.evaluate(f"chrome.tabs.create({{url:'{SITE}',active:false}}).then(t=>t.id)")
+time.sleep(2.5)
+check(job_status(bt)["running"] is False,
+      "switching Refresh-on-URL-opening off stops that happening")
+sw.evaluate(f"chrome.tabs.remove({bt})")
+sw.evaluate("chrome.storage.local.remove('settings')")
+time.sleep(0.4)
+check(not worker_errors(), "settings layer raises no errors")
+
 # ------------------------------------------------------------------- report
 
 passed = sum(1 for ok, _, _ in results if ok)

@@ -77,6 +77,53 @@ const DEFAULTS = {
   humanMove: true,
 };
 
+/**
+ * Global preferences from the options page, as opposed to the per-origin job
+ * profiles. Mirrored in options.js; keep the two in step.
+ */
+const PREF_DEFAULTS = {
+  theme: 'system',
+  density: 'comfortable',
+  buttonsTop: false,
+  focusMode: false,
+  badgeCountdown: true,
+  defaultTone: 'chime',
+  defaultVolume: 50,
+  defaultInterval: 30,
+  defaultJitter: 0,
+  defaultBypass: false,
+  defaultVisualTimer: false,
+  defaultStopMode: 'never',
+  defaultMonitorMode: 'found',
+  defaultMatchType: 'text',
+  defaultMatchSource: 'visible',
+  defaultSkipRepeat: true,
+  defaultNotify: true,
+  defaultSound: true,
+  defaultFocus: false,
+  defaultHighlight: true,
+  defaultStopOnMatch: true,
+  presets: [5, 10, 30, 60, 300, 600, 1800],
+  autoStartUrls: [],
+  refreshOnUrlOpen: true,
+  refreshOnRestart: false,
+};
+
+let prefs = { ...PREF_DEFAULTS };
+
+async function loadPrefs() {
+  const got = await chrome.storage.local.get('settings');
+  prefs = { ...PREF_DEFAULTS, ...(got.settings || {}) };
+  return prefs;
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes.settings) {
+    prefs = { ...PREF_DEFAULTS, ...(changes.settings.newValue || {}) };
+    paintBadges();
+  }
+});
+
 /** @type {Map<number, object>} tabId -> live job (timers are not serialisable) */
 const jobs = new Map();
 /** Tabs where the user pressed Stop, so URL rules don't immediately restart. */
@@ -205,7 +252,8 @@ function paintBadges() {
       continue;
     }
     const ms = nextFireIn(job);
-    setBadgeRaw(job.tabId, ms == null ? 'ON' : countdownLabel(ms), '#FA966E');
+    const show = prefs.badgeCountdown && ms != null ? countdownLabel(ms) : 'ON';
+    setBadgeRaw(job.tabId, show, '#FA966E');
   }
 }
 
@@ -934,12 +982,34 @@ function originOf(url) {
   }
 }
 
+/** A site with no saved profile starts from the options page's defaults. */
+function profileSeed() {
+  return {
+    reloadInterval: prefs.defaultInterval,
+    jitter: prefs.defaultJitter,
+    bypassCache: prefs.defaultBypass,
+    visualTimer: prefs.defaultVisualTimer,
+    stopMode: prefs.defaultStopMode,
+    monitorMode: prefs.defaultMonitorMode,
+    matchType: prefs.defaultMatchType,
+    matchSource: prefs.defaultMatchSource,
+    skipRepeat: prefs.defaultSkipRepeat,
+    alertTone: prefs.defaultTone,
+    alertVolume: (Number(prefs.defaultVolume) || 50) / 100,
+    alertNotify: prefs.defaultNotify,
+    alertSound: prefs.defaultSound,
+    alertFocus: prefs.defaultFocus,
+    alertHighlight: prefs.defaultHighlight,
+    stopOnMatch: prefs.defaultStopOnMatch,
+  };
+}
+
 async function loadProfile(url) {
   const origin = originOf(url);
-  if (!origin) return { ...DEFAULTS };
+  if (!origin) return normalise(profileSeed());
   const key = `profile:${origin}`;
   const got = await chrome.storage.local.get(key);
-  return normalise(got[key] || {});
+  return normalise(got[key] || profileSeed());
 }
 
 async function saveProfile(url, cfg) {
@@ -986,18 +1056,47 @@ function scheduleOpen(sched, now = new Date()) {
   return from <= to ? mins >= from && mins < to : mins >= from || mins < to;
 }
 
+/** Bare patterns from the options page's Autostart list, matched the same way. */
+const autoStartHit = (url) =>
+  (prefs.autoStartUrls || []).some((p) => ruleMatches({ pattern: p, enabled: true }, url));
+
 async function maybeAutoStart(tabId, url) {
   if (jobs.has(tabId) || suppressed.has(tabId)) return;
   if (!/^https?:/i.test(url || '')) return;
 
   const rules = await getRules();
   const rule = rules.find((r) => ruleMatches(r, url) && scheduleOpen(r.schedule));
-  if (!rule) return;
+
+  // A rule carries its own settings; a bare Autostart URL uses whatever that
+  // site was last configured with.
+  let cfg = rule?.cfg;
+  if (!cfg && prefs.refreshOnUrlOpen && autoStartHit(url)) {
+    cfg = await loadProfile(url);
+  }
+  if (!cfg) return;
 
   try {
-    await startJob(tabId, { ...rule.cfg }, { auto: true });
+    await startJob(tabId, { ...cfg }, { auto: true });
   } catch (e) {
     console.warn('auto-start failed:', e?.message || e);
+  }
+}
+
+/**
+ * "Refresh on browser restart": reopen the concrete URLs from the Autostart
+ * list and start them. Patterns containing a wildcard are skipped — there is
+ * no single page to open — but they still arm on navigation.
+ */
+async function openAutoStartUrls() {
+  if (!prefs.refreshOnRestart) return;
+  for (const p of (prefs.autoStartUrls || [])) {
+    const url = String(p).trim();
+    if (!url || url.includes('*') || !/^https?:\/\//i.test(url)) continue;
+    try {
+      await chrome.tabs.create({ url, active: false });
+    } catch (e) {
+      console.warn('could not reopen', url, e?.message || e);
+    }
   }
 }
 
@@ -1095,10 +1194,36 @@ async function restore() {
 
 // --------------------------------------------------------------- listeners
 
-chrome.runtime.onStartup.addListener(restore);
-chrome.runtime.onInstalled.addListener(restore);
+chrome.runtime.onStartup.addListener(async () => {
+  await loadPrefs();
+  await restore();
+  await openAutoStartUrls();
+});
+chrome.runtime.onInstalled.addListener(() => loadPrefs().then(restore));
 chrome.alarms.create(SCHEDULE_ALARM, { periodInMinutes: 1 });
-restore();
+loadPrefs().then(restore);
+
+chrome.commands.onCommand.addListener(async (command) => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (command === 'silence-alerts') return killAlarm();
+  if (!tab) return;
+
+  if (command === 'toggle-job') {
+    if (jobs.has(tab.id)) {
+      suppressed.add(tab.id);
+      await stopJob(tab.id, 'Stopped by shortcut');
+    } else {
+      try {
+        await startJob(tab.id, await loadProfile(tab.url));
+      } catch (e) {
+        console.warn('shortcut start failed:', e?.message || e);
+      }
+    }
+  } else if (command === 'pause-job') {
+    const job = jobs.get(tab.id);
+    if (job) (job.paused ? resumeJob : pauseJob)(tab.id);
+  }
+});
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === HEARTBEAT_ALARM) restore();

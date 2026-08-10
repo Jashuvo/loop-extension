@@ -121,6 +121,13 @@ your timers mid-run. Two things prevent that:
 Jobs do not survive a browser restart — that's deliberate, so nothing is
 clicking on a page you forgot about.
 
+## Settings
+
+The gear in the popup header opens a full settings page: defaults for new
+sites, the Autostart URL list, keyboard shortcuts, theme and density, saved
+sites, and JSON export/import. Sites you have already configured keep their own
+settings — the defaults only seed new ones.
+
 ## Tests
 
 ```bash

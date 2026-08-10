@@ -7,7 +7,7 @@ OUT="dist/loop-${VERSION}.zip"
 mkdir -p dist && rm -f "$OUT"
 zip -qr "$OUT" \
   manifest.json background.js popup.html popup.css popup.js \
-  picker.js offscreen.html offscreen.js icons fonts \
+  picker.js offscreen.html offscreen.js options.html options.css options.js icons fonts \
   -x '*.DS_Store'
 echo "$OUT"
 unzip -l "$OUT" | tail -1

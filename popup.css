@@ -128,6 +128,12 @@ body {
   max-width: 210px;
 }
 
+.hbtns {
+  display: flex;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
 .iconbtn {
   width: 34px;
   height: 34px;
@@ -877,6 +883,83 @@ button:disabled {
 .banner.good {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   color: var(--accent);
+}
+
+/* ------------------------------------------------- preference overrides */
+
+/* An explicit theme choice must beat prefers-color-scheme in both directions,
+   so the token blocks repeat at higher specificity rather than relying on
+   source order. Shared with options.css. */
+:root[data-theme='light'] {
+  --bg: #ede8db;
+  --card: #faf7ee;
+  --elev: #ffffff;
+  --recessed: #e0dac8;
+  --accent: #a54524;
+  --accent2: #8f3f29;
+  --text: #34301f;
+  --text2: #5e5947;
+  --muted: #68624f;
+  --dim: #756f5b;
+  --error: #c7502f;
+  --warning: #a8802f;
+  --sheen: rgba(255, 255, 255, 0.7);
+  --shadow: rgba(56, 52, 31, 0.18);
+  --accent-wash: rgba(165, 69, 36, 0.1);
+}
+
+:root[data-theme='dark'] {
+  --bg: #1e1e1e;
+  --card: #32321e;
+  --elev: #3d3d24;
+  --recessed: #181811;
+  --accent: #fa966e;
+  --accent2: #be6e5a;
+  --text: #fae6d2;
+  --text2: rgba(250, 230, 210, 0.7);
+  --muted: #969682;
+  --dim: #696956;
+  --error: #e2705a;
+  --warning: #e0b15e;
+  --sheen: rgba(250, 230, 210, 0.09);
+  --shadow: rgba(0, 0, 0, 0.45);
+  --accent-wash: rgba(250, 150, 110, 0.12);
+}
+
+:root[data-density='compact'] .orow {
+  padding: 8px 12px;
+}
+
+:root[data-density='compact'] .card {
+  padding: 10px;
+}
+
+:root[data-density='compact'] .panel {
+  gap: 6px;
+}
+
+/* Buttons on top: the footer keeps its markup position but is re-ordered
+   above the panels, and drops the sticky treatment it no longer needs. */
+body[data-buttons='top'] {
+  display: flex;
+  flex-direction: column;
+}
+
+body[data-buttons='top'] .hdr { order: 1; }
+body[data-buttons='top'] .nav { order: 2; }
+body[data-buttons='top'] .ftr { order: 3; }
+body[data-buttons='top'] .banner { order: 4; }
+body[data-buttons='top'] .panel { order: 5; }
+
+body[data-buttons='top'] .ftr {
+  position: static;
+  margin: 0 0 10px;
+  padding: 0;
+  background: none;
+}
+
+body[data-buttons='top'] .stats {
+  margin-bottom: 8px;
 }
 
 .hidden {
