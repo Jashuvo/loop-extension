@@ -3,6 +3,38 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 3.4.0
+
+Fixed
+- **The watcher alerted once and then went quiet.** Edge-triggering persisted
+  across page loads, so on a reloading page the condition never "changed" again
+  after the first hit. A reload is a new document, so the trigger now resets on
+  each load — one alert per load, as expected. Within a single document the
+  edge still suppresses repeats.
+- **`skipRepeat` now defaults to off.** On by default it muted a keyword
+  permanently after its first sighting, which compounded the above.
+- **Settings are remembered per page, not per site.** `/chats/3` and
+  `/chats/9` keep separate intervals, keywords and conditions. Query and hash
+  are ignored so `?page=2` doesn't fork a config, and an origin-level profile
+  from an older version still loads as a fallback.
+- **Webhook payloads were unusable by existing templates.** They now carry
+  `keyword`, `type` and `url` — the field names Auto Refresh Plus posts — so a
+  Telegram or Zapier template keeps working. `title`, `host`, `at`, `event`,
+  `mode` and `matched` come along too; page contents still never do.
+- **Text matching covers the whole page.** The default scan mode reads every
+  text node in the DOM, including hidden, collapsed and scrolled-away content,
+  and now runs in same-origin iframes as well. "Visible" (rendered text only)
+  and "HTML" remain as explicit choices.
+- **The popup bled outside its box.** The footer used negative margins to reach
+  the window edges; once a scrollbar appeared the viewport narrowed but the
+  margins did not, so the footer overflowed on the three tallest panels. The
+  scrollbar gutter is now reserved so the width never shifts.
+- A segmented control in Settings clipped its longest label.
+
+Changed
+- Settings rows carry an icon tile, matching the reference layout much more
+  closely.
+
 ## 3.3.0
 
 Added

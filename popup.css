@@ -69,6 +69,8 @@ body {
   width: 372px;
   margin: 0;
   padding: 14px 14px 0;
+  scrollbar-gutter: stable;
+  overflow-x: hidden;
   background: var(--bg);
   color: var(--text);
   font: 400 13px/1.45 'Manrope', system-ui, -apple-system, sans-serif;
@@ -786,12 +788,14 @@ button:disabled {
 
 /* ------------------------------------------------------------------ footer */
 
-/* Chrome caps popups at 600px; pinning keeps the CTA reachable at any height. */
+/* Chrome caps popups at 600px; pinning keeps the CTA reachable at any height.
+   No negative margins: they made the footer wider than the viewport as soon as
+   a scrollbar appeared, which is what pushed content out of its box. */
 .ftr {
   position: sticky;
   bottom: 0;
-  margin: 10px -14px 0;
-  padding: 10px 14px 14px;
+  margin: 10px 0 0;
+  padding: 10px 0 14px;
   background: linear-gradient(to bottom, transparent, var(--bg) 26%);
 }
 
@@ -956,6 +960,14 @@ body[data-buttons='top'] .ftr {
   margin: 0 0 10px;
   padding: 0;
   background: none;
+}
+
+/* Long values must wrap inside their row rather than stretch it. */
+.otxt b,
+.otxt span,
+.item .t1,
+.item .t2 {
+  overflow-wrap: anywhere;
 }
 
 body[data-buttons='top'] .stats {

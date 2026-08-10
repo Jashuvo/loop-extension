@@ -314,8 +314,8 @@ check(overlay_count() == 0, "overlay removes itself from the DOM after the pick"
 check(stats()["farClicks"] == 0, "the picking click was swallowed, not passed to the page")
 
 prof = json.loads(sw.evaluate(
-    f"chrome.storage.local.get('profile:{SITE.rstrip('/')}')"
-    f".then(o=>JSON.stringify(o['profile:{SITE.rstrip('/')}']||{{}}))"))
+    f"chrome.storage.local.get('profile:{SITE}')"
+    f".then(o=>JSON.stringify(o['profile:{SITE}']||{{}}))"))
 check(prof.get("x") == far["x"] and prof.get("y") == far["y"],
       f"picked coordinates saved to the profile ({prof.get('x')},{prof.get('y')})")
 check("far" in str(prof.get("selector", "")),
@@ -1030,7 +1030,8 @@ if check(opt is not None, "options page opens"):
           "hotkeys section lists all three commands")
 
 suite("34. defaults feed new sites")
-sw.evaluate("chrome.storage.local.remove('profile:http://127.0.0.1:%d')" % HTTP_PORT)
+sw.evaluate("chrome.storage.local.remove(['profile:http://127.0.0.1:%d',"
+            "'profile:http://127.0.0.1:%d/'])" % (HTTP_PORT, HTTP_PORT))
 sw.evaluate("""chrome.storage.local.set({settings:{defaultInterval:123,defaultJitter:35,
   defaultBypass:true,defaultVisualTimer:true,defaultTone:'buzz',defaultVolume:20,
   defaultMonitorMode:'lost',defaultMatchType:'regex',defaultStopOnMatch:false}})""")
@@ -1047,7 +1048,7 @@ check(prof["monitorMode"] == "lost" and prof["matchType"] == "regex",
 check(prof["stopOnMatch"] is False, "inherits stop-on-match")
 
 # A site with its own saved profile must ignore the defaults entirely.
-sw.evaluate("chrome.storage.local.set({'profile:http://127.0.0.1:%d':"
+sw.evaluate("chrome.storage.local.set({'profile:http://127.0.0.1:%d/':"
             "{reloadInterval:9, jitter:0}})" % HTTP_PORT)
 prof = json.loads(sw.evaluate(f"loadProfile('{SITE}').then(p=>JSON.stringify(p))"))
 check(prof["reloadInterval"] == 9, "a configured site keeps its own settings")
@@ -1211,8 +1212,11 @@ if hooks:
     body = json.dumps(h)
     check("PAYLOAD ready" not in body and "outside-the-area-marker" not in body,
           "carries no page contents, only metadata")
-    check(set(h) == {"event", "mode", "matched", "host", "url", "at"},
-          f"no unexpected fields: {sorted(h)}")
+    check(set(h) == {"keyword", "type", "url", "title", "host", "at",
+                     "event", "mode", "matched"},
+          f"exactly the documented fields: {sorted(h)}")
+    check(h["keyword"] == "PAYLOAD" and h["type"] == "found",
+          "carries ARP-compatible keyword/type names")
 
 # A dead endpoint must be reported, not swallowed, and must not kill the job.
 http_json("/__reset")
@@ -1241,6 +1245,104 @@ if check(pop is not None, "popup available to send from"):
         ".then(x=>JSON.stringify(x))"))
     check("No webhook URL" in str(r.get("error")), f"an empty URL is rejected: {r}")
 close_popup()
+
+
+# ------------------------------------------------- 39. per-page settings
+
+suite("39. settings remembered per page, not per site")
+sw.evaluate("chrome.storage.local.get(null).then(o=>Promise.all("
+            "Object.keys(o).filter(k=>k.startsWith('profile:')).map(k=>chrome.storage.local.remove(k))))")
+time.sleep(0.4)
+
+A = f"{SITE}alpha"
+B = f"{SITE}beta"
+sw.evaluate(f"saveProfile('{A}', normalise({{reloadInterval:11, keywords:['aaa']}}))")
+sw.evaluate(f"saveProfile('{B}', normalise({{reloadInterval:22, keywords:['bbb']}}))")
+time.sleep(0.4)
+
+pa = json.loads(sw.evaluate(f"loadProfile('{A}').then(p=>JSON.stringify(p))"))
+pb = json.loads(sw.evaluate(f"loadProfile('{B}').then(p=>JSON.stringify(p))"))
+check(pa["reloadInterval"] == 11 and pa["keywords"] == ["aaa"],
+      f"/alpha keeps its own interval and keywords ({pa['reloadInterval']}, {pa['keywords']})")
+check(pb["reloadInterval"] == 22 and pb["keywords"] == ["bbb"],
+      f"/beta keeps a different set ({pb['reloadInterval']}, {pb['keywords']})")
+
+# Query and hash must not fork a third config.
+pq = json.loads(sw.evaluate(f"loadProfile('{A}?page=2#x').then(p=>JSON.stringify(p))"))
+check(pq["reloadInterval"] == 11, "query and hash resolve to the same page config")
+
+# An older origin-keyed profile still loads for a page with none of its own.
+sw.evaluate(f"chrome.storage.local.set({{'profile:{SITE.rstrip('/')}':"
+            "{reloadInterval:44}})")
+pc = json.loads(sw.evaluate(f"loadProfile('{SITE}gamma').then(p=>JSON.stringify(p))"))
+check(pc["reloadInterval"] == 44, f"falls back to an origin profile ({pc['reloadInterval']})")
+sw.evaluate("chrome.storage.local.get(null).then(o=>Promise.all("
+            "Object.keys(o).filter(k=>k.startsWith('profile:')).map(k=>chrome.storage.local.remove(k))))")
+
+suite("40. the watcher keeps alerting across reloads")
+reset_page()
+http_json("/__reset")
+# Seed the keyword into the served page so every reload contains it.
+set_status("idle")
+start({"reloadEnabled": True, "reloadInterval": 1.5, "clickEnabled": False,
+       "monitorEnabled": True, "keywords": ["Click target"], "monitorMode": "found",
+       "monitorInterval": 0, "stopOnMatch": False, "skipRepeat": False,
+       "alertSound": False, "alertNotify": False, "alertHighlight": False,
+       "jitter": 0})
+time.sleep(6.0)
+st = job_status()
+stop()
+info(f"reloads={st['reloads']} matches={st['matches']}")
+check(st["matches"] >= 3, f"alerts on every reload, not just the first ({st['matches']})")
+check(abs(st["matches"] - (st["reloads"] + 1)) <= 1,
+      f"roughly one alert per load ({st['matches']} vs {st['reloads']} reloads)")
+
+# skipRepeat still mutes it when the user asks for that.
+reset_page()
+start({"reloadEnabled": True, "reloadInterval": 1.5, "clickEnabled": False,
+       "monitorEnabled": True, "keywords": ["Click target"], "monitorMode": "found",
+       "monitorInterval": 0, "stopOnMatch": False, "skipRepeat": True,
+       "alertSound": False, "alertNotify": False, "alertHighlight": False,
+       "jitter": 0})
+time.sleep(5.5)
+st = job_status()
+stop()
+check(st["matches"] == 1, f"skipRepeat still mutes repeats ({st['matches']})")
+repage()
+
+suite("41. whole-page text, not just what is rendered")
+reset_page()
+page.evaluate("""(() => {
+  const h = document.createElement('div');
+  h.id = 'hidden-box';
+  h.style.display = 'none';
+  h.textContent = 'HIDDENNEEDLE';
+  document.body.appendChild(h);
+  const f = document.createElement('iframe');
+  f.id = 'kid';
+  f.srcdoc = '<p>FRAMENEEDLE</p>';
+  document.body.appendChild(f);
+})()""")
+time.sleep(0.8)
+
+r = scan(keywords=["HIDDENNEEDLE"], source="text")
+check(r.get("hits") == ["HIDDENNEEDLE"], f"all-text mode sees display:none content: {r.get('hits')}")
+r = scan(keywords=["HIDDENNEEDLE"], source="visible")
+check(r.get("hits") == [], "visible mode correctly does not")
+r = scan(keywords=["Click target"], source="text")
+check(r.get("hits") == ["Click target"], "all-text mode still sees ordinary copy")
+
+# The live monitor runs in every frame, so same-origin iframe text counts.
+frames = json.loads(sw.evaluate(
+    "(async()=>{const rs=await chrome.scripting.executeScript({target:{tabId:%d,allFrames:true},"
+    "func:scanPage,args:[{keywords:['FRAMENEEDLE'],matchType:'text',scope:'',"
+    "source:'text',caseSensitive:false}]});"
+    "return JSON.stringify(rs.map(r=>r.result&&r.result.hits))})()" % tab_id))
+info(f"per-frame hits: {frames}")
+check(any(h == ["FRAMENEEDLE"] for h in frames if h),
+      f"a same-origin iframe is searched too: {frames}")
+
+reset_page()
 
 # ------------------------------------------------------------------- report
 

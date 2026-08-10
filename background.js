@@ -55,10 +55,10 @@ const DEFAULTS = {
   matchType: 'text', // 'text' | 'regex' | 'selector'
   monitorMode: 'found', // 'found' | 'lost' | 'changed'
   monitorScope: '',
-  matchSource: 'visible', // 'visible' | 'html'
+  matchSource: 'text', // 'text' (all DOM text) | 'visible' | 'html'
   caseSensitive: false,
   monitorInterval: 0, // 0 = only after each page load
-  skipRepeat: true,
+  skipRepeat: false,
 
   // what a match does
   alertNotify: true,
@@ -96,8 +96,8 @@ const PREF_DEFAULTS = {
   defaultStopMode: 'never',
   defaultMonitorMode: 'found',
   defaultMatchType: 'text',
-  defaultMatchSource: 'visible',
-  defaultSkipRepeat: true,
+  defaultMatchSource: 'text',
+  defaultSkipRepeat: false,
   defaultNotify: true,
   defaultSound: true,
   defaultFocus: false,
@@ -457,7 +457,14 @@ function scanPage(opts) {
   const root = opts.scope ? document.querySelector(opts.scope) : document.body;
   if (!root) return { error: `Monitor area not found: ${opts.scope}` };
 
-  const raw = opts.source === 'html' ? root.innerHTML : (root.innerText || '');
+  // 'text' is the default and reads every text node in the DOM, including
+  // nodes that are scrolled away, collapsed or display:none. 'visible' is
+  // innerText, which is only what is actually rendered.
+  const raw = opts.source === 'html'
+    ? root.innerHTML
+    : opts.source === 'visible'
+      ? (root.innerText || '')
+      : (root.textContent || '');
   const hay = opts.caseSensitive ? raw : raw.toLowerCase();
 
   const hits = [];
@@ -611,7 +618,9 @@ async function fireAlert(job, hits, why) {
   let url = '';
   let host = '';
   try {
-    url = (await chrome.tabs.get(job.tabId)).url;
+    const tab = await chrome.tabs.get(job.tabId);
+    url = tab.url;
+    job.lastTitle = tab.title || '';
     host = new URL(url).host;
   } catch {
     /* tab may have gone */
@@ -655,9 +664,19 @@ async function fireAlert(job, hits, why) {
     fetch(cfg.webhookUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      // `keyword`, `type` and `url` are the names Auto Refresh Plus posts, so
+      // an existing Telegram/Zapier template keeps working unchanged. The rest
+      // is extra context; page contents are still never included.
       body: JSON.stringify({
-        event: 'match', mode: why, matched: hits, host, url,
+        keyword: hits.join(', ') || why,
+        type: why,
+        url,
+        title: job.lastTitle || '',
+        host,
         at: new Date(job.lastMatchAt).toISOString(),
+        event: 'match',
+        mode: why,
+        matched: hits,
       }),
     }).catch((e) => { job.lastError = `Webhook failed: ${e.message}`; });
   }
@@ -688,8 +707,11 @@ async function runMonitor(job) {
   if (!cfg.monitorEnabled) return;
   if (cfg.monitorMode !== 'changed' && !cfg.keywords.length) return;
 
-  const [res] = await chrome.scripting.executeScript({
-    target: { tabId: job.tabId },
+  // allFrames so same-origin iframes count as part of the page. Frames that
+  // don't contain the scope simply report an error; that only matters if every
+  // frame failed.
+  const frames = await chrome.scripting.executeScript({
+    target: { tabId: job.tabId, allFrames: true },
     func: scanPage,
     args: [{
       keywords: cfg.keywords, matchType: cfg.matchType, scope: cfg.monitorScope,
@@ -697,9 +719,16 @@ async function runMonitor(job) {
     }],
   });
 
-  const out = res?.result;
-  if (!out) throw new Error('Monitor could not read the page');
-  if (out.error) throw new Error(out.error);
+  const good = frames.map((f) => f?.result).filter((r) => r && !r.error);
+  if (!good.length) {
+    const firstErr = frames.map((f) => f?.result?.error).find(Boolean);
+    throw new Error(firstErr || 'Monitor could not read the page');
+  }
+
+  const out = {
+    hits: [...new Set(good.flatMap((r) => r.hits))],
+    fingerprint: good.map((r) => r.fingerprint).join('|'),
+  };
 
   job.lastScanAt = Date.now();
 
@@ -1025,6 +1054,21 @@ function originOf(url) {
   }
 }
 
+/**
+ * Settings are remembered per *page*, not per site: /chats/3 and /chats/9 are
+ * different jobs with different intervals and keywords. Query and hash are
+ * dropped so `?page=2` doesn't fork a second config. The origin key remains as
+ * a fallback so anything saved by an older version still loads.
+ */
+function profileKeys(url) {
+  try {
+    const u = new URL(url);
+    return [`profile:${u.origin}${u.pathname}`, `profile:${u.origin}`];
+  } catch {
+    return [];
+  }
+}
+
 /** A site with no saved profile starts from the options page's defaults. */
 function profileSeed() {
   return {
@@ -1048,17 +1092,19 @@ function profileSeed() {
 }
 
 async function loadProfile(url) {
-  const origin = originOf(url);
-  if (!origin) return normalise(profileSeed());
-  const key = `profile:${origin}`;
-  const got = await chrome.storage.local.get(key);
-  return normalise(got[key] || profileSeed());
+  const keys = profileKeys(url);
+  if (!keys.length) return normalise(profileSeed());
+  const got = await chrome.storage.local.get(keys);
+  for (const k of keys) {
+    if (got[k]) return normalise(got[k]);
+  }
+  return normalise(profileSeed());
 }
 
 async function saveProfile(url, cfg) {
-  const origin = originOf(url);
-  if (!origin) return;
-  await chrome.storage.local.set({ [`profile:${origin}`]: normalise(cfg) });
+  const [pageKey] = profileKeys(url);
+  if (!pageKey) return;
+  await chrome.storage.local.set({ [pageKey]: normalise(cfg) });
 }
 
 // -------------------------------------------------------- URL auto-start rules
@@ -1294,6 +1340,12 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
 
   job.mouse = null; // pointer position is meaningless on a fresh document
   pushOverlay(job); // the overlay died with the old document
+
+  // Each reload is a new document, so a keyword found again is a new
+  // detection, not the same one still standing. Without this the watcher
+  // alerts once and then never again on a reloading page. Edge-triggering
+  // still suppresses repeats within a single document.
+  job.lastCondition = undefined;
 
   if (job.cfg.clickEnabled && job.cfg.clickTrigger === 'afterLoad') {
     if (job.timers.afterLoad) clearTimeout(job.timers.afterLoad);

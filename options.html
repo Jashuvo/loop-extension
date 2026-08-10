@@ -49,19 +49,23 @@
             Sites you have already set up keep their own settings.</p>
 
           <div class="orow">
-            <div class="otxt"><b>Interval</b><span>Seconds between reloads</span></div>
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg></div>
+          <div class="otxt"><b>Interval</b><span>Seconds between reloads</span></div>
             <input type="number" id="defaultInterval" min="0.5" step="1" class="num" />
           </div>
           <div class="orow">
-            <div class="otxt"><b>Jitter</b><span>Randomise every interval by ±%</span></div>
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></div>
+          <div class="otxt"><b>Jitter</b><span>Randomise every interval by ±%</span></div>
             <input type="number" id="defaultJitter" min="0" max="90" step="5" class="num" />
           </div>
           <div class="orow">
-            <div class="otxt"><b>Hard refresh</b><span>Bypass the cache on every reload</span></div>
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4.5 13H11l-1 9 8.5-11H12l1-9z"/></svg></div>
+          <div class="otxt"><b>Hard refresh</b><span>Bypass the cache on every reload</span></div>
             <label class="sw"><input type="checkbox" id="defaultBypass" /><span></span></label>
           </div>
           <div class="orow">
-            <div class="otxt"><b>Visual timer</b><span>Overlay a countdown on the page itself</span></div>
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+          <div class="otxt"><b>Visual timer</b><span>Overlay a countdown on the page itself</span></div>
             <label class="sw"><input type="checkbox" id="defaultVisualTimer" /><span></span></label>
           </div>
 
@@ -81,12 +85,14 @@
             or when Chrome starts.</p>
 
           <div class="orow">
-            <div class="otxt"><b>Refresh on URL opening</b>
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></div>
+          <div class="otxt"><b>Refresh on URL opening</b>
               <span>Start automatically when one of these URLs is opened</span></div>
             <label class="sw"><input type="checkbox" id="refreshOnUrlOpen" /><span></span></label>
           </div>
           <div class="orow">
-            <div class="otxt"><b>Refresh on browser restart</b>
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v5h5"/></svg></div>
+          <div class="otxt"><b>Refresh on browser restart</b>
               <span>Reopen these URLs and start them when Chrome launches</span></div>
             <label class="sw"><input type="checkbox" id="refreshOnRestart" /><span></span></label>
           </div>
@@ -119,7 +125,8 @@
           <h1>Countdown</h1>
           <p class="lead">How a job ends, unless a site says otherwise.</p>
           <div class="orow">
-            <div class="otxt"><b>Stop condition</b><span>Applied to newly configured sites</span></div>
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></div>
+          <div class="otxt"><b>Stop condition</b><span>Applied to newly configured sites</span></div>
             <div class="seg wide2" data-group="defaultStopMode">
               <button type="button" class="segb" data-v="never">Never</button>
               <button type="button" class="segb" data-v="count">Count</button>
@@ -139,7 +146,8 @@
           <h1>Page monitor</h1>
           <p class="lead">Defaults for watching a page you have not set up yet.</p>
           <div class="orow">
-            <div class="otxt"><b>Mode</b><span>When a watch should fire</span></div>
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg></div>
+          <div class="otxt"><b>Mode</b><span>When a watch should fire</span></div>
             <div class="seg wide2" data-group="defaultMonitorMode">
               <button type="button" class="segb" data-v="found">Found</button>
               <button type="button" class="segb" data-v="lost">Lost</button>
@@ -147,7 +155,8 @@
             </div>
           </div>
           <div class="orow">
-            <div class="otxt"><b>Match type</b><span>How keywords are interpreted</span></div>
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h10M4 17h7"/></svg></div>
+          <div class="otxt"><b>Match type</b><span>How keywords are interpreted</span></div>
             <div class="seg wide2" data-group="defaultMatchType">
               <button type="button" class="segb" data-v="text">Text</button>
               <button type="button" class="segb" data-v="regex">Regex</button>
@@ -155,19 +164,24 @@
             </div>
           </div>
           <div class="orow">
-            <div class="otxt"><b>Scan method</b>
-              <span>HTML source is slower and sees hidden nodes</span></div>
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></div>
+          <div class="otxt"><b>Scan method</b>
+              <span>All text covers the whole page including hidden and
+                scrolled-away nodes; Visible is only what is rendered</span></div>
             <div class="seg wide2" data-group="defaultMatchSource">
-              <button type="button" class="segb" data-v="visible">Visible text</button>
-              <button type="button" class="segb" data-v="html">HTML source</button>
+              <button type="button" class="segb" data-v="text">All text</button>
+              <button type="button" class="segb" data-v="visible">Visible</button>
+              <button type="button" class="segb" data-v="html">HTML</button>
             </div>
           </div>
           <div class="orow">
-            <div class="otxt"><b>Skip repeats</b><span>Mute a keyword after its first report</span></div>
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h11M11 8l4 4-4 4"/><path d="M19 6v12"/></svg></div>
+          <div class="otxt"><b>Skip repeats</b><span>Mute a keyword after its first report</span></div>
             <label class="sw"><input type="checkbox" id="defaultSkipRepeat" /><span></span></label>
           </div>
           <div class="orow">
-            <div class="otxt"><b>Stop after matching</b><span>End the job once it fires</span></div>
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg></div>
+          <div class="otxt"><b>Stop after matching</b><span>End the job once it fires</span></div>
             <label class="sw"><input type="checkbox" id="defaultStopOnMatch" /><span></span></label>
           </div>
         </section>
@@ -177,15 +191,18 @@
           <h1>Notifications</h1>
           <p class="lead">What happens when a watched page matches.</p>
           <div class="orow">
-            <div class="otxt"><b>Desktop notification</b><span>Click it to jump to the tab</span></div>
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg></div>
+          <div class="otxt"><b>Desktop notification</b><span>Click it to jump to the tab</span></div>
             <label class="sw"><input type="checkbox" id="defaultNotify" /><span></span></label>
           </div>
           <div class="orow">
-            <div class="otxt"><b>Sound</b><span>Play a tone on a match</span></div>
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg></div>
+          <div class="otxt"><b>Sound</b><span>Play a tone on a match</span></div>
             <label class="sw"><input type="checkbox" id="defaultSound" /><span></span></label>
           </div>
           <div class="orow">
-            <div class="otxt"><b>Tone</b><span>Synthesised, no audio files involved</span></div>
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></div>
+          <div class="otxt"><b>Tone</b><span>Synthesised, no audio files involved</span></div>
             <div class="row narrowrow">
               <select id="defaultTone">
                 <option value="chime">Chime</option>
@@ -197,10 +214,27 @@
             </div>
           </div>
           <div class="orow">
-            <div class="otxt"><b>Volume</b><span id="volLabel">50%</span></div>
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg></div>
+          <div class="otxt"><b>Volume</b><span id="volLabel">50%</span></div>
             <input type="range" id="defaultVolume" min="0" max="100" step="5" class="rng" />
           </div>
 
+          <div class="orow">
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="15" rx="2.5"/><path d="M3 10h18"/></svg></div>
+          <div class="otxt"><b>Focus the tab</b><span>Bring it to the front on a match</span></div>
+            <label class="sw"><input type="checkbox" id="defaultFocus" /><span></span></label>
+          </div>
+          <div class="orow">
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="2" stroke-dasharray="3 3"/></svg></div>
+          <div class="otxt"><b>Outline the match</b><span>Ring the element for eight seconds</span></div>
+            <label class="sw"><input type="checkbox" id="defaultHighlight" /><span></span></label>
+          </div>
+          <div class="orow">
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 9v3l2 2"/></svg></div>
+          <div class="otxt"><b>Countdown on the icon</b>
+              <span>Show time to the next action on the toolbar badge</span></div>
+            <label class="sw"><input type="checkbox" id="badgeCountdown" /><span></span></label>
+          </div>
           <h2>Custom sounds</h2>
           <p class="note">
             Add your own audio and it appears in the tone list here and in the
@@ -213,19 +247,6 @@
             <button type="button" id="addSound" class="ghost">Add a sound…</button>
             <input type="file" id="soundFile" accept="audio/*" class="hidden" />
             <span id="soundNote" class="note"></span>
-          </div>
-          <div class="orow">
-            <div class="otxt"><b>Focus the tab</b><span>Bring it to the front on a match</span></div>
-            <label class="sw"><input type="checkbox" id="defaultFocus" /><span></span></label>
-          </div>
-          <div class="orow">
-            <div class="otxt"><b>Outline the match</b><span>Ring the element for eight seconds</span></div>
-            <label class="sw"><input type="checkbox" id="defaultHighlight" /><span></span></label>
-          </div>
-          <div class="orow">
-            <div class="otxt"><b>Countdown on the icon</b>
-              <span>Show time to the next action on the toolbar badge</span></div>
-            <label class="sw"><input type="checkbox" id="badgeCountdown" /><span></span></label>
           </div>
         </section>
 
@@ -246,7 +267,8 @@
         <section class="osec hidden" data-sec="appearance">
           <h1>Appearance</h1>
           <div class="orow">
-            <div class="otxt"><b>Theme</b><span>Light, dark, or follow the system</span></div>
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 4v16"/></svg></div>
+          <div class="otxt"><b>Theme</b><span>Light, dark, or follow the system</span></div>
             <div class="seg tri" data-group="theme">
               <button type="button" class="segb" data-v="light" title="Light">
                 <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2" fill="none"
@@ -266,15 +288,18 @@
             </div>
           </div>
           <div class="orow">
-            <div class="otxt"><b>Buttons on top</b><span>Put Start and Pause above the panels</span></div>
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="5" rx="2"/><rect x="4" y="12" width="16" height="8" rx="2"/></svg></div>
+          <div class="otxt"><b>Buttons on top</b><span>Put Start and Pause above the panels</span></div>
             <label class="sw"><input type="checkbox" id="buttonsTop" /><span></span></label>
           </div>
           <div class="orow">
-            <div class="otxt"><b>Focus mode</b><span>Hide the advanced panels: Timer, Tabs, Rules</span></div>
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/></svg></div>
+          <div class="otxt"><b>Focus mode</b><span>Hide the advanced panels: Timer, Tabs, Rules</span></div>
             <label class="sw"><input type="checkbox" id="focusMode" /><span></span></label>
           </div>
           <div class="orow">
-            <div class="otxt"><b>Density</b><span>Comfortable, or compact to fit more</span></div>
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></div>
+          <div class="otxt"><b>Density</b><span>Comfortable, or compact to fit more</span></div>
             <div class="seg" data-group="density">
               <button type="button" class="segb" data-v="comfortable">Comfortable</button>
               <button type="button" class="segb" data-v="compact">Compact</button>
@@ -307,7 +332,8 @@
         <section class="osec hidden" data-sec="about">
           <h1>About</h1>
           <div class="orow">
-            <div class="otxt"><b id="aboutName">Loop</b><span id="aboutVer">—</span></div>
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/></svg></div>
+          <div class="otxt"><b id="aboutName">Loop</b><span id="aboutVer">—</span></div>
             <a class="ghost" id="support" href="#">Support</a>
           </div>
           <p class="note">
