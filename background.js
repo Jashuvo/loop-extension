@@ -1023,6 +1023,25 @@ async function fireAlert(job, hits, why) {
   });
   await setBadgeRaw(job.tabId, '!', '#E2705A');
 
+  // Halt *before* the side effects, not after. None of the notification, sound,
+  // highlight or webhook work below decides whether the job keeps running, but
+  // all of it takes time — the audio document alone can cost a second or two to
+  // create — and the countdown carried on ticking through it. "Stop on match"
+  // that visibly counts down for another two seconds reads as broken.
+  // The click has to come first: stopping detaches the debugger it needs.
+  if (cfg.clickOnMatch) {
+    try {
+      await doClick(job);
+    } catch (e) {
+      job.lastError = String(e?.message || e);
+    }
+  }
+  if (cfg.onDetect === 'stop') {
+    await stopJob(job.tabId, `Matched "${job.lastMatch}" — stopped`);
+  } else if (cfg.onDetect === 'pause') {
+    pauseJob(job.tabId);
+  }
+
   if (cfg.alertHighlight && hits.length) {
     chrome.scripting.executeScript({
       target: { tabId: job.tabId },
@@ -1101,19 +1120,6 @@ async function fireAlert(job, hits, why) {
     } catch { /* tab may have gone */ }
   }
 
-  if (cfg.clickOnMatch) {
-    try {
-      await doClick(job);
-    } catch (e) {
-      job.lastError = String(e?.message || e);
-    }
-  }
-
-  if (cfg.onDetect === 'stop') {
-    await stopJob(job.tabId, `Matched "${job.lastMatch}" — stopped`);
-  } else if (cfg.onDetect === 'pause') {
-    pauseJob(job.tabId);
-  }
 }
 
 /**

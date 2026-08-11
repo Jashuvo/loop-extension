@@ -293,6 +293,22 @@ textarea:focus {
   color: var(--bg);
 }
 
+/* Paused is a state you sit in, so the button has to look different, not just
+   change its tooltip: the glyph becomes "resume" and the button fills. */
+#pause .play { display: none; }
+#pause.paused .bars { display: none; }
+#pause.paused .play { display: block; }
+
+#pause.paused {
+  background: var(--warning);
+  color: var(--bg);
+}
+
+.pico {
+  width: 19px;
+  height: 19px;
+}
+
 /* ---------------------------------------------------------------- menu */
 
 /* Anchored to .hbtns rather than the button, so it can be wider than the

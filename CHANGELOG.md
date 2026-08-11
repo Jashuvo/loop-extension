@@ -3,6 +3,20 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 4.5.2
+
+Fixed
+- **"Stop on match" counted down for another two or three seconds first.**
+  `onDetect` was applied at the *end* of `fireAlert`, after the desktop
+  notification, the sound and the webhooks — and creating the audio document
+  alone costs a second or two. The job really did halt, just visibly late, which
+  reads as the setting not working. The halt now happens before any of that
+  work; only the click-on-match still runs first, because stopping detaches the
+  debugger it needs.
+- **The pause button did not look paused.** It changed its tooltip and nothing
+  else, so there was no way to tell the state from the panel. It now swaps to a
+  resume glyph and fills, and reports `aria-pressed`.
+
 ## 4.5.1
 
 Fixed

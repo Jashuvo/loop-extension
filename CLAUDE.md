@@ -52,6 +52,11 @@ Don't re-derive these. They cost real debugging time to establish.
   measures — ask the *element* via `checkVisibility()` plus a non-zero rect. The
   mark is our own overlay on `documentElement`: styling the page's element loses
   it to the next React render, measured at under 600ms of a 5s lifetime.
+- **`onDetect` must halt the job before `fireAlert` does its work,** not after.
+  The notification, the sound (which may have to create the offscreen document)
+  and the webhooks all take real time, and the countdown keeps running through
+  them — a two-second-late stop reads as a broken setting. Only
+  `clickOnMatch` may precede the halt, since stopping detaches the debugger.
 - **Watch alerts are edge-triggered** — one alert per transition, re-armed when
   the condition clears. `skipRepeat` additionally mutes a keyword permanently
   once reported; the two interact, so test both.
@@ -97,7 +102,7 @@ Don't re-derive these. They cost real debugging time to establish.
 | `picker.js` | Injected crosshair for picking coordinates or a selector |
 | `offscreen.*` | Alert tone synthesis |
 | `settings.*` | Settings page — global prefs, autostart list, webhooks, hotkeys |
-| `test/run_tests.py` | 408 checks against a real Chrome over CDP |
+| `test/run_tests.py` | 419 checks against a real Chrome over CDP |
 | `test/run_tntdash.py` | 32 live checks against tntdash.one (needs network) |
 
 The header menu writes **prefs**; everything in the panels writes the **profile**.

@@ -1142,6 +1142,68 @@ held = json.loads(page.evaluate(LIT))
 check(held["up"] is True, f"and the mark is still there well past the hold ({held})")
 stop()
 
+suite("20h. stop and pause halt before the alert, not after")
+# onDetect used to be applied at the *end* of fireAlert, after the notification,
+# the sound and the webhooks. Creating the audio document alone can cost a
+# second or two, and the countdown kept ticking the whole time — "stop on match"
+# that visibly counts down afterwards reads as the setting not working.
+for mode in ("pause", "stop"):
+    reset_page()
+    set_status("quiet")
+    start({"reloadEnabled": True, "reloadInterval": 30, "jitter": 0, "clickEnabled": False,
+           "monitorEnabled": True, "keywords": ["BOOM"], "monitorMode": "found",
+           "monitorInterval": 1, "onDetect": mode, "alertHighlight": True,
+           "alertNotify": True, "alertSound": True, "alertVolume": 0.05})
+    time.sleep(1.5)
+    set_status("BOOM")
+    # One scan interval to notice it, plus a little slack — and no more.
+    halted = None
+    t0 = time.time()
+    while time.time() - t0 < 6:
+        st = job_status()
+        if not st["running"] or st.get("paused"):
+            halted = round(time.time() - t0, 2)
+            break
+        time.sleep(0.15)
+    info(f"onDetect={mode} halted after {halted}s")
+    check(halted is not None, f"onDetect={mode} halts the job")
+    check(halted is not None and halted < 3.0,
+          f"and does it within a scan interval, not after the alert work ({halted}s)")
+    st = job_status()
+    if mode == "pause":
+        check(st.get("nextReloadIn") is None,
+              f"pause leaves no countdown running ({st.get('nextReloadIn')})")
+    stop()
+
+suite("20i. the pause button shows that it is paused")
+reset_page()
+start({"reloadEnabled": True, "reloadInterval": 30, "jitter": 0,
+       "clickEnabled": False, "monitorEnabled": False})
+pop = open_popup()
+if check(pop is not None, "popup opened"):
+    P = """JSON.stringify({
+      cls: document.getElementById('pause').classList.contains('paused'),
+      play: getComputedStyle(document.querySelector('#pause .play')).display !== 'none',
+      bars: getComputedStyle(document.querySelector('#pause .bars')).display !== 'none',
+      title: document.getElementById('pause').title })"""
+    before = json.loads(pop.evaluate(P))
+    check(before["bars"] and not before["play"], f"running shows the pause bars ({before})")
+
+    sw.evaluate(f"pauseJob({tab_id})")
+    time.sleep(1.2)
+    after = json.loads(pop.evaluate(P))
+    info(f"paused: {after}")
+    check(after["cls"] is True, "paused marks the button")
+    check(after["play"] and not after["bars"], f"and swaps the glyph to resume ({after})")
+    check(after["title"] == "Resume", f"with the right tooltip ({after['title']!r})")
+
+    sw.evaluate(f"resumeJob({tab_id})")
+    time.sleep(1.2)
+    back = json.loads(pop.evaluate(P))
+    check(back["cls"] is False and back["bars"], f"and it goes back on resume ({back})")
+close_popup()
+stop()
+
 suite("20g. the mark lands on the word you can see")
 # Reported from Facebook: searching "market" alerted, then scrolled somewhere
 # unrelated. The first match in DOM order was an accessibility label in a 0x0

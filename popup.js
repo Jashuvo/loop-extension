@@ -246,7 +246,9 @@ function paint(st) {
   $('toggleLabel').textContent = running ? 'Stop' : 'Start';
   $('toggle').classList.toggle('running', running);
   $('pause').classList.toggle('hidden', !running);
+  $('pause').classList.toggle('paused', paused);
   $('pause').title = paused ? 'Resume' : 'Pause';
+  $('pause').setAttribute('aria-pressed', String(paused));
   $('stats').classList.toggle('hidden', !running);
   lockForm(running);
 
