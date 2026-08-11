@@ -1,9 +1,23 @@
 #!/usr/bin/env python3
 """Fixture server. Serves the test page and records what Chrome asked for,
 so the tests can assert on request count and cache headers."""
-import http.server, json, os, threading
+import http.server, json, math, os, struct, threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _wav(seconds=0.5, freq=520, rate=8000):
+    """A real, decodable WAV, so the URL-sound path is exercised for real
+    rather than against a stub the decoder would reject anyway."""
+    n = int(seconds * rate)
+    pcm = b"".join(struct.pack("<h", int(22000 * math.sin(2 * math.pi * freq * i / rate)))
+                   for i in range(n))
+    return (b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt "
+            + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16)
+            + b"data" + struct.pack("<I", len(pcm)) + pcm)
+
+
+WAV = _wav()
 STATE = {"hits": 0, "last_headers": {}, "hooks": []}
 LOCK = threading.Lock()
 
@@ -29,6 +43,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
             with LOCK:
                 self._send(json.dumps(STATE), "application/json",
                            {"Cache-Control": "no-store"})
+            return
+        if self.path.startswith("/__alert.wav"):
+            self._send(WAV, "audio/wav", {"Cache-Control": "no-store"})
+            return
+        if self.path.startswith("/__404"):
+            # Every other path falls through to the fixture HTML with a 200, so
+            # a genuine not-found needs its own route.
+            self.send_response(404)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if self.path.startswith("/__notaudio"):
+            self._send("not audio at all", "text/plain", {"Cache-Control": "no-store"})
             return
         if self.path.startswith("/__reset"):
             with LOCK:

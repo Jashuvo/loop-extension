@@ -7,7 +7,6 @@ const all = (sel) => [...document.querySelectorAll(sel)];
 const DEFAULTS = {
   theme: 'system',
   density: 'comfortable',
-  buttonsTop: false,
   focusMode: false,
   badgeCountdown: true,
   defaultTone: 'chime',
@@ -16,8 +15,13 @@ const DEFAULTS = {
   defaultJitter: 0,
   defaultBypass: false,
   defaultVisualTimer: false,
+  defaultTimerPosition: 'bottomRight',
+  defaultSoundLength: 'once',
+  defaultSoundSeconds: 30,
+  defaultSoundUrl: '',
   defaultStopMode: 'never',
   defaultMonitorMode: 'found',
+  defaultMonitorInterval: 5,
   defaultMatchType: 'text',
   defaultMatchSource: 'text',
   defaultSkipRepeat: false,
@@ -26,6 +30,9 @@ const DEFAULTS = {
   defaultFocus: false,
   defaultHighlight: true,
   defaultStopOnMatch: true,
+  defaultOnDetect: 'stop',
+  defaultAlarmCaptcha: false,
+  defaultAlarmError: false,
   presets: [5, 10, 30, 60, 300, 600, 1800],
   autoStartUrls: [],
   webhooks: [],
@@ -34,15 +41,16 @@ const DEFAULTS = {
 };
 
 const BOOLS = [
-  'buttonsTop', 'focusMode', 'badgeCountdown', 'defaultBypass',
+  'focusMode', 'badgeCountdown', 'defaultBypass',
   'defaultVisualTimer', 'defaultSkipRepeat', 'defaultStopOnMatch',
   'defaultNotify', 'defaultSound', 'defaultFocus', 'defaultHighlight',
   'refreshOnUrlOpen', 'refreshOnRestart',
 ];
-const NUMS = ['defaultInterval', 'defaultJitter', 'defaultVolume'];
+const NUMS = ['defaultInterval', 'defaultJitter', 'defaultVolume',
+  'defaultSoundSeconds'];
 const SEGS = [
   'theme', 'density', 'defaultStopMode', 'defaultMonitorMode',
-  'defaultMatchType', 'defaultMatchSource',
+  'defaultMatchType', 'defaultMatchSource', 'defaultSoundLength',
 ];
 
 let prefs = { ...DEFAULTS };
@@ -67,11 +75,27 @@ function flashSaved() {
   savedTimer = setTimeout(() => $('saved').classList.add('hidden'), 1300);
 }
 
+let writing = false;
+
 async function persist() {
+  writing = true;
   await chrome.storage.local.set({ settings: prefs });
+  writing = false;
   applyChrome();
   flashSaved();
 }
+
+/**
+ * The popup writes to the same `settings` object — its Autostart toggle adds a
+ * URL to the very list this page edits. Without this, an options tab left open
+ * holds a stale copy and the next save here silently deletes that URL.
+ */
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !changes.settings || writing) return;
+  if (document.activeElement && document.activeElement !== document.body) return;
+  prefs = { ...DEFAULTS, ...(changes.settings.newValue || {}) };
+  paint();
+});
 
 // ------------------------------------------------------------------- form
 
@@ -79,6 +103,8 @@ function paint() {
   for (const id of BOOLS) $(id).checked = !!prefs[id];
   for (const id of NUMS) $(id).value = prefs[id];
   $('defaultTone').value = prefs.defaultTone;
+  $('defaultSoundUrl').value = prefs.defaultSoundUrl || '';
+  $('soundUrlRow').classList.toggle('hidden', prefs.defaultTone !== 'url');
   $('volLabel').textContent = `${prefs.defaultVolume}%`;
   $('presets').value = (prefs.presets || []).join(', ');
   $('autoStartUrls').value = (prefs.autoStartUrls || []).join('\n');
@@ -86,6 +112,14 @@ function paint() {
     all(`[data-group="${k}"] .segb`).forEach((b) =>
       b.classList.toggle('on', b.dataset.v === prefs[k]));
   }
+  // "Play for N seconds" is the only length that needs a number beside it.
+  $('soundSecsRow').classList.toggle('hidden', prefs.defaultSoundLength !== 'seconds');
+  $('lengthNote').textContent = {
+    once: 'The tone plays once and stops.',
+    seconds: 'The tone repeats for the number of seconds above.',
+    until: 'The tone repeats until the desktop notification is clicked or '
+         + 'closed — so leave notifications switched on.',
+  }[prefs.defaultSoundLength] || '';
   applyChrome();
 }
 
@@ -93,6 +127,7 @@ function read() {
   for (const id of BOOLS) prefs[id] = $(id).checked;
   for (const id of NUMS) prefs[id] = Number($(id).value);
   prefs.defaultTone = $('defaultTone').value;
+  prefs.defaultSoundUrl = $('defaultSoundUrl').value.trim();
   prefs.presets = $('presets').value
     .split(',').map((s) => Number(s.trim())).filter((n) => n > 0).slice(0, 10);
   prefs.autoStartUrls = $('autoStartUrls').value
@@ -413,15 +448,20 @@ $('presetsReset').addEventListener('click', () => {
   persist();
 });
 
-$('playTone').addEventListener('click', () =>
-  send({
+$('playTone').addEventListener('click', async () => {
+  const note = $('soundNote');
+  const res = await send({
     type: 'testAlert',
     cfg: {
       alertTone: $('defaultTone').value,
+      soundUrl: $('defaultSoundUrl').value.trim(),
       alertVolume: Number($('defaultVolume').value) / 100,
       alertRepeat: 1,
+      soundLength: 'once',
     },
-  }));
+  });
+  note.textContent = res?.ok ? '' : (res?.error || 'Could not play that sound');
+});
 
 $('exportUrls').addEventListener('click', () => {
   download('loop-autostart-urls.txt', (prefs.autoStartUrls || []).join('\n'), 'text/plain');

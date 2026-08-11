@@ -280,11 +280,79 @@ if check(pop is not None, "popup opened and attached"):
     live = pop.evaluate("document.getElementById('statClicks').textContent")
     check(int(live) >= 2, f"popup shows a live click count ({live})")
 
+    check(pop.evaluate("document.getElementById('toggle').classList.contains('running')"),
+          "and carries the running class, which swaps its colour and glyph")
+
     pop.evaluate("document.getElementById('toggle').click()")
     time.sleep(0.8)
     check(job_status()["running"] is False, "clicking Stop in the popup stopped the job")
+    check(pop.evaluate("document.getElementById('toggleLabel').textContent") == "Start",
+          "button reads Start again")
+    check(pop.evaluate("document.getElementById('toggle').classList.contains('running')") is False,
+          "and drops the running class")
     check(pop.evaluate("document.getElementById('reloadInterval').disabled") is False,
           "still editable after stopping")
+close_popup()
+
+# --------------------------------------------------- 1b. popup fits its window
+
+suite("1b. popup geometry")
+pop = open_popup()
+if check(pop is not None, "popup opened for measurement"):
+    # Chrome caps a popup at 800x600 and gives it no scrollbar of its own — so
+    # overshooting by even a pixel puts a second scrollbar beside the panel's.
+    # A 3px accent border did exactly that against a hand-tuned max-height.
+    for panel in ("interval", "timer", "tabs", "monitor"):
+        pop.evaluate(f"document.querySelector('.tab[data-panel=\"{panel}\"]').click()")
+        time.sleep(0.4)
+        h = pop.evaluate("document.body.offsetHeight")
+        check(h <= 600, f"{panel} panel fits Chrome's 600px cap ({h}px)")
+    pop.evaluate("document.querySelector('.tab[data-panel=\"monitor\"]').click()")
+    time.sleep(0.4)
+    inner, outer = pop.evaluate(
+        "(() => { const s = document.getElementById('scroll');"
+        " return [s.scrollHeight > s.clientHeight,"
+        "         document.body.scrollHeight > document.body.clientHeight] })()")
+    check(inner is True, "the tallest panel scrolls inside its own container")
+    check(outer is False, "and the body does not scroll as well")
+    # documentElement is the harness tab, not the popup — measure the body,
+    # which is the 500px box Chrome would actually give the popup window.
+    wide = pop.evaluate(
+        "(() => { const s = document.getElementById('scroll');"
+        " return [document.body.scrollWidth, document.body.clientWidth,"
+        "         s.scrollWidth, s.clientWidth] })()")
+    check(wide[0] <= wide[1] and wide[2] <= wide[3],
+          f"nothing overflows sideways (body {wide[0]}/{wide[1]}, panel {wide[2]}/{wide[3]})")
+    # The hero numeral is the popup's one display-size figure. It sits after a
+    # generic input[type=number] rule of equal specificity, which silently won
+    # the cascade and rendered it at body size for several releases.
+    fs = pop.evaluate("parseFloat(getComputedStyle("
+                      "document.getElementById('reloadInterval')).fontSize)")
+    check(fs >= 48, f"the interval renders at hero size ({fs}px)")
+
+    # Timer position belongs to the switch above it: same card, and its content
+    # aligned with that switch's label rather than the card edge.
+    pop.evaluate("document.querySelector('.tab[data-panel=\"interval\"]').click()")
+    time.sleep(0.4)
+    check(pop.evaluate("document.querySelector('.ostack').contains("
+                       "document.getElementById('visualTimer'))"
+                       " && document.querySelector('.ostack').contains("
+                       "document.querySelector('.posgrid'))"),
+          "the position picker shares one card with its switch")
+    check(pop.evaluate("document.querySelector('.osub').classList.contains('off')"),
+          "and is greyed out while the timer is off")
+    pop.evaluate("(()=>{const c=document.getElementById('visualTimer');"
+                 "c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}))})()")
+    time.sleep(0.5)
+    check(pop.evaluate("document.querySelector('.osub').classList.contains('off')") is False,
+          "and comes alive when it is switched on")
+    edges = pop.evaluate(
+        "[Math.round(document.querySelector('.ostack .otxt').getBoundingClientRect().left),"
+        " Math.round(document.querySelector('.posgrid').getBoundingClientRect().left)]")
+    check(edges[0] == edges[1], f"picker aligns with the label above it ({edges})")
+    pop.evaluate("(()=>{const c=document.getElementById('visualTimer');"
+                 "c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}))})()")
+    time.sleep(0.4)
 close_popup()
 
 # ------------------------------------------------------- 2. profile memory
@@ -463,14 +531,24 @@ check(abs(s["loads"] - s["clicks"]) <= 2, "clicks track loads, no runaway")
 suite("11. badge")
 start({"reloadEnabled": True, "reloadInterval": 30, "clickEnabled": False, "jitter": 0})
 badge = sw.evaluate(f"chrome.action.getBadgeText({{tabId:{tab_id}}})")
-check(re.fullmatch(r"\d+[mh]?", badge or ""),
+check(re.fullmatch(r"\d+|\d+:\d\d|\d+h\d\d|\d+h", badge or ""),
       f"badge shows a live countdown while running (got {badge!r})")
 time.sleep(2.2)
 badge2 = sw.evaluate(f"chrome.action.getBadgeText({{tabId:{tab_id}}})")
 check(badge2 != badge, f"countdown ticks down ({badge} -> {badge2})")
+title = sw.evaluate(f"chrome.action.getTitle({{tabId:{tab_id}}})")
+check("next in" in (title or ""), f"and the tooltip spells it out ({title!r})")
 stop()
 badge = sw.evaluate(f"chrome.action.getBadgeText({{tabId:{tab_id}}})")
 check(badge == "", f"badge clears on stop (got {badge!r})")
+
+# Rounding a 1m52s countdown to "2m" threw away the seconds exactly where a
+# countdown earns its keep, so anything under an hour is a real clock now.
+LABELS = [(0, "0"), (39, "39"), (59, "59"), (60, "1:00"), (112, "1:52"),
+          (599, "9:59"), (3599, "59:59"), (3600, "1h00"), (36000, "10h")]
+for secs, want in LABELS:
+    got = sw.evaluate(f"countdownLabel({secs * 1000})")
+    check(got == want, f"{secs}s reads as {want} (got {got!r})")
 
 suite("12. worker restart recovery")
 reset_page()
@@ -847,6 +925,313 @@ start({"reloadEnabled": True, "reloadInterval": 30, "visualTimer": False,
 time.sleep(1.0)
 check(not page.evaluate("!!document.getElementById('__mcr_timer')"),
       "no overlay when the option is off")
+stop()
+
+suite("22b. alert volume never silently becomes zero")
+# `Number(undefined) ?? 0.5` is NaN, JSON writes NaN as null, and null reads
+# back as 0 — a profile muted for good, with no volume control to fix it.
+for given, want, why in [
+    ("null", 1, "null heals to full"),
+    ("undefined", 1, "undefined heals to full"),
+    ("NaN", 1, "NaN heals to full"),
+    ("''", 1, "empty string heals to full"),
+    ("0", 0, "a deliberate zero is kept"),
+    ("0.35", 0.35, "an ordinary level is kept"),
+    ("5", 1, "an out-of-range value clamps"),
+]:
+    got = sw.evaluate(f"normalise({{alertVolume:{given}}}).alertVolume")
+    check(got == want, f"{why} ({given} -> {got})")
+
+pop = open_popup()
+if check(pop is not None, "popup opened for the sound controls"):
+    tones = json.loads(pop.evaluate(
+        "JSON.stringify([...document.getElementById('alertTone').options].map(o=>o.value))"))
+    info(f"tones: {tones}")
+    # loadCustomTones() only ever touches [data-custom]; the built-ins have to
+    # be in the markup or the list renders empty and no tone can be chosen.
+    for t in ("chime", "alarm", "ping", "buzz"):
+        check(t in tones, f"{t} is offered in the popup")
+    check(pop.evaluate("document.getElementById('alertTone').value") == "chime",
+          "and one is actually selected")
+    check(pop.evaluate("!!document.getElementById('alertVolume')"),
+          "the popup has a volume control at all")
+    pop.evaluate("(()=>{const v=document.getElementById('alertVolume');v.value=40;"
+                 "v.dispatchEvent(new Event('input',{bubbles:true}));"
+                 "v.dispatchEvent(new Event('change',{bubbles:true}))})()")
+    time.sleep(0.8)
+    check(pop.evaluate("document.getElementById('volPct').textContent") == "40%",
+          "which reads back what it is set to")
+    check(sw.evaluate(f"loadProfile('{SITE}').then(c=>c.alertVolume)") == 0.4,
+          "and the level reaches the saved profile")
+    # The "Add your own…" entry opens settings; it must never become the tone.
+    pop.evaluate("(()=>{const s=document.getElementById('alertTone');s.value='__add';"
+                 "s.dispatchEvent(new Event('change',{bubbles:true}))})()")
+    time.sleep(0.8)
+    check(pop.evaluate("document.getElementById('alertTone').value") != "__add",
+          "picking Add-your-own does not stick as a tone")
+    check(sw.evaluate(f"loadProfile('{SITE}').then(c=>c.alertTone)") != "__add",
+          "nor reach the profile")
+    pop.evaluate("(()=>{const v=document.getElementById('alertVolume');v.value=100;"
+                 "v.dispatchEvent(new Event('change',{bubbles:true}))})()")
+    time.sleep(0.5)
+close_popup()
+# That click opened the settings page in a tab of its own. Leaving it behind
+# lets it repaint and re-save `settings` under later suites.
+sw.evaluate("chrome.tabs.query({}).then(ts=>Promise.all(ts"
+            ".filter(t=>t.url && t.url.includes('options.html'))"
+            ".map(t=>chrome.tabs.remove(t.id))))")
+time.sleep(0.6)
+
+suite("22a. the settings page does not move between sections")
+geo_tab = sw.evaluate(
+    f"chrome.tabs.create({{url:'chrome-extension://{ext_id}/options.html',"
+    "active:false}).then(t=>t.id)")
+gt = find_target(PORT, lambda t: t["type"] == "page" and "options.html" in t["url"], 10)
+if check(bool(gt), "settings page opened for measurement"):
+    g = WsTarget(gt["webSocketDebuggerUrl"])
+    g.send("Runtime.enable")
+    g.send("Emulation.setDeviceMetricsOverride",
+           {"width": 1500, "height": 1000, "deviceScaleFactor": 1, "mobile": False})
+    time.sleep(2.0)
+
+    # Sections differ in height. Without a reserved scrollbar gutter the bar
+    # comes and goes and shifts the page sideways; with two columns each section
+    # packed differently and the whole layout reshuffled. Both read as the page
+    # jumping around under the cursor.
+    seen = {}
+    for sec in ["interval", "autostart", "countdown", "monitor", "notify",
+                "hotkeys", "appearance", "sites", "data", "about"]:
+        g.evaluate(f"document.querySelector('.sideb[data-sec=\"{sec}\"]').click()")
+        time.sleep(0.3)
+        seen[sec] = g.evaluate("""(() => {
+          const m = document.querySelector('.main').getBoundingClientRect();
+          const s = document.querySelector('.side').getBoundingClientRect();
+          return [Math.round(m.left), Math.round(m.width), Math.round(s.left)];
+        })()""")
+    lefts = {tuple(v) for v in seen.values()}
+    info(f"geometry across 10 sections: {sorted(lefts)}")
+    check(len(lefts) == 1,
+          f"content sits in the same place in every section ({len(lefts)} distinct)")
+    check(g.evaluate("getComputedStyle(document.documentElement).scrollbarGutter") == "stable",
+          "the scrollbar gutter is reserved, so it cannot shift the page")
+    check(g.evaluate("getComputedStyle(document.querySelector('.osec:not(.hidden)'))"
+                     ".columnCount") == "auto",
+          "and the content is a single column, so nothing repacks per section")
+    sw.evaluate(f"chrome.tabs.remove({geo_tab})")
+    time.sleep(0.4)
+
+suite("22b. every segmented option carries a glyph")
+pop = open_popup()
+if check(pop is not None, "popup opened"):
+    gaps = json.loads(pop.evaluate("""JSON.stringify(
+      [...document.querySelectorAll('.segb')]
+        .filter(b => !b.querySelector('svg'))
+        .map(b => (b.closest('[data-group]')?.dataset.group || '?') + ':' + b.dataset.v))"""))
+    info(f"without a glyph: {gaps}")
+    # The position grid is the exception: its buttons *are* the picture.
+    check(all(x.startswith("timerPosition:") for x in gaps),
+          f"only the position picker has bare buttons ({gaps})")
+    clipped = json.loads(pop.evaluate("""JSON.stringify(
+      [...document.querySelectorAll('.segb > span')]
+        .filter(s => s.scrollWidth > s.clientWidth + 1).map(s => s.textContent))"""))
+    check(not clipped, f"and no label is squeezed out by its glyph ({clipped})")
+
+    check(pop.evaluate("document.querySelectorAll('.tab > svg').length") == 4,
+          "each panel tab has a glyph too")
+    tclip = json.loads(pop.evaluate("""JSON.stringify(
+      [...document.querySelectorAll('.tab > span')]
+        .filter(s => s.scrollWidth > s.clientWidth + 1).map(s => s.textContent))"""))
+    check(not tclip, f"and four of them still fit across 500px ({tclip})")
+
+    # A glyph in the menu's labelled segment pushed it past the popover edge and
+    # it rendered on top of its own label.
+    pop.evaluate("document.getElementById('openMenu').click()")
+    time.sleep(0.4)
+    check(pop.evaluate("getComputedStyle(document.querySelector("
+                       "'.mseg:not(.ico) .segb svg')).display") == "none",
+          "the menu's labelled segment drops its glyph, which did not fit")
+    mclip = json.loads(pop.evaluate("""JSON.stringify(
+      [...document.querySelectorAll('#menu .mitem')]
+        .filter(i => i.scrollWidth > i.clientWidth + 1)
+        .map(i => i.textContent.trim().slice(0, 20)))"""))
+    check(not mclip, f"and nothing in the menu overflows its row ({mclip})")
+close_popup()
+
+suite("22e. uploading a custom sound")
+# Drive addSound() with a genuine File, exactly as the file picker would, so
+# the whole chain runs: read -> data URL -> storage -> decode -> play.
+opt_tab = sw.evaluate(
+    f"chrome.tabs.create({{url:'chrome-extension://{ext_id}/options.html',"
+    "active:false}).then(t=>t.id)")
+ot = find_target(PORT, lambda t: t["type"] == "page" and "options.html" in t["url"], 10)
+if check(bool(ot), "settings page opened"):
+    opt = WsTarget(ot["webSocketDebuggerUrl"])
+    opt.send("Runtime.enable")
+    time.sleep(1.6)
+    check(opt.evaluate("!!document.getElementById('addSound')"), "it offers an upload button")
+
+    wav_b64 = base64.b64encode(fixture_server.WAV).decode()
+    stored = opt.evaluate("""(async () => {
+      const bin = atob('%s');
+      const buf = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      await addSound(new File([buf], 'Doorbell.wav', { type: 'audio/wav' }));
+      const { sounds = [] } = await chrome.storage.local.get('sounds');
+      return JSON.stringify(sounds.map(s => ({ id: s.id, name: s.name,
+                                               head: String(s.data).slice(0, 16) })));
+    })()""" % wav_b64)
+    saved = json.loads(stored)
+    info(f"stored: {stored}")
+    check(len(saved) == 1, "the upload is saved")
+    check(saved and saved[0]["name"] == "Doorbell", "under its filename, extension stripped")
+    check(saved and saved[0]["head"].startswith("data:audio"), "as a data URL")
+
+    sid = saved[0]["id"]
+    r = sw.evaluate("playAlert(normalise({alertTone:'custom:%s',alertVolume:0.05,"
+                    "alertRepeat:1,soundLength:'once'})).then(r=>JSON.stringify(r))"
+                    ".catch(e=>'ERR: '+e.message)" % sid)
+    info(f"play: {r}")
+    check(r.startswith("{") and json.loads(r).get("ok") is True, f"and plays as an alert ({r})")
+
+    pop = open_popup()
+    if pop:
+        tones = json.loads(pop.evaluate("JSON.stringify([...document"
+                                        ".getElementById('alertTone').options].map(o=>o.value))"))
+        check(f"custom:{sid}" in tones, f"and shows up in the popup's tone list ({tones})")
+    close_popup()
+
+    too_big = opt.evaluate("""(async () => {
+      await addSound(new File([new Uint8Array(1024 * 1024 + 10)], 'huge.wav',
+                              { type: 'audio/wav' }));
+      return document.getElementById('soundNote').textContent;
+    })()""")
+    check("Too large" in (too_big or ""), f"an oversized file is refused with a reason ({too_big!r})")
+
+    sw.evaluate("chrome.storage.local.set({sounds:[]})")
+    time.sleep(1.0)
+    if off_t := find_target(PORT, lambda t: "offscreen.html" in t["url"], 5):
+        check(WsTarget(off_t["webSocketDebuggerUrl"]).evaluate("decoded.size") == 0,
+              "and deleting one drops what the audio document had decoded")
+    sw.evaluate(f"chrome.tabs.remove({opt_tab})")
+    time.sleep(0.5)
+
+suite("22c. sound length")
+for given, want in [("{}", "once"), ("{soundLength:'until'}", "until"),
+                    ("{soundLength:'seconds'}", "seconds"), ("{soundLength:'junk'}", "once")]:
+    got = sw.evaluate(f"normalise({given}).soundLength")
+    check(got == want, f"normalise({given}) -> {want} (got {got!r})")
+secs = sw.evaluate("[normalise({soundSeconds:0}).soundSeconds,"
+                   "normalise({soundSeconds:99999}).soundSeconds,"
+                   "normalise({soundSeconds:null}).soundSeconds]")
+check(secs == [1, 600, 30], f"the duration clamps and defaults ({secs})")
+
+# "Until dismissed" is only honest if dismissing really does stop it.
+sw.evaluate("playAlert(normalise({alertTone:'ping',alertVolume:0.05,alertRepeat:1,"
+            "soundLength:'until'})).then(r=>1).catch(e=>1)")
+time.sleep(2.0)
+off_t = find_target(PORT, lambda t: "offscreen.html" in t["url"], 8)
+if check(bool(off_t), "the audio document is up"):
+    off = WsTarget(off_t["webSocketDebuggerUrl"])
+    check(off.evaluate("!!loopTimer") is True, "'until dismissed' keeps a loop armed")
+    sw.evaluate("hushAlert().then(()=>1)")
+    time.sleep(1.0)
+    check(off.evaluate("!!loopTimer") is False, "and dismissing the notification stops it")
+    sw.evaluate("playAlert(normalise({alertTone:'ping',alertVolume:0.05,soundLength:'once'}))"
+                ".then(()=>1).catch(()=>1)")
+    time.sleep(1.2)
+    check(off.evaluate("!!loopTimer") is False, "'once' never arms a loop")
+
+suite("22d. a sound fetched from a URL")
+GOOD = f"{SITE}__alert.wav"
+
+
+def play_url(url):
+    return sw.evaluate(
+        "playAlert(normalise({alertTone:'url',soundUrl:'%s',alertVolume:0.05,"
+        "alertRepeat:1,soundLength:'once'})).then(r=>JSON.stringify(r))"
+        ".catch(e=>'ERR: '+e.message)" % url)
+
+
+r = play_url(GOOD)
+info(f"good url: {r}")
+check(r.startswith("{") and json.loads(r).get("ok") is True, f"a hosted audio file plays ({r})")
+check(play_url(GOOD).startswith("{"), "and replays from cache")
+if off_t:
+    off = WsTarget(off_t["webSocketDebuggerUrl"])
+    check(GOOD in (off.evaluate("JSON.stringify([...decoded.keys()])") or ""),
+          "the audio document caches it against its URL")
+# Each failure has to say which of the three things went wrong.
+check("404" in play_url(f"{SITE}__404.wav"), "a missing file reports its status")
+check("not an audio file" in play_url(f"{SITE}__notaudio"),
+      "a non-audio response says so")
+check("Could not reach" in play_url("http://127.0.0.1:9/nope.wav"),
+      "an unreachable host says so")
+check("Pick a sound file URL" in play_url(""), "and an empty URL is caught before fetching")
+
+suite("25b. the debugger bar only appears when clicking")
+# Chrome shows "…started debugging this browser" for as long as anything is
+# attached, and no API can suppress it. The only lever is not attaching: a job
+# that just reloads and watches never needs CDP, so it must never attach.
+reset_page()
+start({"reloadEnabled": True, "reloadInterval": 30, "clickEnabled": False,
+       "monitorEnabled": True, "keywords": ["nothing-here"], "monitorInterval": 2,
+       "clickOnMatch": False, "jitter": 0})
+time.sleep(1.2)
+check(sw.evaluate(f"!!jobs.get({tab_id}) && jobs.get({tab_id}).attached") is False,
+      "reload + watch runs with no debugger attached, so no bar")
+stop()
+
+reset_page()
+start({"reloadEnabled": True, "reloadInterval": 30, "clickEnabled": True,
+       "clickMode": "selector", "selector": "#btn", "clickTrigger": "interval",
+       "clickInterval": 5, "monitorEnabled": False, "jitter": 0})
+time.sleep(1.2)
+check(sw.evaluate(f"jobs.get({tab_id}).attached") is True,
+      "clicking does attach — the bar is unavoidable there")
+stop()
+
+# clickOnMatch needs CDP too, even with the click section switched off.
+reset_page()
+start({"reloadEnabled": True, "reloadInterval": 30, "clickEnabled": False,
+       "monitorEnabled": True, "keywords": ["nope"], "monitorInterval": 2,
+       "clickOnMatch": True, "jitter": 0})
+time.sleep(1.2)
+check(sw.evaluate(f"jobs.get({tab_id}).attached") is True,
+      "and so does click-on-match")
+stop()
+
+suite("26b. overlay position")
+# Which third of the viewport the pill's centre lands in — robust to the pill's
+# own size changing as the countdown ticks between "59s" and "1:00".
+WHERE = """(() => {
+  const el = document.getElementById('__mcr_timer');
+  if (!el) return 'absent';
+  const b = el.getBoundingClientRect();
+  const cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+  return (cx < innerWidth / 3 ? 'left' : cx > innerWidth * 2 / 3 ? 'right' : 'centre')
+       + '/' + (cy < innerHeight / 3 ? 'top' : cy > innerHeight * 2 / 3 ? 'bottom' : 'middle');
+})()"""
+
+reset_page()
+for pos, want in [("topLeft", "left/top"), ("topRight", "right/top"),
+                  ("bottomLeft", "left/bottom"), ("bottomRight", "right/bottom"),
+                  ("center", "centre/middle"),
+                  # normalise() must not let a bad stored value strand the pill
+                  ("nonsense", "right/bottom")]:
+    stop()
+    start({"reloadEnabled": True, "reloadInterval": 60, "visualTimer": True,
+           "timerPosition": pos, "clickEnabled": False, "monitorEnabled": False,
+           "jitter": 0})
+    time.sleep(1.0)
+    got = page.evaluate(WHERE)
+    check(got == want, f"{pos} puts the pill {want} (got {got})")
+
+# Changing it mid-run has to move the pill, not wait for the next page load.
+sw.evaluate("applyConfig(%d,{reloadEnabled:true,reloadInterval:60,visualTimer:true,"
+            "timerPosition:'topLeft'}).then(()=>'ok')" % tab_id)
+time.sleep(1.0)
+got = page.evaluate(WHERE)
+check(got == "left/top", f"moving it while running repositions the live pill ({got})")
 stop()
 
 suite("27. stop conditions")
@@ -1368,7 +1753,7 @@ http_json("/__reset")
 
 start({"reloadEnabled": True, "reloadInterval": 2, "clickEnabled": False,
        "monitorEnabled": True, "keywords": ["NONSTOP"], "monitorMode": "found",
-       "monitorInterval": 5, "onDetect": "stop", "alertSound": False,
+       "monitorInterval": 3, "onDetect": "stop", "alertSound": False,
        "alertNotify": False, "alertHighlight": False, "jitter": 0})
 time.sleep(1.2)
 st = job_status()
@@ -1377,7 +1762,9 @@ check(st["running"] is True,
 check(st["matches"] == 0, f"no alert from the opening scan ({st['matches']})")
 
 # It must still reload, and alert when the keyword returns after a reload.
-time.sleep(5.0)
+# Generous on purpose: waiting only one monitor interval made this fail on any
+# cycle that ran slow, which reads as a regression rather than as a slow box.
+time.sleep(9.0)
 st = job_status()
 info(f"reloads={st.get('reloads')} matches={st.get('matches')} running={st['running']}")
 check(st.get("reloads", (st.get("last") or {}).get("reloads", 0)) >= 1

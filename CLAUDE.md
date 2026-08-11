@@ -10,6 +10,18 @@ Don't re-derive these. They cost real debugging time to establish.
 - **Clicks go through `chrome.debugger` + `Input.dispatchMouseEvent`**, not
   synthetic DOM events. That's the whole point: pages see `isTrusted: true`.
   It forces the "being debugged" bar and conflicts with DevTools on that tab.
+- **That bar reflows the page.** Attaching costs ~56px of viewport; on a
+  vertically centred layout a control moved 28px. So coordinates must be picked
+  *with the debugger already attached*, or every click aims at stale geometry.
+  Selector mode is immune — it re-resolves after attaching.
+- **Nothing may read `prefs` or `jobs` before `boot()` resolves.** A worker is
+  usually spawned *by* the event it is handling; read too early and you get
+  `PREF_DEFAULTS` with an empty `autoStartUrls`. Every listener awaits `boot()`.
+- **Navigation events are not a reliable auto-start trigger** — they miss any
+  tab that loaded before the worker did. `sweepAutoStart()` on the one-minute
+  alarm is the net, not a nicety.
+- **`suppressed` is mirrored to session storage.** In memory only, an eviction
+  restarts every job the user deliberately stopped.
 - **Repeating timers anchor to when a fire was *due*,** via `nextDelay()`. If
   you reschedule after the work completes, click duration (~500ms) is added to
   every gap and "every 1s" silently becomes 1.5s.
@@ -24,20 +36,41 @@ Don't re-derive these. They cost real debugging time to establish.
 - **`picker.js` runs in the isolated world.** Its `__mcrPickerActive` guard is
   invisible from the page's main world — assert on the DOM instead.
 - **Audio needs the offscreen document.** Workers have no `AudioContext`; tones
-  are synthesised in `offscreen.js`, not shipped as files.
-- **Popups cap at 600px tall.** The footer is `position: sticky` so the CTA is
-  always reachable. Never add a nested scroller inside a panel.
+  are synthesised in `offscreen.js`, not shipped as files. Web Audio has no
+  global stop, so every scheduled node is tracked in `live` — that is what makes
+  "play until dismissed" cancellable.
+- **`Number(x) ?? fallback` is a trap.** `??` misses NaN, `Number(undefined)`
+  *is* NaN, JSON writes NaN as `null`, and `null` reads back as 0. That silenced
+  every alert with no UI to show why. Use `finite()`, which treats null and ''
+  as absent but keeps a deliberate 0.
+- **The popup's `<select id="alertTone">` needs its built-ins in the markup.**
+  `loadCustomTones()` only ever adds and removes `[data-custom]` options.
+- **Popups cap at 600px tall and get no scrollbar of their own.** Overshoot by
+  a pixel and Chrome scrolls the window *beside* the panel's scrollbar. `body`
+  is a flex column at `max-height: 600px` and `.scroll` derives its height from
+  what is left — don't reintroduce a hand-tuned `max-height`, it will forget the
+  3px accent border again. Never add a nested scroller inside a panel.
+- **Field styling is a base layer near the top of `popup.css`.**
+  `input[type='number']` has class-level specificity, so beside the components
+  it ties with `.heronum` / `.num` and wins on source order alone. That is how
+  the hero numeral spent several releases rendering at 14px.
 
 ## Layout
 
 | File | Role |
 | --- | --- |
 | `background.js` | All job state, timers, CDP input, watcher, alerts, rules |
-| `popup.*` | Six-panel control surface (interval/timer/click/watch/tabs/rules) |
+| `popup.*` | Four-panel control surface plus a header menu for UI preferences |
 | `picker.js` | Injected crosshair for picking coordinates or a selector |
 | `offscreen.*` | Alert tone synthesis |
 | `options.*` | Settings page — global prefs, autostart list, hotkeys |
-| `test/run_tests.py` | 194 checks against a real Chrome over CDP |
+| `test/run_tests.py` | 334 checks against a real Chrome over CDP |
+| `test/run_tntdash.py` | 32 live checks against tntdash.one (needs network) |
+
+The header menu writes **prefs**; everything in the panels writes the **profile**.
+`.mseg` groups and anything inside `#menu` are excluded from the generic
+seg/input wiring for exactly that reason — mixing them saved UI cosmetics into
+every site profile.
 
 Two layers of state: **prefs** (global, `storage.local.settings`, mirrored as `PREF_DEFAULTS` in background.js and `DEFAULTS` in options.js — keep them in step) and **profiles** (per origin, seeded from prefs only when a site has none).
 
@@ -56,10 +89,19 @@ them.
 
 ```bash
 python3 test/run_tests.py     # needs: pip install websocket-client
+python3 test/run_tntdash.py   # live site, needs network
 ```
 
 Launches a throwaway Chrome, side-loads the extension, asserts on what the page
 and HTTP fixture actually observed. Never touches the real profile.
+
+Run them one at a time — both bind a fixed debug port and profile directory, and
+two at once fail in ways that look like real regressions.
+
+`run_tntdash.py` is the only test that touches the network. It exercises the
+shapes the local fixture cannot: a `/` → `/login` redirect, text that exists
+only after React renders, and the debugger-bar reflow. It only uses the public
+sign-in page and never submits the form.
 
 Two things the suite cannot reach, both documented in the README: genuine worker
 eviction (a debugger attachment prevents it, so `restore()` is exercised

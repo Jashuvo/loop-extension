@@ -16,6 +16,33 @@ let ctx = null;
 /** Decoded custom sounds, keyed by id, so a repeat alert doesn't re-decode. */
 const decoded = new Map();
 
+/**
+ * Everything currently sounding, so "play until I dismiss it" can be cut off.
+ * Web Audio has no global stop: each scheduled node has to be kept and killed
+ * individually, and a repeating alert schedules them well ahead of time.
+ */
+let live = [];
+let loopTimer = null;
+
+function stopAll() {
+  clearTimeout(loopTimer);
+  loopTimer = null;
+  for (const node of live) {
+    try {
+      node.stop();
+    } catch {
+      /* already finished */
+    }
+  }
+  live = [];
+}
+
+const track = (node) => {
+  live.push(node);
+  node.onended = () => { live = live.filter((n) => n !== node); };
+  return node;
+};
+
 const TONES = {
   // [frequency Hz, duration s, gap s] per step
   chime: [[880, 0.12, 0.06], [1320, 0.22, 0]],
@@ -52,6 +79,7 @@ function playTone(name, volume, repeat) {
       gain.gain.linearRampToValueAtTime(0, at + dur);
 
       osc.connect(gain).connect(c.destination);
+      track(osc);
       osc.start(at);
       osc.stop(at + dur + 0.01);
       at += dur + gap;
@@ -66,8 +94,21 @@ async function playBuffer(id, dataUrl, volume, repeat) {
 
   if (!decoded.has(id)) {
     if (!dataUrl) return null; // caller must supply it; see `need: 'data'`
-    const bytes = await (await fetch(dataUrl)).arrayBuffer();
-    decoded.set(id, await c.decodeAudioData(bytes));
+    // A remote URL can 404 or serve something that is not audio, and the raw
+    // failures ("Failed to fetch", "Unable to decode audio data") say nothing
+    // about which of the two went wrong.
+    let res;
+    try {
+      res = await fetch(dataUrl);
+    } catch {
+      throw new Error('Could not reach that sound URL');
+    }
+    if (!res.ok) throw new Error(`Sound URL returned ${res.status}`);
+    try {
+      decoded.set(id, await c.decodeAudioData(await res.arrayBuffer()));
+    } catch {
+      throw new Error('That URL is not an audio file Chrome can play');
+    }
   }
 
   const buf = decoded.get(id);
@@ -78,15 +119,29 @@ async function playBuffer(id, dataUrl, volume, repeat) {
     src.buffer = buf;
     gain.gain.value = Math.min(1, volume * 1.6);
     src.connect(gain).connect(c.destination);
+    track(src);
     src.start(at);
     at += buf.duration + 0.12;
   }
   return at - c.currentTime;
 }
 
+/**
+ * Scheduling an unbounded number of nodes up front would pin memory and make
+ * stopping slow, so a run only ever schedules one pass and re-arms itself just
+ * before that pass ends. `until` re-arms forever; `seconds` re-arms until the
+ * budget runs out; `once` never re-arms.
+ */
+const MAX_RUN_S = 600;
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.type === 'forgetSounds') {
     decoded.clear();
+    sendResponse({ ok: true });
+    return true;
+  }
+  if (msg?.type === 'stopAlert') {
+    stopAll();
     sendResponse({ ok: true });
     return true;
   }
@@ -95,20 +150,39 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   const volume = Math.min(1, Math.max(0, msg.volume ?? 0.5));
   const repeat = msg.repeat || 1;
   const tone = msg.tone || 'chime';
+  const length = msg.length || 'once';
+  const budget = Math.min(MAX_RUN_S, Math.max(1, Number(msg.seconds) || 30));
+
+  // A new alert supersedes whatever was still sounding from the last one.
+  stopAll();
+
+  const once = async () => {
+    // A hosted file needs no `need: 'data'` round trip — the audio document can
+    // fetch it itself, and playBuffer's cache keys on the URL just as happily
+    // as on a sound id, so it is decoded once and replayed from memory.
+    if (tone === 'url') return playBuffer(msg.url, msg.url, volume, repeat);
+    if (!tone.startsWith('custom:')) return playTone(tone, volume, repeat);
+    return playBuffer(tone.slice(7), msg.data, volume, repeat);
+  };
 
   (async () => {
     try {
-      if (!tone.startsWith('custom:')) {
-        sendResponse({ ok: true, seconds: playTone(tone, volume, repeat) });
-        return;
-      }
-      const id = tone.slice(7);
-      const seconds = await playBuffer(id, msg.data, volume, repeat);
+      const seconds = await once();
       if (seconds === null) {
-        sendResponse({ ok: false, need: 'data', id });
+        sendResponse({ ok: false, need: 'data', id: tone.slice(7) });
         return;
       }
-      sendResponse({ ok: true, seconds });
+
+      if (length !== 'once') {
+        const deadline = Date.now() + (length === 'until' ? MAX_RUN_S : budget) * 1000;
+        const again = async () => {
+          if (Date.now() >= deadline) return;
+          const took = await once();
+          loopTimer = setTimeout(again, Math.max(150, (took || 0.5) * 1000));
+        };
+        loopTimer = setTimeout(again, Math.max(150, seconds * 1000));
+      }
+      sendResponse({ ok: true, seconds, length });
     } catch (e) {
       sendResponse({ ok: false, error: String(e?.message || e) });
     }

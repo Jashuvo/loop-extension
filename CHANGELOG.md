@@ -3,6 +3,96 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 4.2.0
+
+Fixed
+- **Autostart now fires every time, not most times.** `prefs` was loaded
+  asynchronously at top level, so an `onUpdated` that *spawned* the worker read
+  an empty `autoStartUrls` and quietly did nothing — the more idle the browser,
+  the likelier the miss. Every listener now waits on a single `boot()` before
+  touching `prefs` or `jobs`.
+- Tabs that finished loading before the worker did — session restore, an
+  extension reload, an eviction at the wrong moment — never fired a navigation
+  event again and so were never picked up. A sweep of open tabs now runs at
+  boot and on the existing one-minute alarm.
+- Stop no longer comes undone by a worker eviction. The suppressed-tab set was
+  memory-only, so a fresh worker started empty and the next sweep restarted
+  everything the user had deliberately stopped. It is mirrored into session
+  storage.
+- **Clicks landed ~28px off.** Attaching the debugger raises Chrome's "being
+  debugged" bar, which shrinks the viewport and reflows the page — measured on
+  a live site, a centred control moved 28px. Coordinates were picked before
+  that happened, so every coords-mode click aimed at stale geometry. The picker
+  now attaches first and picks under the geometry the clicks will use.
+- **The hero numeral was never a hero.** A generic `input[type='number']` rule
+  sat later in the stylesheet with identical specificity and won the cascade,
+  rendering the interval at 14px body text instead of its intended display
+  size. Field styling is now a base layer above the components.
+- **Two scrollbars.** The popup overshot Chrome's 600px cap by 2px — the 3px
+  accent border was missing from a hand-tuned `max-height` — so the popup
+  window scrolled alongside the panel. The body is a capped flex column now and
+  the scroller derives its own height.
+- The options page overwrote `settings` wholesale from a copy loaded at page
+  open, silently deleting any Autostart URL the popup had added meanwhile. It
+  repaints on external changes. Its `DEFAULTS` had also drifted from
+  `PREF_DEFAULTS`, dropping four keys on save.
+- **Alerts could go permanently silent.** `Number(x) ?? fallback` does not catch
+  NaN, so an absent volume became NaN, was stored as JSON `null`, and read back
+  as 0. Nothing in the popup showed a volume, so there was no way to discover it
+  or undo it. Bad values now heal on load; a deliberate zero still sticks.
+- **The popup's tone list was empty.** The built-in tones were never in the
+  markup and `loadCustomTones()` only ever adds custom entries, so the dropdown
+  rendered blank and no tone could be chosen.
+
+Added
+- **Settings menu in the popup header.** Focus mode, density and appearance are
+  one click from where you are looking, instead of a round trip to a settings
+  tab. They write global preferences, never the site profile.
+- **Sound length.** Play once, play for N seconds, or keep playing until the
+  desktop notification is clicked or closed. Web Audio has no global stop, so
+  every scheduled node is tracked and cancelled on dismissal.
+- **Sound from a URL.** Any audio file Chrome can play, fetched and cached by
+  the audio document on first use. A 404, a non-audio response and an
+  unreachable host each report which of the three went wrong, rather than
+  Chrome's "Failed to fetch".
+- Volume slider in the popup, per site, beside the tone and repeat count.
+- Custom sounds are reachable from the popup: they appear in the tone list, and
+  an "Add your own…" entry opens the settings page where they are uploaded.
+- Timer position for the on-page countdown — the four corners or the centre,
+  picked on a miniature of the page. Changing it moves a running pill straight
+  away.
+
+Changed
+- Start and Stop are told apart at a glance: a true red rather than a second
+  shade of the accent, a square rather than a triangle, and a pulsing dot while
+  a job is live.
+- Popup grown to 500px with the whole type scale raised. The interval reads at
+  72px, and every standalone figure now uses the numeral face instead of mixing
+  it with body text.
+- **The icon badge is a clock again.** Anything between a minute and an hour
+  rounded to `2m`, throwing the seconds away exactly where a countdown earns
+  its keep. It now reads `1:52`, and the tooltip spells the remainder out.
+- **The settings page uses the screen it is on.** It capped at 1000px, so a
+  wide display got a narrow column framed by empty space; it now runs to 1560px
+  and splits into two columns past 1180px, collapsing the rail into a wrapping
+  chip row under 720px. Every rail entry and section heading carries the same
+  mark, so a section is recognisable before it is read.
+
+Removed
+- "Buttons on top". With Start in the header it had nothing left to move, and
+  its `display: flex` on `<body>` reordered the scroll container *above* the
+  header when switched on.
+
+Tests
+- `test/run_tntdash.py` — 32 checks against the live tntdash.one, covering the
+  redirect, client-rendered text, autostart from a cold worker, and the
+  debugger-bar reflow. Kept out of `run_tests.py`, which stays offline-clean.
+- `run_tests.py` grows to 334 checks: popup geometry against Chrome's 600px cap,
+  the volume-coercion table, overlay positions, badge formatting, which
+  configurations attach the debugger, and the full custom-sound path — a real
+  WAV uploaded through the settings page, decoded, played, and cache-invalidated
+  when it is deleted.
+
 ## 4.1.0
 
 Changed

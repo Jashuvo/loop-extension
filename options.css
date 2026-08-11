@@ -3,12 +3,25 @@
    The data-theme / data-density overrides live in popup.css so both surfaces
    share exactly one copy. */
 
+/* `scrollbar-gutter` is doing real work: sections differ in height, so without
+   it the scrollbar appears on a long one and vanishes on a short one, and every
+   switch nudges the whole page sideways by its width. */
+html.opt {
+  scrollbar-gutter: stable;
+}
+
+/* popup.css caps `body` at 600px and hides its overflow, which is right for a
+   popup and catastrophic here — it clipped the settings page mid-section and
+   left no way to scroll to the rest. Both have to be undone explicitly. */
 body.opt {
   border-top: 3px solid var(--accent);
   width: auto;
   max-width: none;
+  max-height: none;
+  overflow: visible;
   padding: 0;
   min-height: 100vh;
+  display: block;
 }
 
 .topbar {
@@ -48,13 +61,25 @@ body.opt {
   color: var(--accent);
 }
 
+/* A settings page on a 27" display should not be a 1000px column with two feet
+   of empty desk either side. The rail keeps its fixed width and the content
+   grows into whatever is left, up to a measure that is still comfortable to
+   read; past that the section itself splits into two columns. */
 .layout {
   display: flex;
   align-items: flex-start;
-  gap: 26px;
-  max-width: 1000px;
+  gap: 40px;
+  max-width: 1240px;
   margin: 0 auto;
-  padding: 24px 26px 72px;
+  padding: 28px 32px 80px;
+}
+
+@media (max-width: 720px) {
+  .layout {
+    flex-direction: column;
+    gap: 18px;
+    padding: 18px 16px 56px;
+  }
 }
 
 /* ------------------------------------------------------------------ side */
@@ -62,11 +87,33 @@ body.opt {
 .side {
   position: sticky;
   top: 24px;
-  flex: 0 0 208px;
-  width: 208px;
+  flex: 0 0 228px;
+  width: 228px;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--recessed) transparent;
+}
+
+/* Narrow: the rail stops being a rail and becomes a wrapping chip row. */
+@media (max-width: 720px) {
+  .side {
+    position: static;
+    flex: none;
+    width: 100%;
+    max-height: none;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .side .sgroup {
+    width: 100%;
+    padding: 6px 2px 0;
+  }
 }
 
 .sgroup {
@@ -82,15 +129,29 @@ body.opt {
 }
 
 .sideb {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   text-align: left;
   border: 0;
   border-radius: 12px;
   background: transparent;
   color: var(--text2);
-  font: 500 13px/1 'Manrope', sans-serif;
-  padding: 10px 12px;
+  font: 500 13.5px/1 'Manrope', sans-serif;
+  padding: 11px 12px;
   cursor: pointer;
   transition: background 0.16s, color 0.16s;
+}
+
+.sideb svg {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  color: var(--accent);
+}
+
+.sideb.on svg {
+  color: var(--bg);
 }
 
 .sideb:hover {
@@ -104,29 +165,63 @@ body.opt {
   font-weight: 700;
 }
 
-/* Accent tick on the active section, echoing the pill nav in the popup. */
-.sideb.on::before {
-  content: '';
-  display: inline-block;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--accent);
-  margin-right: 8px;
-  vertical-align: middle;
-}
+
 
 /* ------------------------------------------------------------------ main */
 
+/* One column at a fixed measure, like the tool this is measured against. Two
+   columns looked efficient on a wide screen but each section packed them
+   differently, so every switch reshuffled the page under the cursor. A settings
+   sheet should feel like the same page with different contents. */
 .main {
   flex: 1;
   min-width: 0;
+  max-width: 780px;
+}
+
+/* Short sections must not collapse the page and take the scrollbar with them. */
+.osec {
+  min-height: calc(100vh - 240px);
 }
 
 .osec h1 {
+  display: flex;
+  align-items: center;
+  gap: 11px;
   margin: 0 0 4px;
-  font: 700 22px/1.2 'Manrope', sans-serif;
+  font: 700 24px/1.2 'Manrope', sans-serif;
   letter-spacing: -0.015em;
+}
+
+/* Every heading carries the same mark as its rail entry, so a section is
+   recognisable before it is read. */
+.h1ico {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: 12px;
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.h1ico svg {
+  width: 20px;
+  height: 20px;
+}
+
+.osec h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.osec h2 svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  color: var(--accent);
 }
 
 .osec h2 {

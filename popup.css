@@ -38,6 +38,12 @@
   --sheen: rgba(250, 230, 210, 0.09);
   --shadow: rgba(0, 0, 0, 0.45);
   --accent-wash: rgba(250, 150, 110, 0.12);
+  /* Stop is a true red, not another shade of the accent: at 40px side by side
+     #e2705a and #fa966e were indistinguishable. */
+  --stop: #d63b22;
+  --stop-ink: #fff1e8;
+  --stop-halo: rgba(214, 59, 34, 0.4);
+  --go-halo: rgba(250, 150, 110, 0.28);
 }
 
 @media (prefers-color-scheme: light) {
@@ -58,6 +64,10 @@
     /* raw black on warm paper reads as a smudge; umber instead */
     --shadow: rgba(56, 52, 31, 0.18);
     --accent-wash: rgba(165, 69, 36, 0.1);
+    --stop: #b8281a;
+    --stop-ink: #fdf3ec;
+    --stop-halo: rgba(184, 40, 26, 0.3);
+    --go-halo: rgba(165, 69, 36, 0.22);
   }
 }
 
@@ -65,22 +75,68 @@
   box-sizing: border-box;
 }
 
+/* The popup window itself must never scroll. Overshoot Chrome's 600px cap by
+   even a pixel and it grows its own scrollbar *next to* the panel's — two
+   scrollbars, side by side, for one list. */
+html {
+  overflow: hidden;
+}
+
+/* Chrome allows a popup up to 800x600. 440px left the panel feeling cramped
+   next to what else is in the extensions menu; 500 is wide enough for a
+   two-column row without ever wrapping, and still short of the cap.
+   Height is a flex column capped at 600 rather than a stack of fixed sizes:
+   the scroller then works out its own height from whatever the header and tabs
+   actually take, so the 3px border and every padding above are counted without
+   anyone having to remember to. Short panels still size to their content. */
 body {
-  width: 440px;
+  width: 500px;
+  max-height: 600px;
+  display: flex;
+  flex-direction: column;
   margin: 0;
-  padding: 16px 14px 0;
+  padding: 18px 16px 0;
   border-top: 3px solid var(--accent);
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
-  font: 400 13px/1.45 'Manrope', system-ui, -apple-system, sans-serif;
+  font: 400 14px/1.45 'Manrope', system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+/* ------------------------------------------------------- form field base */
+
+/* Kept up here with the other resets rather than beside the fields it styles.
+   `input[type='number']` has class-level specificity, so it ties with every
+   `.heronum` / `.num` rule below and source order alone decides the winner —
+   as a mid-file neighbour it silently overrode the hero numeral back to body
+   size. As a base layer it can only ever be a starting point. */
+input[type='number'],
+input[type='text'],
+input[type='time'],
+input[type='datetime-local'],
+select {
+  border: 0;
+  border-radius: 12px;
+  background: var(--recessed);
+  color: var(--text);
+  font: 500 14px/1 'Manrope', sans-serif;
+  padding: 11px 13px;
+  min-width: 0;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 /* ------------------------------------------------------------------ header */
 
 .hdr {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -95,9 +151,9 @@ body {
 }
 
 .mark {
-  width: 34px;
-  height: 34px;
-  flex: 0 0 34px;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
   border-radius: 50%;
   background: var(--accent);
   color: var(--bg);
@@ -106,8 +162,8 @@ body {
 }
 
 .mark svg {
-  width: 19px;
-  height: 19px;
+  width: 21px;
+  height: 21px;
 }
 
 .btxt {
@@ -116,18 +172,18 @@ body {
 
 .bname {
   font-weight: 700;
-  font-size: 13.5px;
+  font-size: 15px;
   letter-spacing: -0.01em;
   line-height: 1.15;
 }
 
 .host {
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 210px;
+  max-width: 200px;
 }
 
 .hbtns {
@@ -144,54 +200,233 @@ body {
   letter-spacing: 0.02em;
 }
 
-/* Start/Stop lives in the header, so the panel below can scroll freely. */
+/* Start/Stop lives in the header, so the panel below can scroll freely.
+   Idle and running have to differ by more than a hue: --accent and --error are
+   both warm oranges and side by side they read as the same button. So the two
+   states swap the glyph (triangle vs square), the fill, and the halo. */
 .cta {
   display: flex;
   align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 14px;
+  justify-content: center;
+  gap: 7px;
+  min-width: 92px;
+  height: 40px;
+  padding: 0 16px;
   border: 0;
-  border-radius: 11px;
+  border-radius: 13px;
   background: var(--accent);
   color: var(--bg);
-  font: 700 12.5px/1 'Manrope', sans-serif;
+  font: 800 13.5px/1 'Manrope', sans-serif;
+  letter-spacing: 0.01em;
   cursor: pointer;
-  transition: transform 0.1s, filter 0.16s;
+  box-shadow: 0 2px 10px var(--go-halo);
+  transition: transform 0.1s, filter 0.16s, background 0.16s, box-shadow 0.16s;
 }
 
 .cta:hover { filter: brightness(1.06); }
 .cta:active { transform: scale(0.96); }
 
-.cta.running { background: var(--error); }
+.cta.running {
+  background: var(--stop);
+  color: var(--stop-ink);
+  box-shadow: 0 2px 10px var(--stop-halo);
+}
 
 .ctaico {
-  width: 13px;
-  height: 13px;
-  flex: 0 0 13px;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+}
+
+/* One glyph is visible at a time; the button owns which. */
+.cta .stop,
+.cta.running .play { display: none; }
+.cta.running .stop { display: block; }
+
+/* A running job is the one thing in the UI that is genuinely live, so it gets
+   the only animation in the popup. */
+.cta.running::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: beat 1.4s ease-in-out infinite;
+}
+
+@keyframes beat {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.7); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cta.running::before { animation: none; }
 }
 
 .iconbtn {
-  width: 34px;
-  height: 34px;
-  flex: 0 0 34px;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 13px;
   background: var(--card);
   color: var(--text2);
   display: grid;
   place-items: center;
   cursor: pointer;
+  transition: background 0.16s, color 0.16s;
 }
 
 .iconbtn svg {
-  width: 17px;
-  height: 17px;
+  width: 19px;
+  height: 19px;
 }
 
 .iconbtn:hover {
   background: var(--elev);
   color: var(--text);
+}
+
+.iconbtn.on {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+/* ---------------------------------------------------------------- menu */
+
+/* Anchored to .hbtns rather than the button, so it can be wider than the
+   34px trigger and still hang off the right edge of the popup. */
+.hbtns {
+  position: relative;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  width: 268px;
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--elev);
+  box-shadow: 0 12px 32px var(--shadow), 0 0 0 1px var(--sheen);
+  animation: menuin 0.13s ease-out;
+}
+
+@keyframes menuin {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu { animation: none; }
+}
+
+.mgroup {
+  margin: 6px 0 2px;
+  padding: 0 10px;
+  font: 700 9.5px/1.2 'Manrope', sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--dim);
+}
+
+.mitem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--text);
+  font: 600 13px/1.2 'Manrope', sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Rows that hold a control rather than being one. */
+.mitem.static {
+  cursor: default;
+}
+
+button.mitem:hover {
+  background: var(--card);
+}
+
+.mitem > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mico {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  color: var(--accent);
+}
+
+.mchev {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  color: var(--dim);
+}
+
+/* The menu is tight, so its switches and segments run smaller than the panels'. */
+.sw.sm {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 21px;
+}
+
+.sw.sm span::after {
+  width: 15px;
+  height: 15px;
+}
+
+.sw.sm input:checked + span::after {
+  transform: translateX(15px);
+}
+
+.mseg {
+  flex: 0 0 auto;
+  padding: 2px;
+}
+
+.mseg .segb {
+  flex: 0 0 auto;
+  min-width: 30px;
+  padding: 5px 9px;
+  font-size: 11.5px;
+  line-height: 1.1;
+}
+
+/* The menu is a narrow column with a label on the left, so a labelled segment
+   here has no room for a glyph as well — with one it outgrew the popover and
+   sat on top of its own label. Labels win; the icon-only variant below keeps
+   the glyph instead. */
+.mseg:not(.ico) .segb > svg {
+  display: none;
+}
+
+.mseg.ico .segb {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 5px 8px;
+}
+
+.mseg.ico svg {
+  display: block;
+  width: 15px;
+  height: 15px;
 }
 
 /* --------------------------------------------------------------------- nav */
@@ -201,6 +436,7 @@ body {
    is measured against. */
 .tabs {
   display: flex;
+  flex: 0 0 auto;
   gap: 3px;
   background: var(--recessed);
   border-radius: 999px;
@@ -209,15 +445,38 @@ body {
 }
 
 .tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   flex: 1;
+  min-width: 0;
   border: 0;
   border-radius: 999px;
   background: transparent;
   color: var(--muted);
-  font: 600 12px/1 'Manrope', sans-serif;
-  padding: 9px 4px;
+  font: 600 13px/1 'Manrope', sans-serif;
+  padding: 11px 4px;
   cursor: pointer;
   transition: background 0.18s, color 0.18s, transform 0.1s;
+}
+
+.tab > svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  color: var(--accent);
+}
+
+.tab.on > svg {
+  color: currentColor;
+}
+
+.tab > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tab:hover {
@@ -234,14 +493,15 @@ body {
   font-weight: 700;
 }
 
+/* A flex child now that the tab is a flex row — `vertical-align` no longer
+   does anything here, and the dot must not be what gets squeezed. */
 .tab .dot {
-  display: inline-block;
   width: 5px;
   height: 5px;
+  flex: 0 0 5px;
   border-radius: 50%;
   background: var(--accent);
-  margin-left: 5px;
-  vertical-align: middle;
+  margin-left: -1px;
 }
 
 .tab.on .dot {
@@ -250,13 +510,16 @@ body {
 
 /* One scroll container below the fixed header and tabs, so the chrome stays
    put and only the settings move. A thin thumb inset from the edge keeps it
-   from cutting hard against the panel. */
+   from cutting hard against the panel. `min-height: 0` is what lets it shrink
+   below its content inside the flex column — without it the body overflows its
+   own max-height and the popup grows a second scrollbar. */
 .scroll {
-  max-height: 448px;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  margin: 0 -14px;
-  padding: 12px 14px 16px;
+  margin: 0 -16px;
+  padding: 12px 16px 16px;
   scrollbar-width: thin;
   scrollbar-color: var(--recessed) transparent;
 }
@@ -284,17 +547,17 @@ body {
 .panel {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
 }
 
 .card {
   background: var(--card);
   border-radius: 18px;
-  padding: 14px;
+  padding: 16px;
 }
 
 .lbl {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.14em;
@@ -309,11 +572,11 @@ body {
 .unit,
 .to {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .note {
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--muted);
   line-height: 1.4;
 }
@@ -326,9 +589,10 @@ body {
 }
 
 .bignote {
-  font: 700 22px/1.1 'Chakra Petch', 'Manrope', monospace;
+  font: 700 30px/1.1 'Chakra Petch', 'Manrope', monospace;
+  letter-spacing: -0.02em;
   color: var(--text);
-  margin-top: 4px;
+  margin-top: 6px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -353,13 +617,13 @@ body {
 /* -------------------------------------------------------------- hero block */
 
 .hero {
-  padding: 12px 14px 14px;
+  padding: 14px 16px 16px;
 }
 
 .herotop {
   display: flex;
   justify-content: space-between;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.14em;
@@ -369,46 +633,57 @@ body {
 .heromid {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 6px 0 12px;
+  gap: 12px;
+  margin: 8px 0 14px;
 }
 
-.heronum {
+/* The interval is the number the whole popup exists to set, so it gets the
+   full hero treatment: Chakra Petch at display size, optically tightened, and
+   sitting in its own recessed well so it reads as a readout, not a text box. */
+input.heronum {
   flex: 1;
   min-width: 0;
   border: 0;
-  background: transparent;
+  border-radius: 14px;
+  background: var(--recessed);
   color: var(--text);
   text-align: center;
-  font: 700 56px/1 'Chakra Petch', 'Manrope', monospace;
-  letter-spacing: -0.01em;
+  font: 700 72px/1.08 'Chakra Petch', 'Manrope', monospace;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
-  padding: 0;
+  padding: 6px 4px 8px;
   -moz-appearance: textfield;
+  transition: box-shadow 0.16s;
 }
 
-.heronum::-webkit-outer-spin-button,
-.heronum::-webkit-inner-spin-button {
+input.heronum:hover {
+  box-shadow: inset 0 0 0 1.5px var(--sheen);
+}
+
+input.heronum::-webkit-outer-spin-button,
+input.heronum::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
 
-.heronum:focus {
+input.heronum:focus {
   outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 .step {
-  width: 46px;
-  height: 46px;
-  flex: 0 0 46px;
+  width: 54px;
+  height: 54px;
+  flex: 0 0 54px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--elev);
   color: var(--text);
-  font-size: 19px;
+  font-size: 24px;
+  font-weight: 500;
   line-height: 1;
   cursor: pointer;
-  transition: transform 0.1s, background 0.16s;
+  transition: transform 0.1s, background 0.16s, color 0.16s;
 }
 
 .step:hover {
@@ -431,10 +706,10 @@ body {
 .chip {
   border: 0;
   border-radius: 999px;
-  padding: 5px 11px;
+  padding: 6px 13px;
   background: var(--elev);
   color: var(--text2);
-  font: 600 11.5px/1.3 'Manrope', sans-serif;
+  font: 600 12.5px/1.3 'Manrope', sans-serif;
   cursor: pointer;
   transition: background 0.16s, color 0.16s, transform 0.1s;
 }
@@ -468,8 +743,8 @@ body {
   background: var(--accent-wash);
   color: var(--text);
   font-family: ui-monospace, Menlo, monospace;
-  font-size: 11px;
-  padding-right: 6px;
+  font-size: 12px;
+  padding-right: 7px;
 }
 
 .kwchips .chip b {
@@ -497,16 +772,58 @@ body {
 }
 
 .segb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   flex: 1;
   min-width: 0;
   border: 0;
   border-radius: 999px;
-  padding: 7px 4px;
+  padding: 9px 4px;
   background: transparent;
   color: var(--muted);
-  font: 600 12px/1.2 'Manrope', sans-serif;
+  font: 600 13px/1.2 'Manrope', sans-serif;
   cursor: pointer;
   transition: background 0.16s, color 0.16s;
+}
+
+/* The glyph carries the accent while the option is off, so a segmented row
+   reads as a row of things rather than a block of grey text. Once selected the
+   whole pill is filled and the glyph rides the fill colour instead. */
+.segb > svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  color: var(--accent);
+}
+
+.segb.on > svg {
+  color: currentColor;
+}
+
+.segb:hover > svg {
+  color: var(--accent2);
+}
+
+.segb.on:hover > svg {
+  color: currentColor;
+}
+
+/* Labels shorten before the glyph does — the glyph is the part that survives. */
+.segb > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Four-up rows at popup width have no room for both; the tooltip keeps the
+   meaning available. */
+.seg.wrap .segb,
+.seg.tight .segb {
+  gap: 5px;
+  font-size: 12px;
 }
 
 .segb:hover {
@@ -526,7 +843,7 @@ body {
   gap: 10px;
   background: var(--card);
   border-radius: 16px;
-  padding: 11px 14px;
+  padding: 13px 15px;
 }
 
 .orow.tight {
@@ -542,12 +859,12 @@ body {
 .otxt b {
   display: block;
   font-weight: 600;
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 .otxt span {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   line-height: 1.35;
 }
@@ -613,6 +930,139 @@ body {
   pointer-events: none;
 }
 
+/* A switch plus the setting it governs, in one container. Two separate cards
+   read as two unrelated options; one card with a hairline between them reads
+   as a thing and its detail. The row inside drops its own fill so the stack
+   presents a single surface. */
+.ostack {
+  background: var(--card);
+  border-radius: 16px;
+}
+
+.ostack > .orow {
+  background: transparent;
+}
+
+/* Row, not column: the picker is small and wide-set, so the label sits beside
+   it instead of leaving a band of dead space to its right. */
+/* The hairline is inset from the card edges rather than run wall to wall: it
+   separates the two settings without cutting the card in half. */
+.osub {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  margin: 0 15px;
+  /* Left padding clears the icon tile above (32px) plus the row gap, so the
+     sub-setting lines up with the label it belongs to, not the card edge. */
+  padding: 12px 0 14px 42px;
+  border-top: 1px solid var(--sheen);
+}
+
+/* Sub-settings that need the full width stack instead of sitting beside a
+   control, but keep the same inset and hairline. */
+.osub.col {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.postxt {
+  min-width: 0;
+}
+
+.volico svg {
+  display: block;
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+}
+
+.volpct {
+  flex: 0 0 42px;
+  text-align: right;
+  font: 700 12px/1 'Chakra Petch', 'Manrope', monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+/* Range inputs get no styling from the field base above — they need their own
+   track and thumb or Chrome falls back to the platform control, which looks
+   nothing like the rest of the panel. */
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 22px;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--recessed);
+}
+
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 1px 4px var(--shadow);
+}
+
+input[type='range']:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+
+.posname {
+  margin-top: 3px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+/* A miniature of the page beats a dropdown here: the choice *is* a position,
+   so showing it as one needs no reading. Nine cells, five of them live. */
+.posgrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  flex: 0 0 auto;
+  gap: 4px;
+  width: 132px;
+  aspect-ratio: 16 / 10;
+  padding: 5px;
+  border-radius: 9px;
+  background: var(--recessed);
+}
+
+.posgrid .segb {
+  flex: none;
+  min-width: 0;
+  padding: 0;
+  border-radius: 4px;
+  background: var(--sheen);
+  transition: background 0.16s, transform 0.1s;
+}
+
+.posgrid .segb:hover {
+  background: var(--accent2);
+}
+
+.posgrid .segb:active {
+  transform: scale(0.86);
+}
+
+.posgrid .segb.on {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-wash);
+}
+
 /* ------------------------------------------------------------- accordions */
 
 .grp {
@@ -625,7 +1075,7 @@ body {
   color: var(--muted);
   padding: 6px 2px;
   cursor: pointer;
-  font: 700 10.5px/1.2 'Manrope', sans-serif;
+  font: 700 11.5px/1.2 'Manrope', sans-serif;
   text-transform: uppercase;
   letter-spacing: 0.13em;
 }
@@ -685,39 +1135,23 @@ body {
 
 /* ------------------------------------------------------------------ inputs */
 
-input[type='number'],
-input[type='text'],
-input[type='time'],
-input[type='datetime-local'],
-select {
-  border: 0;
-  border-radius: 12px;
-  background: var(--recessed);
-  color: var(--text);
-  font: 500 13px/1 'Manrope', sans-serif;
-  padding: 9px 11px;
-  min-width: 0;
-}
-
-input:focus,
-select:focus,
-textarea:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.num {
-  width: 86px;
+/* Every standalone figure gets the numeral face, not just the hero: mixed
+   Manrope and Chakra Petch digits in the same panel looked unfinished. */
+input.num {
+  width: 96px;
   text-align: center;
+  font: 700 19px/1 'Chakra Petch', 'Manrope', monospace;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
+  padding: 9px 8px;
 }
 
-.num.sm {
-  width: 74px;
+input.num.sm {
+  width: 82px;
 }
 
-.num.tm {
-  width: 104px;
+input.num.tm {
+  width: 116px;
 }
 
 .wide {
@@ -727,7 +1161,7 @@ textarea:focus {
 
 .mono {
   font-family: ui-monospace, Menlo, monospace;
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 
 select {
@@ -748,15 +1182,16 @@ select {
 .hms input {
   width: 100%;
   text-align: center;
-  font: 700 20px/1 'Chakra Petch', 'Manrope', monospace;
-  padding: 10px 4px;
+  font: 700 26px/1 'Chakra Petch', 'Manrope', monospace;
+  letter-spacing: -0.02em;
+  padding: 11px 4px;
   font-variant-numeric: tabular-nums;
 }
 
 .hms span {
   display: block;
-  margin-top: 5px;
-  font-size: 10px;
+  margin-top: 6px;
+  font-size: 10.5px;
   text-transform: uppercase;
   letter-spacing: 0.12em;
   color: var(--muted);
@@ -856,17 +1291,17 @@ button:disabled {
 }
 
 .mini {
-  width: 28px;
-  height: 28px;
-  flex: 0 0 28px;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 11px;
   background: var(--elev);
   color: var(--text2);
   display: grid;
   place-items: center;
   cursor: pointer;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1;
 }
 
@@ -880,93 +1315,51 @@ button:disabled {
   color: var(--bg);
 }
 
-/* ------------------------------------------------------------------ footer */
-
-/* Chrome caps popups at 600px; pinning keeps the CTA reachable at any height.
-   No negative margins: they made the footer wider than the viewport as soon as
-   a scrollbar appeared, which is what pushed content out of its box. */
-.ftr {
-  position: sticky;
-  bottom: 0;
-  margin: 10px 0 0;
-  padding: 10px 0 14px;
-  background: linear-gradient(to bottom, transparent, var(--bg) 26%);
-}
-
-.cta {
-  display: flex;
-  gap: 8px;
-}
-
-.primary {
-  flex: 1;
-  border: 0;
-  border-radius: 16px;
-  padding: 14px;
-  font: 700 14px/1 'Manrope', sans-serif;
-  background: var(--text);
-  color: var(--bg);
-  cursor: pointer;
-  transition: transform 0.1s, background 0.16s;
-}
-
-.primary:active {
-  transform: scale(0.985);
-}
-
-.primary.stop {
-  background: var(--accent);
-  color: var(--bg);
-}
-
-.secondary {
-  border: 0;
-  border-radius: 16px;
-  padding: 14px 18px;
-  font: 700 13px/1 'Manrope', sans-serif;
-  background: var(--card);
-  color: var(--text);
-  cursor: pointer;
-}
-
-.secondary:hover {
-  background: var(--elev);
-}
+/* ------------------------------------------------------------------- stats */
 
 .stats {
   display: flex;
-  gap: 6px;
-  margin-bottom: 10px;
+  gap: 7px;
+  margin-bottom: 12px;
 }
 
 .stats > div {
   flex: 1;
   text-align: center;
   background: var(--card);
-  border-radius: 13px;
-  padding: 7px 2px;
+  border-radius: 14px;
+  padding: 10px 2px 9px;
 }
 
 .stats b {
   display: block;
-  font: 700 15px/1.1 'Chakra Petch', 'Manrope', monospace;
+  font: 700 24px/1.05 'Chakra Petch', 'Manrope', monospace;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 
 .stats span {
-  font-size: 9.5px;
+  display: block;
+  margin-top: 3px;
+  font-size: 10px;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.1em;
   color: var(--muted);
+}
+
+/* The countdown updates twice a second and is the only live figure here. */
+#statNext {
+  color: var(--accent);
 }
 
 /* ------------------------------------------------------------------ banner */
 
 .banner {
   border-radius: 14px;
-  padding: 10px 12px;
-  margin-bottom: 10px;
-  font-size: 11.5px;
+  padding: 11px 13px;
+  margin-bottom: 11px;
+  font-size: 12.5px;
   line-height: 1.4;
   word-break: break-word;
   background: var(--accent-wash);
@@ -1004,6 +1397,10 @@ button:disabled {
   --sheen: rgba(255, 255, 255, 0.7);
   --shadow: rgba(56, 52, 31, 0.18);
   --accent-wash: rgba(165, 69, 36, 0.1);
+  --stop: #b8281a;
+  --stop-ink: #fdf3ec;
+  --stop-halo: rgba(184, 40, 26, 0.3);
+  --go-halo: rgba(165, 69, 36, 0.22);
 }
 
 :root[data-theme='dark'] {
@@ -1022,6 +1419,10 @@ button:disabled {
   --sheen: rgba(250, 230, 210, 0.09);
   --shadow: rgba(0, 0, 0, 0.45);
   --accent-wash: rgba(250, 150, 110, 0.12);
+  --stop: #d63b22;
+  --stop-ink: #fff1e8;
+  --stop-halo: rgba(214, 59, 34, 0.4);
+  --go-halo: rgba(250, 150, 110, 0.28);
 }
 
 :root[data-density='compact'] .orow {
@@ -1036,36 +1437,12 @@ button:disabled {
   gap: 6px;
 }
 
-/* Buttons on top: the footer keeps its markup position but is re-ordered
-   above the panels, and drops the sticky treatment it no longer needs. */
-body[data-buttons='top'] {
-  display: flex;
-  flex-direction: column;
-}
-
-body[data-buttons='top'] .hdr { order: 1; }
-body[data-buttons='top'] .nav { order: 2; }
-body[data-buttons='top'] .ftr { order: 3; }
-body[data-buttons='top'] .banner { order: 4; }
-body[data-buttons='top'] .panel { order: 5; }
-
-body[data-buttons='top'] .ftr {
-  position: static;
-  margin: 0 0 10px;
-  padding: 0;
-  background: none;
-}
-
 /* Long values must wrap inside their row rather than stretch it. */
 .otxt b,
 .otxt span,
 .item .t1,
 .item .t2 {
   overflow-wrap: anywhere;
-}
-
-body[data-buttons='top'] .stats {
-  margin-bottom: 8px;
 }
 
 .hidden {

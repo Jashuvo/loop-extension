@@ -10,6 +10,7 @@
  */
 
 const SESSION_KEY = 'jobs';
+const SUPPRESS_KEY = 'suppressed';
 const RULES_KEY = 'rules';
 const ALERTS_KEY = 'alerts';
 const KEEPALIVE_MS = 20000;
@@ -29,6 +30,8 @@ const DEFAULTS = {
   customS: 0,
   bypassCache: false,
   visualTimer: false,
+  // 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight' | 'center'
+  timerPosition: 'bottomRight',
 
   // when to give up
   stopMode: 'never', // 'never' | 'count' | 'duration' | 'datetime'
@@ -64,8 +67,12 @@ const DEFAULTS = {
   alertNotify: true,
   alertSound: true,
   alertTone: 'chime',
+  soundUrl: '', // used when alertTone is 'url'
   alertVolume: 1,
   alertRepeat: 3,
+  // 'once' | 'until' (the notification is dismissed) | 'seconds'
+  soundLength: 'once',
+  soundSeconds: 30,
   alertFocus: false,
   alertHighlight: true,
   onDetect: 'stop', // 'continue' | 'stop' | 'pause'
@@ -87,7 +94,6 @@ const DEFAULTS = {
 const PREF_DEFAULTS = {
   theme: 'system',
   density: 'comfortable',
-  buttonsTop: false,
   focusMode: false,
   badgeCountdown: true,
   defaultTone: 'chime',
@@ -96,6 +102,10 @@ const PREF_DEFAULTS = {
   defaultJitter: 0,
   defaultBypass: false,
   defaultVisualTimer: false,
+  defaultTimerPosition: 'bottomRight',
+  defaultSoundLength: 'once',
+  defaultSoundSeconds: 30,
+  defaultSoundUrl: '',
   defaultStopMode: 'never',
   defaultMonitorMode: 'found',
   defaultMonitorInterval: 5,
@@ -134,8 +144,20 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 /** @type {Map<number, object>} tabId -> live job (timers are not serialisable) */
 const jobs = new Map();
-/** Tabs where the user pressed Stop, so URL rules don't immediately restart. */
+/**
+ * Tabs where the user pressed Stop, so URL rules don't immediately restart.
+ * Mirrored into session storage: an evicted worker comes back with an empty
+ * Set otherwise, and every stopped tab resurrects itself on the next sweep.
+ */
 const suppressed = new Set();
+const saveSuppressed = () => chrome.storage.session.set({ [SUPPRESS_KEY]: [...suppressed] });
+const suppress = (tabId) => {
+  suppressed.add(tabId);
+  saveSuppressed();
+};
+const unsuppress = (tabId) => {
+  if (suppressed.delete(tabId)) saveSuppressed();
+};
 /** Short-lived record so the popup can explain why a job ended. */
 const lastStopped = new Map();
 /** notificationId -> tabId, for click-through from a desktop notification. */
@@ -148,6 +170,19 @@ let badgeTimer = null;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rand = (min, max) => min + Math.random() * (max - min);
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+/**
+ * `Number(x) ?? fallback` does not do what it looks like: `??` only catches
+ * null and undefined, and `Number(undefined)` is NaN, which sails straight
+ * through. `clamp(NaN)` is NaN, JSON.stringify writes it as null, and the next
+ * load reads it back as 0 — a volume of zero, saved permanently, with nothing
+ * in the UI to show why the alerts went quiet.
+ *
+ * `null` and `''` are therefore treated as absent rather than as zero, so a
+ * profile already poisoned this way heals on its next load instead of staying
+ * mute forever. A deliberate 0 still survives.
+ */
+const finite = (v, fallback) =>
+  (v === null || v === '' || !Number.isFinite(Number(v)) ? fallback : Number(v));
 const hms = (h, m, s) => (Number(h) || 0) * 3600 + (Number(m) || 0) * 60 + (Number(s) || 0);
 
 /** Interval in ms for one reload cycle, honouring the interval mode + jitter. */
@@ -188,13 +223,16 @@ function normalise(cfg = {}) {
   out.jitter = clamp(Number(out.jitter) || 0, 0, 90);
   out.maxReloads = clamp(Math.round(Number(out.maxReloads) || 0), 0, 1e6);
   out.monitorInterval = clamp(Number(out.monitorInterval) || 0, 0, 86400);
-  out.alertVolume = clamp(Number(out.alertVolume) ?? 0.5, 0, 1);
+  out.alertVolume = clamp(finite(out.alertVolume, 1), 0, 1);
   out.alertRepeat = clamp(Math.round(Number(out.alertRepeat) || 1), 1, 10);
+  out.soundSeconds = clamp(Math.round(finite(out.soundSeconds, 30)), 1, 600);
+  if (!['once', 'until', 'seconds'].includes(out.soundLength)) out.soundLength = 'once';
   out.x = Math.round(Number(out.x) || 0);
   out.y = Math.round(Number(out.y) || 0);
   out.selector = String(out.selector || '');
   out.monitorScope = String(out.monitorScope || '');
   out.webhookUrl = String(out.webhookUrl || '').trim();
+  out.soundUrl = String(out.soundUrl || '').trim();
   out.keywords = (Array.isArray(out.keywords) ? out.keywords : String(out.keywords || '')
     .split('\n')).map((k) => String(k).trim()).filter(Boolean);
 
@@ -206,6 +244,8 @@ function normalise(cfg = {}) {
     out.onDetect = out.stopOnMatch ? 'stop' : 'continue';
   }
   if (!['continue', 'stop', 'pause'].includes(out.onDetect)) out.onDetect = 'continue';
+  if (!['topLeft', 'topRight', 'bottomLeft', 'bottomRight', 'center']
+    .includes(out.timerPosition)) out.timerPosition = 'bottomRight';
   return out;
 }
 
@@ -238,12 +278,29 @@ function nextFireIn(job) {
   return Math.max(0, Math.min(...times) - Date.now());
 }
 
-/** Badge text is capped at ~4 glyphs, so step the unit up as it grows. */
+/**
+ * Badge text is only a few glyphs wide, but digits and a colon are narrow
+ * enough for a real clock. `2m` for anything between 61s and 2min was throwing
+ * the seconds away exactly when they matter most — watching the last minute
+ * tick down is the whole point of a countdown on the icon.
+ */
 function countdownLabel(ms) {
-  const s = Math.ceil(ms / 1000);
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const pad = (n) => String(n).padStart(2, '0');
   if (s < 60) return String(s);
-  if (s < 3600) return `${Math.ceil(s / 60)}m`;
-  return `${Math.ceil(s / 3600)}h`;
+  if (s < 3600) return `${Math.floor(s / 60)}:${pad(s % 60)}`;
+  const h = Math.floor(s / 3600);
+  return h < 10 ? `${h}h${pad(Math.floor((s % 3600) / 60))}` : `${h}h`;
+}
+
+/** Spelled out in full on hover, where there is room to be unambiguous. */
+function countdownTitle(ms) {
+  if (ms == null) return 'Loop — running';
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const parts = [h && `${h}h`, m && `${m}m`, (s % 60) && `${s % 60}s`].filter(Boolean);
+  return `Loop — next in ${parts.join(' ') || '0s'}`;
 }
 
 async function setBadgeRaw(tabId, text, color) {
@@ -271,6 +328,7 @@ function paintBadges() {
     const ms = nextFireIn(job);
     const show = prefs.badgeCountdown && ms != null ? countdownLabel(ms) : 'ON';
     setBadgeRaw(job.tabId, show, '#FA966E');
+    chrome.action.setTitle({ tabId: job.tabId, title: countdownTitle(ms) }).catch(() => {});
   }
 }
 
@@ -418,7 +476,7 @@ async function doClick(job, overrideSelector) {
 // ------------------------------------------------------- on-page count-down
 
 /** Runs in the page: a small pill that counts itself down to `deadline`. */
-function overlayTimer(deadline, gone) {
+function overlayTimer(deadline, gone, position) {
   const ID = '__mcr_timer';
   let el = document.getElementById(ID);
 
@@ -428,18 +486,31 @@ function overlayTimer(deadline, gone) {
     return;
   }
 
+  // Whichever corner the pill is pinned to, it must clear that corner —
+  // "bottom right" is where most sites put their own chat bubble.
+  const PLACE = {
+    topLeft: 'top:14px;left:14px',
+    topRight: 'top:14px;right:14px',
+    bottomLeft: 'bottom:14px;left:14px',
+    bottomRight: 'bottom:14px;right:14px',
+    center: 'top:50%;left:50%;transform:translate(-50%,-50%)',
+  };
+  const place = PLACE[position] || PLACE.bottomRight;
+
   if (!el) {
     el = document.createElement('div');
     el.id = ID;
-    el.style.cssText = [
-      'position:fixed', 'right:14px', 'bottom:14px', 'z-index:2147483646',
-      'background:rgba(30,30,30,.92)', 'color:#FAE6D2',
-      'font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace',
-      'padding:7px 11px', 'border-radius:999px', 'pointer-events:none',
-      'box-shadow:0 4px 16px rgba(0,0,0,.35)', 'letter-spacing:.04em',
-    ].join(';');
     document.documentElement.appendChild(el);
   }
+  // Re-applied every push, so changing the position mid-run moves the pill
+  // rather than waiting for the next page load to rebuild it.
+  el.style.cssText = [
+    'position:fixed', place, 'z-index:2147483646',
+    'background:rgba(30,30,30,.92)', 'color:#FAE6D2',
+    'font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace',
+    'padding:7px 11px', 'border-radius:999px', 'pointer-events:none',
+    'box-shadow:0 4px 16px rgba(0,0,0,.35)', 'letter-spacing:.04em',
+  ].join(';');
 
   const paint = () => {
     const left = Math.max(0, deadline - Date.now());
@@ -459,7 +530,7 @@ function pushOverlay(job, remove = false) {
   chrome.scripting.executeScript({
     target: { tabId: job.tabId },
     func: overlayTimer,
-    args: [job.nextReloadAt || 0, remove],
+    args: [job.nextReloadAt || 0, remove, job.cfg.timerPosition],
   }).catch(() => {});
 }
 
@@ -612,7 +683,14 @@ async function playAlert(cfg) {
     tone: cfg.alertTone,
     volume: cfg.alertVolume,
     repeat: cfg.alertRepeat,
+    length: cfg.soundLength,
+    seconds: cfg.soundSeconds,
+    url: cfg.soundUrl,
   };
+
+  if (cfg.alertTone === 'url' && !cfg.soundUrl) {
+    throw new Error('Pick a sound file URL first');
+  }
 
   let res = await sendToOffscreen(base);
 
@@ -1025,7 +1103,7 @@ async function startJob(tabId, rawCfg, { auto = false } = {}) {
     timers: { reload: null, click: null, afterLoad: null, monitor: null, deadline: null },
   };
   jobs.set(tabId, job);
-  if (!auto) suppressed.delete(tabId);
+  if (!auto) unsuppress(tabId);
 
   if (cfg.clickEnabled || cfg.clickOnMatch) {
     try {
@@ -1238,13 +1316,17 @@ function profileSeed() {
     jitter: prefs.defaultJitter,
     bypassCache: prefs.defaultBypass,
     visualTimer: prefs.defaultVisualTimer,
+    timerPosition: prefs.defaultTimerPosition,
     stopMode: prefs.defaultStopMode,
     monitorMode: prefs.defaultMonitorMode,
     matchType: prefs.defaultMatchType,
     matchSource: prefs.defaultMatchSource,
     skipRepeat: prefs.defaultSkipRepeat,
     alertTone: prefs.defaultTone,
-    alertVolume: (Number(prefs.defaultVolume) || 50) / 100,
+    alertVolume: finite(prefs.defaultVolume, 100) / 100,
+    soundLength: prefs.defaultSoundLength,
+    soundSeconds: prefs.defaultSoundSeconds,
+    soundUrl: prefs.defaultSoundUrl,
     alertNotify: prefs.defaultNotify,
     alertSound: prefs.defaultSound,
     alertFocus: prefs.defaultFocus,
@@ -1323,11 +1405,11 @@ function scheduleOpen(sched, now = new Date()) {
 const autoStartHit = (url) =>
   (prefs.autoStartUrls || []).some((p) => ruleMatches({ pattern: p, enabled: true }, url));
 
-async function maybeAutoStart(tabId, url) {
+async function maybeAutoStart(tabId, url, knownRules) {
   if (jobs.has(tabId) || suppressed.has(tabId)) return;
   if (!/^https?:/i.test(url || '')) return;
 
-  const rules = await getRules();
+  const rules = knownRules || await getRules();
   const rule = rules.find((r) => ruleMatches(r, url) && scheduleOpen(r.schedule));
 
   // A rule carries its own settings; a bare Autostart URL uses whatever that
@@ -1342,6 +1424,29 @@ async function maybeAutoStart(tabId, url) {
     await startJob(tabId, { ...cfg }, { auto: true });
   } catch (e) {
     console.warn('auto-start failed:', e?.message || e);
+  }
+}
+
+/**
+ * A navigation event is the *normal* trigger for auto-start, but it is not a
+ * reliable one. It is missed whenever the tab finished loading before we
+ * booted — session restore, an extension reload, a worker evicted at the wrong
+ * moment — and those misses are exactly the "it only starts sometimes"
+ * complaint. Sweeping every open tab covers all of them; it is one tabs.query
+ * and `maybeAutoStart` already bails on tabs that have a job or are suppressed.
+ */
+async function sweepAutoStart() {
+  const rules = await getRules();
+  if (!rules.length && !(prefs.refreshOnUrlOpen && (prefs.autoStartUrls || []).length)) return;
+
+  let tabs = [];
+  try {
+    tabs = await chrome.tabs.query({ url: ['http://*/*', 'https://*/*'] });
+  } catch {
+    return;
+  }
+  for (const tab of tabs) {
+    await maybeAutoStart(tab.id, tab.url, rules);
   }
 }
 
@@ -1458,23 +1563,42 @@ async function restore() {
 
 // --------------------------------------------------------------- listeners
 
+/**
+ * Every listener below runs on a worker that may have been spawned *by* the
+ * very event it is handling, with `prefs` still at its defaults and `jobs`
+ * still empty. Reading either before this settles is the difference between
+ * auto-start firing and silently doing nothing, so nothing touches them until
+ * `boot()` resolves. It runs once per worker lifetime.
+ */
+let booted = null;
+function boot() {
+  booted ||= (async () => {
+    await loadPrefs();
+    const got = await chrome.storage.session.get(SUPPRESS_KEY);
+    for (const id of got[SUPPRESS_KEY] || []) suppressed.add(id);
+    await restore();
+  })();
+  return booted;
+}
+
 chrome.runtime.onStartup.addListener(async () => {
-  await loadPrefs();
-  await restore();
+  await boot();
   await openAutoStartUrls();
+  await sweepAutoStart();
 });
-chrome.runtime.onInstalled.addListener(() => loadPrefs().then(restore));
+chrome.runtime.onInstalled.addListener(() => boot().then(sweepAutoStart));
 chrome.alarms.create(SCHEDULE_ALARM, { periodInMinutes: 1 });
-loadPrefs().then(restore);
+boot().then(sweepAutoStart);
 
 chrome.commands.onCommand.addListener(async (command) => {
+  await boot();
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (command === 'silence-alerts') return killAlarm();
   if (!tab) return;
 
   if (command === 'toggle-job') {
     if (jobs.has(tab.id)) {
-      suppressed.add(tab.id);
+      suppress(tab.id);
       await stopJob(tab.id, 'Stopped by shortcut');
     } else {
       try {
@@ -1489,27 +1613,30 @@ chrome.commands.onCommand.addListener(async (command) => {
   }
 });
 
-chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === HEARTBEAT_ALARM) restore();
-  if (alarm.name === SCHEDULE_ALARM) sweepSchedules();
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+  await boot();
+  if (alarm.name === HEARTBEAT_ALARM) await restore();
+  if (alarm.name === SCHEDULE_ALARM) {
+    await sweepSchedules();
+    // The minute sweep is also the safety net for navigations we never saw.
+    await sweepAutoStart();
+  }
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   if (jobs.has(tabId)) stopJob(tabId, 'Tab closed', { silent: true });
   lastStopped.delete(tabId);
-  suppressed.delete(tabId);
+  unsuppress(tabId);
 });
 
 chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   if (info.status !== 'complete') return;
+  await boot();
 
   const job = jobs.get(tabId);
   if (!job || !job.running) {
-    // Navigating somewhere no rule covers re-arms auto-start for this tab.
-    if (info.url && suppressed.has(tabId)) {
-      const rules = await getRules();
-      if (!rules.some((r) => ruleMatches(r, tab.url))) suppressed.delete(tabId);
-    }
+    // Stop means "not this page"; going somewhere else re-arms auto-start.
+    if (info.url) unsuppress(tabId);
     return maybeAutoStart(tabId, tab.url);
   }
 
@@ -1553,7 +1680,20 @@ function handleDebuggerDetach(source, reason) {
 // top level, taking the whole worker down with it.
 if (chrome.debugger) chrome.debugger.onDetach.addListener(handleDebuggerDetach);
 
+/**
+ * "Play until I dismiss the notification" is only true if dismissing it
+ * actually stops the sound, so both ways out of a notification silence it.
+ * Closing the audio document would work too, but it would have to be rebuilt
+ * for the next alert and that costs the first tone.
+ */
+async function hushAlert() {
+  try {
+    if (await chrome.offscreen.hasDocument()) await sendToOffscreen({ type: 'stopAlert' }, 2);
+  } catch { /* nothing playing */ }
+}
+
 chrome.notifications.onClicked.addListener((id) => {
+  hushAlert();
   const tabId = notifTabs.get(id);
   if (tabId == null) return;
   chrome.tabs.get(tabId).then((t) => {
@@ -1564,11 +1704,15 @@ chrome.notifications.onClicked.addListener((id) => {
   notifTabs.delete(id);
 });
 
-chrome.notifications.onClosed.addListener((id) => notifTabs.delete(id));
+chrome.notifications.onClosed.addListener((id) => {
+  hushAlert();
+  notifTabs.delete(id);
+});
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
     try {
+      await boot();
       switch (msg?.type) {
         case 'status':
           sendResponse({ ok: true, data: status(msg.tabId) });
@@ -1583,7 +1727,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         }
 
         case 'stop':
-          suppressed.add(msg.tabId);
+          suppress(msg.tabId);
           await stopJob(msg.tabId, 'Stopped manually');
           sendResponse({ ok: true, data: status(msg.tabId) });
           break;
@@ -1606,7 +1750,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
         case 'stopAll':
           for (const id of [...jobs.keys()]) {
-            suppressed.add(id);
+            suppress(id);
             await stopJob(id, 'Stopped all');
           }
           sendResponse({ ok: true });
@@ -1683,6 +1827,22 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         }
 
         case 'pick':
+          // Attaching raises Chrome's "being debugged" bar, which shrinks the
+          // viewport and reflows the page — measured live, a centred control
+          // moved 28px. Coordinates picked without the bar therefore point
+          // somewhere else the moment a job starts and attaches. So pick under
+          // the geometry the clicks will actually use, not the one the user
+          // happens to be looking at. Only for coordinates; the scope picker
+          // stores a selector, which is re-resolved at scan time anyway.
+          if ((msg.forField || 'click') === 'click' && chrome.debugger) {
+            try {
+              await ensureAttached(jobs.get(msg.tabId) || { tabId: msg.tabId });
+              await sleep(350); // let the bar animate in and the page settle
+            } catch {
+              // No debugger, or the user refused: pick anyway rather than
+              // blocking, since selector mode does not need the coordinates.
+            }
+          }
           // picker.js is injected as a file and can't take arguments, so leave
           // the destination field in the isolated world for it to read.
           await chrome.scripting.executeScript({
@@ -1713,7 +1873,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             await saveProfile(tab.url, cfg);
             const job = jobs.get(tabId);
             if (job) Object.assign(job.cfg, { x: msg.x, y: msg.y });
+            // The pick borrowed an attachment to get the right geometry; give
+            // it back unless a real job is using it.
+            else await detach({ tabId, attached: true });
           }
+          sendResponse({ ok: true });
+          break;
+        }
+
+        case 'pickCancelled': {
+          const tabId = sender.tab?.id;
+          if (tabId != null && !jobs.has(tabId)) await detach({ tabId, attached: true });
           sendResponse({ ok: true });
           break;
         }
@@ -1747,7 +1917,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           // Toggling autostart on a tab that is already open should take
           // effect now, not only after the next navigation.
           const tab = await chrome.tabs.get(msg.tabId);
-          suppressed.delete(msg.tabId);
+          unsuppress(msg.tabId);
           if (!jobs.has(msg.tabId)) {
             await startJob(msg.tabId, await loadProfile(tab.url), { auto: true });
           }

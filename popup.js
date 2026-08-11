@@ -7,7 +7,7 @@ const NUMBERS = [
   'reloadInterval', 'reloadMin', 'reloadMax', 'customH', 'customM', 'customS',
   'maxReloads', 'stopAfterH', 'stopAfterM', 'stopAfterS',
   'x', 'y', 'clickInterval', 'clickDelay', 'clickCount',
-  'monitorInterval', 'alertRepeat', 'jitter',
+  'monitorInterval', 'alertRepeat', 'jitter', 'soundSeconds',
 ];
 const BOOLS = [
   'reloadEnabled', 'bypassCache', 'visualTimer', 'clickEnabled', 'humanMove',
@@ -15,12 +15,13 @@ const BOOLS = [
   'alertNotify', 'alertSound', 'alertFocus', 'alertHighlight',
   'clickOnMatch', 'alarmOnCaptcha', 'alarmOnError',
 ];
-const TEXTS = ['selector', 'monitorScope', 'stopAt', 'webhookUrl'];
+const TEXTS = ['selector', 'monitorScope', 'stopAt', 'webhookUrl', 'soundUrl'];
 
 /** Segmented controls, keyed by their data-group. */
 const SEG_KEYS = [
   'intervalMode', 'stopMode', 'clickMode', 'clickTrigger',
-  'monitorMode', 'matchType', 'matchSource', 'onDetect',
+  'monitorMode', 'matchType', 'matchSource', 'onDetect', 'timerPosition',
+  'soundLength',
 ];
 
 const SCAN_NOTE = {
@@ -30,11 +31,28 @@ const SCAN_NOTE = {
   html: 'Raw markup, so attributes and hidden nodes count. Slower.',
 };
 
+const POS_NAME = {
+  topLeft: 'Top left',
+  topRight: 'Top right',
+  center: 'Centre',
+  bottomLeft: 'Bottom left',
+  bottomRight: 'Bottom right',
+};
+
+const LENGTH_NOTE = {
+  once: 'Plays the tone once and stops.',
+  seconds: 'Keeps repeating for the number of seconds above.',
+  until: 'Keeps repeating until you click or close the notification.',
+};
+
 const MODE_NOTE = {
   found: 'Alerts the moment a keyword shows up.',
   lost: 'Alerts when a keyword that was there disappears.',
   changed: 'Alerts on any change in the watched area — no keywords needed.',
 };
+
+/** Sentinel option in the tone list; picking it opens the settings page. */
+const ADD_TONE = '__add';
 
 let tabId = null;
 let running = false;
@@ -44,6 +62,7 @@ let pageKey = '';
 let loaded = false;
 let seg = {};
 let keywords = [];
+let lastTone = 'chime';
 
 const send = (msg) => chrome.runtime.sendMessage({ tabId, ...msg });
 const scope = () => ($('scopeSite').checked ? 'site' : 'page');
@@ -72,6 +91,7 @@ function readForm() {
   for (const id of BOOLS) cfg[id] = $(id).checked;
   for (const id of TEXTS) cfg[id] = $(id).value;
   cfg.alertTone = $('alertTone').value;
+  cfg.alertVolume = Number($('alertVolume').value) / 100;
   return cfg;
 }
 
@@ -80,6 +100,10 @@ function writeForm(cfg) {
   for (const id of BOOLS) $(id).checked = !!cfg[id];
   for (const id of TEXTS) $(id).value = cfg[id] || '';
   $('alertTone').value = cfg.alertTone || 'chime';
+  // A profile written before the volume guard can hold null; treat it as full
+  // rather than as silence, matching normalise().
+  $('alertVolume').value = Math.round(
+    (cfg.alertVolume == null ? 1 : cfg.alertVolume) * 100);
   for (const k of SEG_KEYS) seg[k] = cfg[k];
   keywords = [...(cfg.keywords || [])];
   renderKeywords();
@@ -129,12 +153,19 @@ function sync() {
   $('clickDelayRow').classList.toggle('hidden', seg.clickTrigger !== 'afterLoad');
 
   $('kwBlock').classList.toggle('hidden', seg.monitorMode === 'changed');
+  $('posName').textContent = POS_NAME[seg.timerPosition] || POS_NAME.bottomRight;
   $('modeNote').textContent = MODE_NOTE[seg.monitorMode] || '';
   $('scanNote').textContent = SCAN_NOTE[seg.matchSource] || '';
   $('scopeNote').textContent = $('scopeSite').checked
     ? 'On: every page on this site shares these settings'
     : 'Off: these settings apply to this page only';
-  $('soundRow').classList.toggle('hidden', !$('alertSound').checked);
+  $('volPct').textContent = `${$('alertVolume').value}%`;
+  $('soundUrlRow').classList.toggle('hidden', $('alertTone').value !== 'url');
+  $('soundSecsRow').classList.toggle('hidden', seg.soundLength !== 'seconds');
+  $('lengthNote').textContent = seg.soundLength === 'until' && !$('alertNotify').checked
+    ? 'Turn the desktop notification on, or there is nothing to dismiss.'
+    : LENGTH_NOTE[seg.soundLength] || LENGTH_NOTE.once;
+  if ($('alertTone').value !== ADD_TONE) lastTone = $('alertTone').value;
   $('kwEmpty').classList.toggle('hidden',
     keywords.length > 0 || seg.monitorMode === 'changed');
 
@@ -316,7 +347,9 @@ all('.tab').forEach((b) =>
     if (b.dataset.panel === 'tabs') loadTabs();
   }));
 
-all('.seg').forEach((g) =>
+/* `.mseg` groups live in the header menu and edit global prefs, not this
+   tab's job — they must not be persisted into the site profile. */
+all('.seg:not(.mseg)').forEach((g) =>
   g.querySelectorAll('.segb').forEach((b) =>
     b.addEventListener('click', () => {
       seg[g.dataset.group] = b.dataset.v;
@@ -330,13 +363,25 @@ all('.acc, .grp').forEach((a) =>
     $(a.dataset.acc).classList.toggle('open');
   }));
 
+/* `#menu` holds global preferences with their own writer; running them through
+   persist() would save UI cosmetics into the site profile. */
 all('input, select').forEach((el) =>
   el.addEventListener('change', () => {
+    if (el.closest('#menu')) return;
     sync();
     if (el.id !== 'kwInput') persist();
   }));
 
+/** Must run before the generic handler above persists a bogus tone. */
+$('alertTone').addEventListener('change', (e) => {
+  if ($('alertTone').value !== ADD_TONE) return;
+  e.stopImmediatePropagation();
+  $('alertTone').value = lastTone;
+  chrome.runtime.openOptionsPage();
+}, true);
+
 $('reloadInterval').addEventListener('input', sync);
+$('alertVolume').addEventListener('input', sync);
 
 const bump = (delta) => {
   const el = $('reloadInterval');
@@ -393,13 +438,60 @@ $('killAlarm').addEventListener('click', async () => {
 
 $('openOptions').addEventListener('click', () => chrome.runtime.openOptionsPage());
 
+// ------------------------------------------------------------- header menu
+
+/**
+ * The menu edits global preferences, not this tab's job, so it writes straight
+ * to storage and never goes through readForm()/persist() — mixing the two
+ * would save UI cosmetics into every site profile.
+ */
+async function setPref(patch) {
+  const { settings = {} } = await chrome.storage.local.get('settings');
+  const next = { ...settings, ...patch };
+  await chrome.storage.local.set({ settings: next });
+  applyPrefs(next);
+}
+
+const menuOpen = () => !$('menu').classList.contains('hidden');
+
+function showMenu(on) {
+  $('menu').classList.toggle('hidden', !on);
+  $('openMenu').classList.toggle('on', on);
+  $('openMenu').setAttribute('aria-expanded', String(on));
+}
+
+$('openMenu').addEventListener('click', (e) => {
+  e.stopPropagation();
+  showMenu(!menuOpen());
+});
+
+// Clicking a control inside the menu must not also count as clicking outside.
+$('menu').addEventListener('click', (e) => e.stopPropagation());
+document.addEventListener('click', () => showMenu(false));
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && menuOpen()) showMenu(false);
+});
+
+$('focusMode').addEventListener('change', () =>
+  setPref({ focusMode: $('focusMode').checked }));
+
+all('.mseg').forEach((g) =>
+  g.querySelectorAll('.segb').forEach((b) =>
+    b.addEventListener('click', () => setPref({ [g.dataset.group]: b.dataset.v }))));
+
 /** Apply the options page's cosmetic preferences to this popup. */
 function applyPrefs(p) {
   const root = document.documentElement;
   if (!p.theme || p.theme === 'system') root.removeAttribute('data-theme');
   else root.setAttribute('data-theme', p.theme);
   root.setAttribute('data-density', p.density || 'comfortable');
-  document.body.dataset.buttons = p.buttonsTop ? 'top' : 'bottom';
+
+  $('focusMode').checked = !!p.focusMode;
+  for (const [group, value] of [['theme', p.theme || 'system'],
+    ['density', p.density || 'comfortable']]) {
+    all(`.mseg[data-group="${group}"] .segb`).forEach((b) =>
+      b.classList.toggle('on', b.dataset.v === value));
+  }
 
   // Focus mode hides only the secondary tabs, never one that can trap you.
   const advanced = ['timer', 'tabs'];
@@ -509,6 +601,13 @@ async function loadCustomTones() {
     o.dataset.custom = '1';
     sel.appendChild(o);
   }
+  // Uploading lives on the settings page, which is a long way from the person
+  // looking at this list wondering where their own sound went.
+  const add = document.createElement('option');
+  add.value = ADD_TONE;
+  add.textContent = sounds.length ? 'Add another…' : 'Add your own…';
+  add.dataset.custom = '1';
+  sel.appendChild(add);
 }
 
 (async function init() {

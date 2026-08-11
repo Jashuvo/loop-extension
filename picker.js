@@ -154,6 +154,13 @@
   function onCancel(e) {
     e.preventDefault();
     e.stopImmediatePropagation();
+    // Picking a coordinate attaches the debugger so the page is laid out the
+    // way it will be while clicking. Backing out has to hand that back, or the
+    // "being debugged" bar sits there with nothing behind it.
+    chrome.runtime.sendMessage({
+      type: 'pickCancelled',
+      forField: window.__mcrPickField || 'click',
+    });
     teardown();
   }
 
