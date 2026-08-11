@@ -18,7 +18,7 @@ const HEARTBEAT_ALARM = 'mcr-heartbeat';
 const SCHEDULE_ALARM = 'mcr-schedule';
 const CDP_VERSION = '1.3';
 /** How long a matched word stays lit, and the reload is held off for. */
-const HIGHLIGHT_MS = 5000;
+const HIGHLIGHT_MS = 8000;
 
 const DEFAULTS = {
   // reloading
@@ -763,45 +763,154 @@ function scanPage(opts) {
 
 /** Runs inside the page: ring the matched element so it is findable by eye. */
 function highlightMatch(opts) {
-  const root = opts.scope ? document.querySelector(opts.scope) : document.body;
-  if (!root) return false;
+  const ID = '__mcr_hl';
+  // ms === 0 means "leave it up": the job stopped on this match, so there is no
+  // next reload to make room for and the marked word is the end state.
+  const LIFE = opts.ms === 0 ? 0 : (opts.ms || 8000);
+  document.getElementById(ID)?.remove();
 
-  let el = null;
-  if (opts.matchType === 'selector') {
-    try {
-      el = root.querySelector(opts.keyword);
-    } catch {
-      return false;
-    }
-  } else {
-    const needle = opts.caseSensitive ? opts.keyword : opts.keyword.toLowerCase();
-    const re = opts.matchType === 'regex'
-      ? new RegExp(opts.keyword, opts.caseSensitive ? '' : 'i')
-      : null;
-    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-      const txt = opts.caseSensitive ? n.nodeValue : n.nodeValue.toLowerCase();
-      if (re ? re.test(n.nodeValue) : txt.includes(needle)) {
-        el = n.parentElement;
-        break;
+  /**
+   * The text node and offset where the keyword sits, or null.
+   *
+   * Deliberately *not* the first match in DOM order. A big app carries a lot of
+   * text that is never drawn — collapsed menus, virtualised rows, aria-only
+   * labels — and the first "market" on Facebook is nowhere near the
+   * "Marketplace" you can see in the sidebar. Taking it meant marking a
+   * zero-size node and scrolling to a random part of the page. Prefer what is
+   * on screen, then anything that is at least rendered.
+   */
+  const locate = () => {
+    const root = opts.scope ? document.querySelector(opts.scope) : document.body;
+    if (!root) return null;
+
+    if (opts.matchType === 'selector') {
+      try {
+        const el = root.querySelector(opts.keyword);
+        return el ? { el } : null;
+      } catch {
+        return null;
       }
     }
-  }
-  if (!el) return false;
 
-  const prev = { outline: el.style.outline, offset: el.style.outlineOffset,
-    bg: el.style.backgroundColor };
-  el.style.outline = '3px solid #FA966E';
-  el.style.outlineOffset = '2px';
-  // Outline alone reads as a border on a block; a wash behind the text is what
-  // makes it obvious *which word* was found.
-  el.style.backgroundColor = 'rgba(250, 150, 110, 0.35)';
-  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  setTimeout(() => {
-    el.style.outline = prev.outline;
-    el.style.outlineOffset = prev.offset;
-    el.style.backgroundColor = prev.bg;
-  }, opts.ms || 5000);
+    const flags = opts.caseSensitive ? 'g' : 'gi';
+    const re = opts.matchType === 'regex'
+      ? new RegExp(opts.keyword, flags)
+      : new RegExp(opts.keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), flags);
+
+    // Same exclusions as the scanner: a keyword inside inline JavaScript is not
+    // something the user can see, so it must not be what we point at.
+    const SKIP = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEMPLATE: 1, HEAD: 1 };
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (SKIP[n.parentNode && n.parentNode.nodeName]
+        ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    });
+
+    let best = null;
+    let scanned = 0;
+    for (let n = walk.nextNode(); n && scanned < 400; n = walk.nextNode()) {
+      re.lastIndex = 0;
+      const m = re.exec(n.nodeValue);
+      if (!m || !m[0]) continue;
+      scanned++;
+
+      const hit = { node: n, from: m.index, to: m.index + m[0].length };
+
+      // A text node inside a 0x0 `overflow:hidden` box still measures, so its
+      // own rect is not proof of anything — Facebook's accessibility labels sit
+      // in exactly such boxes and that is what used to get marked. Ask the
+      // element whether it is really being drawn, then whether it has any size.
+      const host = n.parentElement;
+      if (!host) continue;
+      if (host.checkVisibility
+        && !host.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+      const hr = host.getBoundingClientRect();
+      if (hr.width < 1 || hr.height < 1) continue;
+
+      const r = rects(hit)[0];
+      if (!r || (!r.width && !r.height)) continue;
+      best = best || hit;                            // drawn somewhere: keep as fallback
+      const onScreen = r.bottom > 0 && r.top < innerHeight
+        && r.right > 0 && r.left < innerWidth;
+      if (onScreen) return hit;                      // in front of the user: done
+    }
+    return best;
+  };
+
+  /** Viewport rectangles covering just the matched text. */
+  const rects = (hit) => {
+    if (hit.el) return [...hit.el.getClientRects()];
+    const r = document.createRange();
+    try {
+      r.setStart(hit.node, hit.from);
+      r.setEnd(hit.node, hit.to);
+    } catch {
+      return [];
+    }
+    return [...r.getClientRects()];
+  };
+
+  const first = locate();
+  if (!first) return false;
+
+  // Drawn as our own overlay rather than by styling the page's own element:
+  // a React app rebuilds that subtree within a frame or two and the inline
+  // style goes with it — measured on a re-rendering page, the highlight was
+  // gone inside 600ms of a 5s lifetime. Nothing here touches the page's DOM.
+  const box = document.createElement('div');
+  box.id = ID;
+  box.style.cssText = 'position:fixed;inset:0;z-index:2147483645;pointer-events:none';
+  /**
+   * The matched text is *redrawn* black-on-yellow over the original rather than
+   * tinted. A translucent wash over dark text on a dark page is close to
+   * invisible, which is the state this started in; painting the word again in
+   * the browser-find idiom reads the same on any site.
+   */
+  const paint = (rs, word, host) => {
+    box.textContent = '';
+    const f = host ? getComputedStyle(host) : null;
+    for (const r of rs) {
+      if (!r.width && !r.height) continue;
+      const d = document.createElement('div');
+      d.style.cssText = [
+        'position:fixed', `left:${r.left}px`, `top:${r.top}px`,
+        `width:${r.width}px`, `height:${r.height}px`,
+        'background:#FFE14D', 'color:#111', 'border-radius:2px',
+        'box-shadow:0 0 0 2px #FA966E, 0 2px 10px rgba(0,0,0,.35)',
+        'pointer-events:none', 'display:flex', 'align-items:center',
+        'justify-content:center', 'overflow:hidden', 'white-space:pre',
+        `font:${f ? f.font || `${f.fontWeight} ${f.fontSize}/${f.lineHeight} ${f.fontFamily}` : '600 14px sans-serif'}`,
+      ].join(';');
+      if (rs.length === 1 && word) d.textContent = word;
+      box.appendChild(d);
+    }
+  };
+  const wordOf = (hit) => (hit.el ? '' : hit.node.nodeValue.slice(hit.from, hit.to));
+  paint(rects(first), wordOf(first), first.el || first.node.parentElement);
+  document.documentElement.appendChild(box);
+
+  // Scroll to it only when it is actually off-screen. Yanking the page when
+  // the match is already in front of you is disorienting, and on a job that
+  // matches every reload it would fight you continuously.
+  const seen = rects(first)[0];
+  const offscreen = !seen || seen.bottom <= 0 || seen.top >= innerHeight
+    || seen.right <= 0 || seen.left >= innerWidth;
+  if (offscreen) {
+    (first.el || first.node.parentElement)
+      ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+
+  // Re-find and re-measure while it is up, so it tracks a re-render, a reflow
+  // or the user scrolling instead of pointing at where the text used to be.
+  const follow = setInterval(() => {
+    const hit = locate();
+    if (!hit) return;
+    paint(rects(hit), wordOf(hit), hit.el || hit.node.parentElement);
+  }, 250);
+
+  // Follow for a bounded window either way, so a permanent mark cannot leave a
+  // timer running for the life of the tab.
+  setTimeout(() => clearInterval(follow), LIFE || 30000);
+  if (LIFE) setTimeout(() => box.remove(), LIFE);
   return true;
 }
 
@@ -921,7 +1030,9 @@ async function fireAlert(job, hits, why) {
       args: [{
         keyword: hits[0], matchType: cfg.matchType,
         scope: cfg.monitorScope, caseSensitive: cfg.caseSensitive,
-        ms: HIGHLIGHT_MS,
+        // Stopping on the match means the page is not going anywhere, so the
+        // mark stays put rather than clearing itself a few seconds later.
+        ms: cfg.onDetect === 'stop' ? 0 : HIGHLIGHT_MS,
       }],
     }).catch(() => {});
 

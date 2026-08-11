@@ -3,6 +3,29 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 4.5.1
+
+Fixed
+- **The highlight marked the wrong "market".** It took the first match in DOM
+  order, and a large app carries a lot of text that is never drawn — collapsed
+  menus, virtualised rows, accessibility-only labels in 0x0 clipped boxes. On
+  Facebook that meant marking an invisible node and scrolling somewhere
+  unrelated while the visible "Marketplace" sat untouched in the sidebar. It now
+  prefers a match that is on screen, then one that is at least being drawn, and
+  ignores text inside `<script>` and `<style>` the way the scanner already did.
+  A text node inside a clipped box still measures, so the *element* is asked
+  whether it is really visible.
+- **The mark did not survive a re-render.** Styling the page's own element meant
+  a React app took the style with it on the next render — measured at under
+  600ms of a 5s lifetime. The mark is now drawn as our own overlay, tracks the
+  text through re-renders and scrolling, and touches nothing in the page.
+- The mark is redrawn black-on-yellow over the word, in the browser-find idiom.
+  A translucent wash over dark text on a dark page was close to invisible.
+- Scrolling to the match now only happens when it is actually off screen.
+- **Stopping on a match cleared the mark a few seconds later.** Nothing is going
+  to reload, so the marked word is the end state and now stays put. When the job
+  continues, the next reload is held back eight seconds so it can be read.
+
 ## 4.5.0
 
 Added

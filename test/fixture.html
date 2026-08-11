@@ -112,5 +112,15 @@
       window.__pickerUp = () => !!window.__mcrPickerActive;
       render();
     </script>
-  </body>
+  <!-- A big app carries a lot of text that is never drawn: collapsed menus,
+     virtualised rows, accessibility-only labels. All of these contain "sidebar"
+     and all of them sit *before* the one the user can actually see. -->
+<div id="decoys">
+  <div style="display:none">sidebar hidden menu</div>
+  <div style="visibility:hidden">sidebar invisible</div>
+  <div style="position:absolute;width:0;height:0;overflow:hidden">sidebar a11y label</div>
+  <span aria-hidden="true" style="display:block;width:0;height:0;overflow:hidden">sidebar</span>
+</div>
+<div id="realsidebar" style="padding:12px">sidebar</div>
+</body>
 </html>

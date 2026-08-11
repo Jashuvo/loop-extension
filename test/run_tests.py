@@ -839,8 +839,8 @@ check(sw.evaluate("chrome.offscreen.hasDocument()") is True,
 notes = json.loads(sw.evaluate(
     "chrome.notifications.getAll().then(o=>JSON.stringify(Object.keys(o)))"))
 check(len(notes) >= 1, f"desktop notification raised ({len(notes)})")
-check(page.evaluate("!!document.querySelector('[style*=\"outline\"]')"),
-      "match outlined in the page")
+check(page.evaluate("!!document.getElementById('__mcr_hl')"),
+      "match marked in the page")
 set_status("quiet")
 time.sleep(1.6)
 set_status("BOOM again")
@@ -1097,26 +1097,92 @@ sw.evaluate(f"chrome.tabs.reload({tab_id})")
 time.sleep(2.5)
 set_status("JACKPOT")
 
+# The marker is our own overlay, not a style written onto the page's element:
+# a React app rebuilds that subtree within a frame and takes the inline style
+# with it — measured at under 600ms of a 5s lifetime before this changed.
 LIT = """(() => {
-  const lit = [...document.querySelectorAll('*')].filter(e =>
-    (e.style.outline || '').includes('FA966E')
-    || (e.style.outline || '').includes('250, 150, 110'));
-  return JSON.stringify({ n: lit.length, word: (lit[0]?.textContent || '').trim(),
-                          bg: lit[0]?.style.backgroundColor || '' });
+  const b = document.getElementById('__mcr_hl');
+  if (!b) return JSON.stringify({ up: false });
+  const d = b.firstElementChild;
+  const r = d ? d.getBoundingClientRect() : null;
+  return JSON.stringify({ up: true, boxes: b.children.length,
+    w: r ? Math.round(r.width) : 0, h: r ? Math.round(r.height) : 0 });
 })()"""
 time.sleep(0.6)
 lit = json.loads(page.evaluate(LIT))
-info(f"lit: {lit}")
-check(lit["n"] >= 1, f"the matched word is lit ({lit})")
-check("JACKPOT" in lit["word"], f"and it is the keyword, not the whole page ({lit['word'][:40]!r})")
-check("250, 150, 110" in lit["bg"], f"with a wash behind the text ({lit['bg']!r})")
+info(f"marker: {lit}")
+check(lit["up"] is True, f"the match is marked ({lit})")
+check(lit["boxes"] >= 1, "with a box over the matched text")
+check(0 < lit["w"] < 400, f"sized to the word, not the whole block ({lit['w']}px wide)")
 
 held = job_status()["nextReloadIn"]
 check(held > 2000, f"the 2s reload is held back so it can be seen ({held}ms)")
 time.sleep(2.5)
 still = json.loads(page.evaluate(LIT))
-check(still["n"] >= 1, f"still lit two and a half seconds later ({still['n']})")
+check(still["up"] is True, f"still marked two and a half seconds later ({still})")
+# Continuing means another reload is coming, so it must clean up after itself
+# rather than leaving furniture on the page.
+time.sleep(6.5)
+gone = json.loads(page.evaluate(LIT))
+check(gone["up"] is False, f"and it removes itself afterwards ({gone})")
 stop()
+
+# Stopping on the match is the other half: nothing is going to reload, so the
+# marked word is the end state and must stay put.
+reset_page()
+set_status("JACKPOT")
+start({"reloadEnabled": True, "reloadInterval": 2, "jitter": 0, "clickEnabled": False,
+       "monitorEnabled": True, "keywords": ["JACKPOT"], "monitorMode": "found",
+       "monitorInterval": 0, "onDetect": "stop", "alertHighlight": True,
+       "alertOnFirstScan": True, "alertNotify": False, "alertSound": False})
+time.sleep(2.0)
+check(job_status()["running"] is False, "the job stopped on the match")
+time.sleep(9.0)
+held = json.loads(page.evaluate(LIT))
+check(held["up"] is True, f"and the mark is still there well past the hold ({held})")
+stop()
+
+suite("20g. the mark lands on the word you can see")
+# Reported from Facebook: searching "market" alerted, then scrolled somewhere
+# unrelated. The first match in DOM order was an accessibility label in a 0x0
+# clipped box, nowhere near the "Marketplace" visible in the sidebar. A text
+# node inside such a box still measures, so its own rect proves nothing — the
+# element has to be asked whether it is really being drawn.
+reset_page()
+want = json.loads(page.evaluate(
+    "(() => { const r = document.getElementById('realsidebar').getBoundingClientRect();"
+    " return JSON.stringify({ top: Math.round(r.top), left: Math.round(r.left) }) })()"))
+sw.evaluate("""(async () => { await chrome.scripting.executeScript({ target: { tabId: %d },
+  func: highlightMatch,
+  args: [{ keyword: 'sidebar', matchType: 'text', scope: '', caseSensitive: false, ms: 6000 }] });
+  return 1; })()""" % tab_id)
+time.sleep(1.2)
+got = json.loads(page.evaluate("""(() => {
+  const b = document.getElementById('__mcr_hl');
+  if (!b) return JSON.stringify({ up: false });
+  const d = b.firstElementChild, r = d ? d.getBoundingClientRect() : null;
+  return JSON.stringify({ up: true, top: r ? Math.round(r.top) : null,
+                          left: r ? Math.round(r.left) : null });
+})()"""))
+info(f"visible target at {want}, marker at {got}")
+check(got["up"] is True, "something was marked")
+check(abs(got["top"] - want["top"]) < 14 and abs(got["left"] - want["left"]) < 14,
+      f"and it is the visible occurrence, not a hidden one ({got} vs {want})")
+
+# A keyword that only appears inside <script> must not be marked at all —
+# inline JavaScript is not something the user can see, so pointing at it would
+# scroll them to nothing. Injected here so the check is real, not vacuous.
+page.evaluate("document.getElementById('__mcr_hl')?.remove();"
+              "const sc = document.createElement('script');"
+              "sc.textContent = 'var SCRIPTONLY = 1;';"
+              "document.body.appendChild(sc); 1")
+check(page.evaluate("document.documentElement.innerHTML.includes('SCRIPTONLY')") is True,
+      "the word really is in the page's markup")
+marked = sw.evaluate("""(async () => {
+  const [r] = await chrome.scripting.executeScript({ target: { tabId: %d }, func: highlightMatch,
+    args: [{ keyword: 'SCRIPTONLY', matchType: 'text', scope: '', caseSensitive: false, ms: 2000 }] });
+  return r.result; })()""" % tab_id)
+check(marked is False, f"a keyword only inside <script> is not marked ({marked})")
 
 suite("20e. alert on the first scan")
 # Opt back in: watching a page precisely because it may *already* say the thing

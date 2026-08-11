@@ -46,6 +46,12 @@ Don't re-derive these. They cost real debugging time to establish.
   reload beside a 5s scan reads as the reload cycling every 5s. This applies to
   *both* surfaces — the popup's `NEXT` tile and `nextFireIn()`, which feeds the
   toolbar badge. Fixing one and not the other is how 4.4.0 shipped half a fix.
+- **`highlightMatch` must not trust the first match, or the page's own DOM.**
+  Big apps carry undrawn text (collapsed menus, a11y labels in 0x0 clipped
+  boxes) ahead of the visible copy, and a text node inside a clipped box still
+  measures — ask the *element* via `checkVisibility()` plus a non-zero rect. The
+  mark is our own overlay on `documentElement`: styling the page's element loses
+  it to the next React render, measured at under 600ms of a 5s lifetime.
 - **Watch alerts are edge-triggered** — one alert per transition, re-armed when
   the condition clears. `skipRepeat` additionally mutes a keyword permanently
   once reported; the two interact, so test both.
@@ -91,7 +97,7 @@ Don't re-derive these. They cost real debugging time to establish.
 | `picker.js` | Injected crosshair for picking coordinates or a selector |
 | `offscreen.*` | Alert tone synthesis |
 | `settings.*` | Settings page — global prefs, autostart list, webhooks, hotkeys |
-| `test/run_tests.py` | 401 checks against a real Chrome over CDP |
+| `test/run_tests.py` | 408 checks against a real Chrome over CDP |
 | `test/run_tntdash.py` | 32 live checks against tntdash.one (needs network) |
 
 The header menu writes **prefs**; everything in the panels writes the **profile**.
