@@ -3,10 +3,15 @@
    The data-theme / data-density overrides live in popup.css so both surfaces
    share exactly one copy. */
 
-/* `scrollbar-gutter` is doing real work: sections differ in height, so without
-   it the scrollbar appears on a long one and vanishes on a short one, and every
-   switch nudges the whole page sideways by its width. */
+/* popup.css sets `html { overflow: hidden }` so the popup window can never grow
+   a scrollbar beside the panel's. This page shares that stylesheet and must put
+   it back, or the document cannot be scrolled by hand at all — `scrollTo()`
+   still works, which is exactly why it looked fine under test.
+   `scrollbar-gutter` is doing separate work: sections differ in height, so
+   without it the bar appears on a long one and vanishes on a short one, and
+   every switch nudges the whole page sideways by its width. */
 html.opt {
+  overflow: auto;
   scrollbar-gutter: stable;
 }
 
@@ -605,4 +610,20 @@ a.ghost {
   filter: brightness(1.06);
   background: var(--accent);
   color: var(--bg);
+}
+
+/* Arriving from the popup's Webhooks shortcut: ring the block briefly so the
+   thing you were sent to look at is obvious without a page of reading. */
+#hookBlock {
+  border-radius: 18px;
+  transition: box-shadow 0.3s, background 0.3s;
+}
+
+#hookBlock.flash {
+  box-shadow: 0 0 0 2px var(--accent), 0 0 0 8px var(--accent-wash);
+  background: var(--accent-wash);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #hookBlock { transition: none; }
 }

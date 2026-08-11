@@ -50,6 +50,15 @@ Don't re-derive these. They cost real debugging time to establish.
   is a flex column at `max-height: 600px` and `.scroll` derives its height from
   what is left — don't reintroduce a hand-tuned `max-height`, it will forget the
   3px accent border again. Never add a nested scroller inside a panel.
+- **`popup.css` is shared with the settings page.** It sets `html{overflow:hidden}`
+  and caps `body` at 600px so the popup can never grow a second scrollbar; the
+  settings page has to undo both in `settings.css` or it cannot be scrolled by
+  hand at all. `scrollTo()` still works when the root is `overflow:hidden`,
+  which is exactly why a test asserting on a programmatic scroll passed while
+  the page was unusable — assert on computed `overflowY` instead.
+- **`requestAnimationFrame` does not fire in a background tab.** Anything that
+  has to run when a page opens behind the current one — the settings deep-link
+  highlight — needs a timeout, not a frame callback.
 - **Field styling is a base layer near the top of `popup.css`.**
   `input[type='number']` has class-level specificity, so beside the components
   it ties with `.heronum` / `.num` and wins on source order alone. That is how
@@ -63,8 +72,8 @@ Don't re-derive these. They cost real debugging time to establish.
 | `popup.*` | Four-panel control surface plus a header menu for UI preferences |
 | `picker.js` | Injected crosshair for picking coordinates or a selector |
 | `offscreen.*` | Alert tone synthesis |
-| `options.*` | Settings page — global prefs, autostart list, hotkeys |
-| `test/run_tests.py` | 356 checks against a real Chrome over CDP |
+| `settings.*` | Settings page — global prefs, autostart list, webhooks, hotkeys |
+| `test/run_tests.py` | 372 checks against a real Chrome over CDP |
 | `test/run_tntdash.py` | 32 live checks against tntdash.one (needs network) |
 
 The header menu writes **prefs**; everything in the panels writes the **profile**.

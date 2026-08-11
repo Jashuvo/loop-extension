@@ -978,7 +978,7 @@ close_popup()
 # That click opened the settings page in a tab of its own. Leaving it behind
 # lets it repaint and re-save `settings` under later suites.
 sw.evaluate("chrome.tabs.query({}).then(ts=>Promise.all(ts"
-            ".filter(t=>t.url && t.url.includes('options.html'))"
+            ".filter(t=>t.url && t.url.includes('settings.html'))"
             ".map(t=>chrome.tabs.remove(t.id))))")
 time.sleep(0.6)
 
@@ -1092,11 +1092,96 @@ sw.evaluate(f"stopJob({tall_tab},null,{{silent:true}}).then(()=>1)")
 sw.evaluate(f"chrome.tabs.remove({tall_tab})")
 time.sleep(0.5)
 
+suite("21d. the popup switches webhooks on, it does not configure them")
+# Endpoints are global. A per-site URL box meant pasting the same endpoint on
+# every page you watched, and it could silently disagree with Settings.
+sw.evaluate("chrome.storage.local.set({settings:" + json.dumps({"webhooks": [
+    {"name": "A", "url": f"{SITE}__hook", "enabled": True},
+    {"name": "B", "url": f"{SITE}__hook", "enabled": False},
+]}) + "})")
+time.sleep(0.7)
+http_json("/__reset")
+reset_page()
+start({"reloadEnabled": False, "clickEnabled": False, "monitorEnabled": True,
+       "keywords": ["NEEDLE"], "monitorMode": "found", "monitorInterval": 1,
+       "webhookEnabled": True, "webhookUrl": "",
+       "alertSound": False, "alertNotify": False, "alertHighlight": False})
+page.evaluate("window.__setStatus('NEEDLE')")
+time.sleep(3)
+stop()
+fired = [h for h in http_json("/__state")["hooks"] if h.get("event") == "match"]
+info(f"deliveries with the switch on: {len(fired)}")
+check(len(fired) == 1, f"the enabled endpoint fires, the disabled one does not ({len(fired)})")
+
+http_json("/__reset")
+reset_page()
+start({"reloadEnabled": False, "clickEnabled": False, "monitorEnabled": True,
+       "keywords": ["NEEDLE"], "monitorMode": "found", "monitorInterval": 1,
+       "webhookEnabled": False, "webhookUrl": "",
+       "alertSound": False, "alertNotify": False, "alertHighlight": False})
+page.evaluate("window.__setStatus('NEEDLE')")
+time.sleep(3)
+stop()
+off = [h for h in http_json("/__state")["hooks"] if h.get("event") == "match"]
+check(not off, f"and the switch really does silence them ({len(off)})")
+check(sw.evaluate("normalise({}).webhookEnabled") is True, "on by default")
+sw.evaluate("chrome.storage.local.remove('settings')")
+time.sleep(0.4)
+
+pop = open_popup()
+if check(pop is not None, "popup opened"):
+    check(pop.evaluate("!!document.getElementById('webhookEnabled')"),
+          "the popup offers a switch")
+    check(pop.evaluate("!document.getElementById('webhookUrl')"),
+          "and no longer asks for an endpoint")
+    check(pop.evaluate("!!document.getElementById('openHooks')"),
+          "with a shortcut through to Settings")
+close_popup()
+
+suite("21e. the Webhooks shortcut lands on the list, flagged")
+deep = sw.evaluate(
+    f"chrome.tabs.create({{url:'chrome-extension://{ext_id}/settings.html#webhooks',"
+    "active:false}).then(t=>t.id)")
+dt = find_target(PORT, lambda t: t["type"] == "page" and "settings.html" in t["url"], 10)
+if check(bool(dt), "settings opened at the deep link"):
+    d = WsTarget(dt["webSocketDebuggerUrl"])
+    d.send("Runtime.enable")
+
+    # The highlight is deliberately temporary, so poll for it rather than
+    # sleeping a guessed amount and racing its own timeout.
+    flashed = False
+    for _ in range(24):
+        try:
+            if d.evaluate("!!document.getElementById('hookBlock')"
+                          " && document.getElementById('hookBlock')"
+                          ".classList.contains('flash')"):
+                flashed = True
+                break
+        except Exception:
+            pass
+        time.sleep(0.25)
+    check(d.evaluate("document.querySelector('.sideb.on').dataset.sec") == "notify",
+          "the Notifications section is the one showing")
+    check(d.evaluate("!document.querySelector('.osec[data-sec=\"notify\"]')"
+                     ".classList.contains('hidden')"),
+          "and it is actually visible")
+    check(flashed, "the webhook block is flagged on arrival")
+    for _ in range(24):
+        if not d.evaluate("document.getElementById('hookBlock')"
+                          ".classList.contains('flash')"):
+            break
+        time.sleep(0.25)
+    check(not d.evaluate("document.getElementById('hookBlock')"
+                         ".classList.contains('flash')"),
+          "and the flag clears itself")
+sw.evaluate(f"chrome.tabs.remove({deep})")
+time.sleep(0.4)
+
 suite("22a. the settings page does not move between sections")
 geo_tab = sw.evaluate(
-    f"chrome.tabs.create({{url:'chrome-extension://{ext_id}/options.html',"
+    f"chrome.tabs.create({{url:'chrome-extension://{ext_id}/settings.html',"
     "active:false}).then(t=>t.id)")
-gt = find_target(PORT, lambda t: t["type"] == "page" and "options.html" in t["url"], 10)
+gt = find_target(PORT, lambda t: t["type"] == "page" and "settings.html" in t["url"], 10)
 if check(bool(gt), "settings page opened for measurement"):
     g = WsTarget(gt["webSocketDebuggerUrl"])
     g.send("Runtime.enable")
@@ -1124,6 +1209,30 @@ if check(bool(gt), "settings page opened for measurement"):
           f"content sits in the same place in every section ({len(lefts)} distinct)")
     check(g.evaluate("getComputedStyle(document.documentElement).scrollbarGutter") == "stable",
           "the scrollbar gutter is reserved, so it cannot shift the page")
+
+    # popup.css hides the root's overflow and caps body at 600px so the popup
+    # window can never scroll. This page shares that stylesheet and has to put
+    # both back — `scrollTo()` keeps working when the root is `overflow:hidden`,
+    # so asserting on a programmatic scroll passes while a human is stuck.
+    g.send("Emulation.setDeviceMetricsOverride",
+           {"width": 1200, "height": 620, "deviceScaleFactor": 1, "mobile": False})
+    time.sleep(0.5)
+    g.evaluate("document.querySelector('.sideb[data-sec=\"notify\"]').click()")
+    time.sleep(0.5)
+    frame = g.evaluate("""(() => {
+      const d = document.documentElement;
+      return [getComputedStyle(d).overflowY, getComputedStyle(document.body).overflowY,
+              getComputedStyle(document.body).maxHeight,
+              d.scrollHeight > d.clientHeight];
+    })()""")
+    info(f"html/body overflow: {frame}")
+    check(frame[0] != "hidden", f"the document root can be scrolled ({frame[0]})")
+    check(frame[1] != "hidden", f"and so can the body ({frame[1]})")
+    check(frame[2] == "none", f"body is not capped at the popup's height ({frame[2]})")
+    check(frame[3] is True, "the tallest section really does overflow the window")
+    g.send("Emulation.setDeviceMetricsOverride",
+           {"width": 1500, "height": 1000, "deviceScaleFactor": 1, "mobile": False})
+    time.sleep(0.4)
     check(g.evaluate("getComputedStyle(document.querySelector('.osec:not(.hidden)'))"
                      ".columnCount") == "auto",
           "and the content is a single column, so nothing repacks per section")
@@ -1171,9 +1280,9 @@ suite("22e. uploading a custom sound")
 # Drive addSound() with a genuine File, exactly as the file picker would, so
 # the whole chain runs: read -> data URL -> storage -> decode -> play.
 opt_tab = sw.evaluate(
-    f"chrome.tabs.create({{url:'chrome-extension://{ext_id}/options.html',"
+    f"chrome.tabs.create({{url:'chrome-extension://{ext_id}/settings.html',"
     "active:false}).then(t=>t.id)")
-ot = find_target(PORT, lambda t: t["type"] == "page" and "options.html" in t["url"], 10)
+ot = find_target(PORT, lambda t: t["type"] == "page" and "settings.html" in t["url"], 10)
 if check(bool(ot), "settings page opened"):
     opt = WsTarget(ot["webSocketDebuggerUrl"])
     opt.send("Runtime.enable")
@@ -1474,9 +1583,9 @@ suite("33. options page")
 
 
 def open_options():
-    sw.evaluate(f"chrome.tabs.create({{url:'chrome-extension://{ext_id}/options.html',"
+    sw.evaluate(f"chrome.tabs.create({{url:'chrome-extension://{ext_id}/settings.html',"
                 "active:false}).then(t=>t.id)")
-    t = find_target(PORT, lambda x: x["type"] == "page" and "options.html" in x["url"], 10)
+    t = find_target(PORT, lambda x: x["type"] == "page" and "settings.html" in x["url"], 10)
     if not t:
         return None
     o = WsTarget(t["webSocketDebuggerUrl"])

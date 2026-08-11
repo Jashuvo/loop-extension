@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <title>Loop — Settings</title>
     <link rel="stylesheet" href="popup.css" />
-    <link rel="stylesheet" href="options.css" />
+    <link rel="stylesheet" href="settings.css" />
   </head>
   <body class="opt">
     <header class="topbar">
@@ -324,6 +324,7 @@
             <code>url</code> — the field names most templates expect. Page
             contents are never sent.
           </p>
+          <div id="hookBlock">
           <div id="hookList" class="hooks"></div>
           <div class="card hookform">
             <div class="hookfields">
@@ -345,6 +346,7 @@
               <button type="button" id="hookCancel" class="ghost hidden">Cancel</button>
               <span id="hookNote" class="note"></span>
             </div>
+          </div>
           </div>
 
           <h2>Custom sounds</h2>
@@ -457,6 +459,6 @@
       </main>
     </div>
 
-    <script src="options.js"></script>
+    <script src="settings.js"></script>
   </body>
 </html>

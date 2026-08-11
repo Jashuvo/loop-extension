@@ -521,6 +521,29 @@ all('.sideb').forEach((b) =>
     if (b.dataset.sec === 'autostart') loadRules();
   }));
 
+/**
+ * `#webhooks` from the popup: open the section, scroll the block into view and
+ * ring it. Landing at the top of a settings page and being told to go find
+ * something is the thing this is meant to avoid.
+ */
+function openDeepLink() {
+  const target = location.hash.replace('#', '');
+  if (target !== 'webhooks') return;
+  document.querySelector('.sideb[data-sec="notify"]')?.click();
+  const block = $('hookBlock');
+  if (!block) return;
+  // Not requestAnimationFrame: it does not fire while the tab is in the
+  // background, so opening settings behind the current tab would land with no
+  // highlight at all. A timeout runs either way.
+  setTimeout(() => {
+    block.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    block.classList.add('flash');
+    setTimeout(() => block.classList.remove('flash'), 3000);
+  }, 0);
+}
+
+window.addEventListener('hashchange', openDeepLink);
+
 all('.seg .segb').forEach((b) =>
   b.addEventListener('click', () => {
     prefs[b.closest('.seg').dataset.group] = b.dataset.v;
@@ -653,4 +676,5 @@ $('support').addEventListener('click', (e) => {
   paint();
   renderWebhooks();
   await Promise.all([loadRules(), loadSites(), loadCommands(), loadSounds()]);
+  openDeepLink();
 })();

@@ -88,7 +88,11 @@ const DEFAULTS = {
   clickOnMatch: false,
   alarmOnCaptcha: false,
   alarmOnError: false,
-  webhookUrl: '',
+  // Endpoints live in Settings and are shared; this only says whether *this*
+  // site posts to them. A per-site URL box meant re-pasting the same endpoint
+  // for every page you watched.
+  webhookEnabled: true,
+  webhookUrl: '', // legacy per-site endpoint, still honoured if one was saved
 
   // shared
   jitter: 0,
@@ -899,10 +903,10 @@ async function fireAlert(job, hits, why) {
     }, () => void chrome.runtime.lastError);
   }
 
-  const hooks = [
+  const hooks = cfg.webhookEnabled ? [
     ...(cfg.webhookUrl ? [{ name: 'Webhook', url: cfg.webhookUrl, enabled: true }] : []),
     ...(prefs.webhooks || []).filter((h) => h.enabled !== false && h.url),
-  ];
+  ] : [];
   for (const hook of hooks) {
     // Deliberately metadata only — the page's contents are never posted out.
     fetch(hook.url, {

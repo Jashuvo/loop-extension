@@ -960,9 +960,32 @@ input.heronum:focus {
 
 /* Sub-settings that need the full width stack instead of sitting beside a
    control, but keep the same inset and hairline. */
+/* Stacks instead of sitting beside its switch, but keeps the same indent so
+   every line in the card starts on the label column, not the card edge. */
 .osub.col {
   flex-direction: column;
   align-items: stretch;
+  gap: 10px;
+}
+
+/* A dependent setting of a dependent setting: separated by its own hairline
+   rather than left floating with no container, which read as unfinished. */
+.osub.col .subrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 11px;
+  border-top: 1px solid var(--sheen);
+}
+
+.osub.col .subrow .otxt b {
+  font-size: 13px;
+}
+
+/* The delay sits under the segment it belongs to, on the same left edge. */
+.delayrow {
+  display: flex;
+  align-items: center;
   gap: 10px;
 }
 
@@ -1468,6 +1491,22 @@ button:disabled {
   padding: 4px 9px;
 }
 
+/* Same badge, but it goes somewhere: a shortcut out of the popup to where the
+   setting actually lives, rather than describing where to find it. */
+button.pill.link {
+  flex: 0 0 auto;
+  border: 0;
+  padding: 6px 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.16s, color 0.16s;
+}
+
+button.pill.link:hover {
+  background: var(--accent);
+  color: var(--bg);
+}
+
 .count {
   font-family: 'Chakra Petch', 'Manrope', monospace;
   color: var(--text);
@@ -1523,18 +1562,6 @@ button:disabled {
 .card .seg + .note { margin-top: 8px; }
 .card > .seg { margin-top: 8px; }
 .card > .lbl + .seg { margin-top: 8px; }
-
-/* A sub-block that stacks rather than sitting beside its switch. */
-.osub.col {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 9px;
-  padding-left: 0;
-}
-
-.osub.col .orow.tight {
-  padding: 0;
-}
 
 /* A sub-block whose parent row already reads as its heading needs no rule. */
 .osub.nodivider {

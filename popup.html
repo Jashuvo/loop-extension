@@ -322,15 +322,15 @@
                 <button type="button" class="segb" data-v="stop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg><span>Stop</span></button>
                 <button type="button" class="segb" data-v="restart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8a8 8 0 1 0 .6 6"/><path d="M20 3v5h-5"/></svg><span>Restart</span></button>
               </div>
-              <div class="row hidden" id="interactDelayRow">
+              <div class="delayrow hidden" id="interactDelayRow">
                 <input type="number" id="interactionDelay" min="0" max="3600" step="1"
                        class="num sm" />
                 <span class="unit">seconds of quiet first</span>
               </div>
-              <div class="orow tight hidden" id="ignoreInputsRow">
+              <div class="subrow hidden" id="ignoreInputsRow">
                 <div class="otxt"><b>Ignore typing in fields</b>
                   <span>Using an input does not count as interaction</span></div>
-                <label class="sw"><input type="checkbox" id="ignoreInputs" /><span></span></label>
+                <label class="sw sm"><input type="checkbox" id="ignoreInputs" /><span></span></label>
               </div>
             </div>
           </div>
@@ -550,14 +550,15 @@
             <div class="otxt"><b>Outline the match</b><span>Ring the element for 8s</span></div>
             <label class="sw"><input type="checkbox" id="alertHighlight" /><span></span></label>
           </div>
-          <div class="card">
-            <div class="lbl">Webhook</div>
-            <div class="row">
-              <input type="text" id="webhookUrl" class="wide mono"
-                     placeholder="https://hooks.example.com/…" />
-              <button type="button" id="testHook" class="ghost">Test</button>
-            </div>
-            <div class="note">Posts keyword, type and URL. Never page contents.</div>
+          <div class="orow">
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path
+              d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path
+              d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></div>
+            <div class="otxt"><b>Send webhook alerts</b>
+              <span id="hookCount">POST to the endpoints set up in Settings</span></div>
+            <button type="button" id="openHooks" class="pill link">Webhooks</button>
+            <label class="sw"><input type="checkbox" id="webhookEnabled" /><span></span></label>
           </div>
         </div>
 

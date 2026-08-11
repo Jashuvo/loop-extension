@@ -14,9 +14,9 @@ const BOOLS = [
   'monitorEnabled', 'caseSensitive', 'skipRepeat',
   'alertNotify', 'alertSound', 'alertFocus', 'alertHighlight',
   'clickOnMatch', 'alarmOnCaptcha', 'alarmOnError',
-  'scrollRestore', 'ignoreInputs',
+  'scrollRestore', 'ignoreInputs', 'webhookEnabled',
 ];
-const TEXTS = ['selector', 'monitorScope', 'stopAt', 'webhookUrl', 'soundUrl'];
+const TEXTS = ['selector', 'monitorScope', 'stopAt', 'soundUrl'];
 
 /** Segmented controls, keyed by their data-group. */
 const SEG_KEYS = [
@@ -565,11 +565,29 @@ $('testSound').addEventListener('click', async () => {
   if (!res?.ok) banner(res?.error || 'Could not play the sound');
 });
 
-$('testHook').addEventListener('click', async () => {
-  const res = await send({ type: 'testWebhook', url: $('webhookUrl').value });
-  banner(res?.ok ? `Webhook replied ${res.data.status}` : res?.error || 'Webhook failed',
-    res?.ok ? 'good' : 'err');
+/**
+ * Endpoints are global and edited in Settings; the popup only says whether this
+ * site uses them. Deep-linked so the list is on screen and flagged on arrival,
+ * rather than dropping you at the top of a settings page to go hunting.
+ */
+$('openHooks').addEventListener('click', () => {
+  chrome.tabs.create({ url: chrome.runtime.getURL('settings.html#webhooks') });
+  window.close();
 });
+
+/** "2 endpoints, 1 off" reads better than a number the user has to interpret. */
+async function paintHookCount() {
+  const { settings = {} } = await chrome.storage.local.get('settings');
+  const hooks = (settings.webhooks || []).filter((h) => h.url);
+  const on = hooks.filter((h) => h.enabled !== false).length;
+  const el = $('hookCount');
+  if (!hooks.length) {
+    el.textContent = 'No endpoints yet — set one up in Settings';
+    return;
+  }
+  const off = hooks.length - on;
+  el.textContent = `${plural(on, 'endpoint')} on${off ? `, ${off} off` : ''}`;
+}
 
 $('stopAll').addEventListener('click', async () => {
   await send({ type: 'stopAll' });
@@ -626,6 +644,7 @@ async function loadCustomTones() {
 (async function init() {
   const got = await chrome.storage.local.get('settings');
   applyPrefs(got.settings || {});
+  await paintHookCount();
   await loadCustomTones(); // before the profile loads, so its tone can be selected
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });

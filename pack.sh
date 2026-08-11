@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 VERSION=$(python3 -c "import json;print(json.load(open('manifest.json'))['version'])")
 FILES=(manifest.json background.js popup.html popup.css popup.js
-       picker.js offscreen.html offscreen.js options.html options.css options.js
+       picker.js offscreen.html offscreen.js settings.html settings.css settings.js
        icons fonts)
 
 mkdir -p dist

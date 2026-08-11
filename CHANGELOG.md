@@ -3,6 +3,30 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 4.3.1
+
+Fixed
+- **The settings page still could not be scrolled.** 4.3.0 undid the `body`
+  cap it inherits from `popup.css` but not `html { overflow: hidden }`, which
+  that stylesheet also sets so the popup window can never grow a scrollbar of
+  its own. The test missed it because `scrollTo()` keeps working when the root
+  is `overflow:hidden` — it now asserts on computed `overflowY`.
+- The reload-behaviour card was flush against its own edge: a second `.osub.col`
+  rule appended later in the stylesheet overrode the indent, so nothing in the
+  block lined up with the label above it. One rule now, and the dependent
+  switch inside it gets a container instead of floating.
+- The settings deep-link highlight used `requestAnimationFrame`, which does not
+  fire while a tab is in the background.
+
+Changed
+- **The popup no longer asks for a webhook URL.** Endpoints live in Settings and
+  are shared; the popup is a switch for whether this site posts to them, plus a
+  Webhooks shortcut that opens Settings on the list and rings it. A per-site URL
+  box meant pasting the same endpoint on every page you watched, and it could
+  silently disagree with what Settings said.
+- `options.html` / `.css` / `.js` renamed to `settings.*`, so the page's URL and
+  the name it goes by finally match.
+
 ## 4.3.0
 
 Fixed
