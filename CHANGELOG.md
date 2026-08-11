@@ -3,6 +3,19 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 4.3.3
+
+Fixed
+- **"I set 5 minutes but it cycles every 5 seconds and never alerts."** Both
+  halves were the panel misreporting a job that was working correctly.
+  `NEXT` showed the soonest of the reload, click and scan countdowns without
+  saying which — a 5m reload beside a 5s scan read as the reload cycling every
+  five seconds. It now names what it is counting down to.
+- A keyword that is *already* on the page when you press Start is the
+  edge-trigger baseline, so the job sits deliberately quiet until the keyword
+  goes away and comes back. Correct, but indistinguishable from broken: the
+  popup now says so, and says what will change it.
+
 ## 4.3.2
 
 Fixed

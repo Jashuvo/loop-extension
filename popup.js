@@ -259,14 +259,27 @@ function paint(st) {
     $('statReloads').textContent = st.reloads;
     $('statClicks').textContent = st.clicks;
     $('statMatches').textContent = st.matches;
-    const next = [st.nextReloadIn, st.nextClickIn, st.nextMonitorIn].filter((v) => v != null);
-    $('statNext').textContent = paused ? '❙❙' : next.length ? fmt(Math.min(...next)) : '—';
+    // One number that silently switches between three different countdowns is
+    // unreadable: a 5m reload alongside a 5s scan looks like the reload is
+    // cycling every five seconds. Say which one it is.
+    const due = [
+      [st.nextReloadIn, 'next reload'],
+      [st.nextClickIn, 'next click'],
+      [st.nextMonitorIn, 'next scan'],
+    ].filter(([v]) => v != null).sort((a, b) => a[0] - b[0]);
+    $('statNext').textContent = paused ? '❙❙' : due.length ? fmt(due[0][0]) : '—';
+    $('statNextLabel').textContent = paused || !due.length ? 'next' : due[0][1];
     $('deadlineLeft').textContent = st.deadlineIn != null
       ? human(st.deadlineIn / 1000) : 'no stop condition';
 
     if (st.lastError) banner(st.lastError, 'err');
     else if (st.lastMatch) banner(`Matched: ${st.lastMatch}`, 'good');
-    else banner('');
+    else if (st.watchArmed === false) {
+      // Deliberately silent, not broken — say so, and say what changes it.
+      banner('Your keyword is already on this page, so there is nothing new to '
+           + 'report. You will be alerted when it turns up again after a reload.',
+      'warn');
+    } else banner('');
   } else {
     $('deadlineLeft').textContent = 'not running';
     if (st.last?.reason) {

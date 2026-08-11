@@ -982,6 +982,47 @@ sw.evaluate("chrome.tabs.query({}).then(ts=>Promise.all(ts"
             ".map(t=>chrome.tabs.remove(t.id))))")
 time.sleep(0.6)
 
+suite("20d. a silent watcher explains itself")
+# Reported as "5m interval but it cycles every 5s and never alerts". Both halves
+# were the UI's fault, not the timers': NEXT showed the soonest of three
+# countdowns without saying which, and a keyword already on the page at Start is
+# the edge-trigger baseline, so the job is deliberately — and invisibly — quiet.
+reset_page()
+set_status("friend")
+start({"reloadEnabled": True, "reloadInterval": 300, "jitter": 0,
+       "clickEnabled": False, "monitorEnabled": True, "keywords": ["friend"],
+       "monitorMode": "found", "monitorInterval": 5, "onDetect": "stop",
+       "alertNotify": False, "alertSound": False, "alertHighlight": False})
+time.sleep(2.5)
+st = job_status()
+info(f"nextReload={st['nextReloadIn']}ms nextMonitor={st['nextMonitorIn']}ms "
+     f"watchArmed={st['watchArmed']}")
+check(st["nextReloadIn"] > 290000, f"the 5m interval really is set ({st['nextReloadIn']}ms)")
+check(st["nextMonitorIn"] < 6000, "and the scan is the thing due in seconds")
+check(st["watchArmed"] is False,
+      "a keyword already present is reported as an unarmed watcher")
+
+pop = open_popup()
+if check(pop is not None, "popup opened"):
+    label = pop.evaluate("document.getElementById('statNextLabel').textContent")
+    check(label == "next scan", f"the countdown says which one it is ({label!r})")
+    msg = pop.evaluate("document.getElementById('banner').textContent")
+    check("already on this page" in msg, f"and the silence is explained ({msg[:60]!r})")
+    check(pop.evaluate("document.getElementById('banner').className").find("warn") >= 0,
+          "as a notice, not an error")
+close_popup()
+
+# It must still alert once the keyword genuinely comes and goes.
+set_status("nothing here")
+time.sleep(7)
+check(job_status()["watchArmed"] is True, "the watcher re-arms when the keyword clears")
+set_status("friend is back")
+time.sleep(8)
+st = job_status()
+fired = st["matches"] if st["running"] else (st.get("last") or {}).get("matches", 0)
+check(fired >= 1, f"and alerts when it returns ({fired})")
+stop()
+
 suite("21a. editing a setting does not restart the countdown")
 # The popup applies on every change, so adjusting anything used to push the next
 # reload back to a full interval. With a 30s interval and a user poking at the

@@ -32,6 +32,11 @@ Don't re-derive these. They cost real debugging time to establish.
 - **MV3 evicts idle workers at ~30s.** Two defences: a 20s `chrome.*` ping while
   a job runs, and a 30s `chrome.alarms` heartbeat that calls `restore()` from
   `chrome.storage.session`. Don't remove either.
+- **A correct job that says nothing looks broken.** `status()` reports
+  `watchArmed`, and the popup explains a watcher that is quiet because its
+  keyword was already present. `NEXT` names which countdown it is showing —
+  one number silently switching between three was read as the reload cycling at
+  the scan interval.
 - **Watch alerts are edge-triggered** — one alert per transition, re-armed when
   the condition clears. `skipRepeat` additionally mutes a keyword permanently
   once reported; the two interact, so test both.
@@ -77,7 +82,7 @@ Don't re-derive these. They cost real debugging time to establish.
 | `picker.js` | Injected crosshair for picking coordinates or a selector |
 | `offscreen.*` | Alert tone synthesis |
 | `settings.*` | Settings page — global prefs, autostart list, webhooks, hotkeys |
-| `test/run_tests.py` | 376 checks against a real Chrome over CDP |
+| `test/run_tests.py` | 385 checks against a real Chrome over CDP |
 | `test/run_tntdash.py` | 32 live checks against tntdash.one (needs network) |
 
 The header menu writes **prefs**; everything in the panels writes the **profile**.

@@ -1404,6 +1404,11 @@ function status(tabId) {
     nextClickIn: job.nextClickAt ? Math.max(0, job.nextClickAt - Date.now()) : null,
     nextMonitorIn: job.nextMonitorAt ? Math.max(0, job.nextMonitorAt - Date.now()) : null,
     deadlineIn: job.deadlineAt ? Math.max(0, job.deadlineAt - Date.now()) : null,
+    // Watching is edge-triggered, so a keyword that is already on the page when
+    // you press Start is the baseline and raises nothing. Without surfacing
+    // that, a job sitting there deliberately silent is indistinguishable from
+    // one that is simply broken.
+    watchArmed: job.cfg.monitorEnabled ? job.lastCondition !== true : null,
     lastMatch: job.lastMatch,
     lastMatchAt: job.lastMatchAt,
     lastError: job.lastError,
