@@ -17,6 +17,8 @@ Don't re-derive these. They cost real debugging time to establish.
 - **Nothing may read `prefs` or `jobs` before `boot()` resolves.** A worker is
   usually spawned *by* the event it is handling; read too early and you get
   `PREF_DEFAULTS` with an empty `autoStartUrls`. Every listener awaits `boot()`.
+- **Every auto-start decision is recorded in `autoStartLog`** and shown in
+  Settings. It has six silent exits; debugging it by guesswork does not work.
 - **Navigation events are not a reliable auto-start trigger** — they miss any
   tab that loaded before the worker did. `sweepAutoStart()` on the one-minute
   alarm is the net, not a nicety.
@@ -102,7 +104,7 @@ Don't re-derive these. They cost real debugging time to establish.
 | `picker.js` | Injected crosshair for picking coordinates or a selector |
 | `offscreen.*` | Alert tone synthesis |
 | `settings.*` | Settings page — global prefs, autostart list, webhooks, hotkeys |
-| `test/run_tests.py` | 419 checks against a real Chrome over CDP |
+| `test/run_tests.py` | 424 checks against a real Chrome over CDP |
 | `test/run_tntdash.py` | 32 live checks against tntdash.one (needs network) |
 
 The header menu writes **prefs**; everything in the panels writes the **profile**.

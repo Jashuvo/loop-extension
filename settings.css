@@ -627,3 +627,9 @@ a.ghost {
 @media (prefers-reduced-motion: reduce) {
   #hookBlock { transition: none; }
 }
+
+/* A reason autostart declined, rather than a count. */
+.pill.warn {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 16%, transparent);
+}

@@ -209,6 +209,38 @@ async function loadRules() {
   }
 }
 
+const AUTO_LABEL = {
+  started: ['started', ''],
+  skipped: ['not started', 'x'],
+  off: ['switched off', 'x'],
+  'no match': ['no match', 'x'],
+  failed: ['could not start', 'x'],
+};
+
+async function loadAutoLog() {
+  const res = await send({ type: 'autoStartLog' });
+  const box = $('autoLog');
+  box.textContent = '';
+  const rows = res?.data || [];
+  if (!rows.length) {
+    const d = document.createElement('div');
+    d.className = 'note';
+    d.textContent = 'Nothing checked yet. Open a page you expect to start by itself.';
+    box.appendChild(d);
+    return;
+  }
+  for (const r of rows) {
+    const [label, cls] = AUTO_LABEL[r.outcome] || [r.outcome, ''];
+    const when = new Date(r.at).toLocaleTimeString();
+    const row = itemRow(r.url, `${when} · ${label}${r.detail ? ` — ${r.detail}` : ''}`, true);
+    const tag = document.createElement('span');
+    tag.className = `pill ${cls === 'x' ? 'warn' : ''}`;
+    tag.textContent = label;
+    row.appendChild(tag);
+    box.appendChild(row);
+  }
+}
+
 async function loadSites() {
   const store = await chrome.storage.local.get(null);
   const box = $('siteList');
@@ -519,7 +551,7 @@ all('.sideb').forEach((b) =>
     if (b.dataset.sec === 'hotkeys') loadCommands();
     if (b.dataset.sec === 'notify') { loadSounds(); renderWebhooks(); }
     if (b.dataset.sec === 'sites') loadSites();
-    if (b.dataset.sec === 'autostart') loadRules();
+    if (b.dataset.sec === 'autostart') { loadRules(); loadAutoLog(); }
   }));
 
 /**
@@ -563,6 +595,8 @@ all('input, select, textarea').forEach((el) =>
 $('defaultVolume').addEventListener('input', () => {
   $('volLabel').textContent = `${$('defaultVolume').value}%`;
 });
+
+$('autoLogRefresh').addEventListener('click', loadAutoLog);
 
 $('presetsReset').addEventListener('click', () => {
   prefs.presets = [...DEFAULTS.presets];
@@ -676,6 +710,7 @@ $('support').addEventListener('click', (e) => {
   await refreshToneOptions();   // before paint, so the saved tone can be selected
   paint();
   renderWebhooks();
-  await Promise.all([loadRules(), loadSites(), loadCommands(), loadSounds()]);
+  await Promise.all([loadRules(), loadSites(), loadCommands(), loadSounds(),
+    loadAutoLog()]);
   openDeepLink();
 })();

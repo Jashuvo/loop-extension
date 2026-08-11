@@ -1512,6 +1512,79 @@ if check(bool(dt), "settings opened at the deep link"):
 sw.evaluate(f"chrome.tabs.remove({deep})")
 time.sleep(0.4)
 
+suite("21f. autostart says why it did not fire")
+# "Sometimes it works and sometimes it doesn't" is unanswerable while every
+# decision is silent. maybeAutoStart has six separate early exits and only one
+# of them said anything, to a console nobody opens.
+sw.evaluate("autoStartLog.length = 0")
+
+
+def auto_log():
+    r = sw.evaluate("JSON.stringify(autoStartLog.map(x=>({o:x.outcome,d:x.detail})))")
+    return json.loads(r)
+
+
+def open_bg(url):
+    for _ in range(6):
+        try:
+            return sw.evaluate(f"chrome.tabs.create({{url:'{url}',active:false}}).then(t=>t.id)")
+        except Exception:
+            time.sleep(1.5)
+    return None
+
+
+sw.evaluate("chrome.storage.local.remove('settings')")
+time.sleep(0.6)
+tabA = open_bg(SITE)
+time.sleep(2.5)
+check(auto_log() and auto_log()[0]["o"] == "no match",
+      f"an unconfigured URL is reported as no match ({auto_log()[:1]})")
+sw.evaluate(f"chrome.tabs.remove({tabA})")
+
+sw.evaluate("chrome.storage.local.set({settings:" + json.dumps(
+    {"refreshOnUrlOpen": False, "autoStartUrls": [f"127.0.0.1:{HTTP_PORT}"]}) + "})")
+time.sleep(0.8)
+tabB = open_bg(SITE)
+time.sleep(2.5)
+top = auto_log()[0]
+check(top["o"] == "off" and "Refresh on URL opening" in top["d"],
+      f"the master switch being off is reported ({top})")
+sw.evaluate(f"chrome.tabs.remove({tabB})")
+
+# The likeliest real cause: the site's saved profile has nothing switched on,
+# so there is literally nothing to start — and that used to be a console warning.
+sw.evaluate("chrome.storage.local.set({settings:" + json.dumps(
+    {"refreshOnUrlOpen": True, "autoStartUrls": [f"127.0.0.1:{HTTP_PORT}"]}) + "})")
+sw.evaluate(f"chrome.storage.local.set({{'profile:{SITE.rstrip('/')}/':" + json.dumps(
+    {"reloadEnabled": False, "clickEnabled": False, "monitorEnabled": False}) + "})")
+time.sleep(0.8)
+tabC = open_bg(SITE)
+time.sleep(2.5)
+top = auto_log()[0]
+info(f"nothing enabled -> {top}")
+check(top["o"] == "failed" and "Enable" in top["d"],
+      f"a profile with nothing switched on is reported, not swallowed ({top})")
+sw.evaluate(f"chrome.tabs.remove({tabC})")
+
+sw.evaluate(f"chrome.storage.local.set({{'profile:{SITE.rstrip('/')}/':" + json.dumps(
+    {"reloadEnabled": True, "reloadInterval": 30, "clickEnabled": False,
+     "monitorEnabled": False}) + "})")
+time.sleep(0.8)
+tabD = open_bg(SITE)
+time.sleep(3)
+top = auto_log()[0]
+check(top["o"] == "started", f"and a working setup is reported as started ({top})")
+sw.evaluate(f"(async()=>{{suppress({tabD});await stopJob({tabD},'manual');return 1}})()")
+time.sleep(0.6)
+sw.evaluate(f"chrome.tabs.reload({tabD})")
+time.sleep(3)
+top = auto_log()[0]
+check(top["o"] == "skipped" and "stopped this tab" in top["d"],
+      f"stopping by hand is reported too ({top})")
+sw.evaluate(f"chrome.tabs.remove({tabD})")
+sw.evaluate("chrome.storage.local.remove('settings')")
+time.sleep(0.5)
+
 suite("22a. the settings page does not move between sections")
 geo_tab = sw.evaluate(
     f"chrome.tabs.create({{url:'chrome-extension://{ext_id}/settings.html',"

@@ -3,6 +3,19 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 4.6.0
+
+Added
+- **Autostart now says why it did or did not fire.** Settings → Autostart lists
+  the last 25 pages checked with the reason for each: no rule matched, the
+  master switch is off, the tab was stopped by hand, the site's profile has
+  nothing switched on, or it started. `maybeAutoStart()` has six separate early
+  exits and only one of them said anything — to a console nobody opens — which
+  made "sometimes it works and sometimes it doesn't" impossible to answer.
+- In particular, a profile with reload, click *and* watch all switched off threw
+  "Enable auto-reload, auto-click, or the page monitor" and that was swallowed
+  as a console warning. It is now reported like any other outcome.
+
 ## 4.5.2
 
 Fixed

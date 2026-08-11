@@ -1736,9 +1736,28 @@ function scheduleOpen(sched, now = new Date()) {
 const autoStartHit = (url) =>
   (prefs.autoStartUrls || []).some((p) => ruleMatches({ pattern: p, enabled: true }, url));
 
+/**
+ * Every reason auto-start decided not to run, newest first.
+ *
+ * It has six separate silent exits and the only one that said anything wrote to
+ * a console nobody opens. "Sometimes it works and sometimes it doesn't" is
+ * unanswerable without this; with it, the settings page can just show why.
+ */
+const autoStartLog = [];
+
+function noteAutoStart(url, outcome, detail) {
+  autoStartLog.unshift({ at: Date.now(), url: url || '', outcome, detail: detail || '' });
+  autoStartLog.length = Math.min(autoStartLog.length, 25);
+  chrome.storage.session.set({ autoStartLog }).catch(() => {});
+}
+
 async function maybeAutoStart(tabId, url, knownRules) {
-  if (jobs.has(tabId) || suppressed.has(tabId)) return;
+  if (jobs.has(tabId)) return;
   if (!/^https?:/i.test(url || '')) return;
+  if (suppressed.has(tabId)) {
+    return noteAutoStart(url, 'skipped',
+      'you stopped this tab by hand — it re-arms when the tab goes somewhere else');
+  }
 
   const rules = knownRules || await getRules();
   const rule = rules.find((r) => ruleMatches(r, url) && scheduleOpen(r.schedule));
@@ -1746,15 +1765,30 @@ async function maybeAutoStart(tabId, url, knownRules) {
   // A rule carries its own settings; a bare Autostart URL uses whatever that
   // site was last configured with.
   let cfg = rule?.cfg;
-  if (!cfg && prefs.refreshOnUrlOpen && autoStartHit(url)) {
+  let via = rule ? `rule "${rule.pattern}"` : '';
+  if (!cfg && autoStartHit(url)) {
+    if (!prefs.refreshOnUrlOpen) {
+      return noteAutoStart(url, 'off',
+        'the URL is on the Autostart list, but "Refresh on URL opening" is switched off');
+    }
     cfg = await loadProfile(url);
+    via = 'the Autostart list';
   }
-  if (!cfg) return;
+  if (!cfg) {
+    const outOfHours = rules.find((r) => ruleMatches(r, url));
+    return noteAutoStart(url, 'no match', outOfHours
+      ? `rule "${outOfHours.pattern}" matches but is outside its schedule`
+      : 'no rule and no Autostart entry matches this URL');
+  }
 
   try {
     await startJob(tabId, { ...cfg }, { auto: true });
+    noteAutoStart(url, 'started', `via ${via}`);
   } catch (e) {
-    console.warn('auto-start failed:', e?.message || e);
+    // Overwhelmingly this is "nothing is switched on for this site" — the
+    // profile it loaded has reload, click and watch all off, so there is
+    // nothing to start. Silently warning about that was the worst of it.
+    noteAutoStart(url, 'failed', String(e?.message || e));
   }
 }
 
@@ -1908,8 +1942,9 @@ let booted = null;
 function boot() {
   booted ||= (async () => {
     await loadPrefs();
-    const got = await chrome.storage.session.get(SUPPRESS_KEY);
+    const got = await chrome.storage.session.get([SUPPRESS_KEY, 'autoStartLog']);
     for (const id of got[SUPPRESS_KEY] || []) suppressed.add(id);
+    if (!autoStartLog.length) autoStartLog.push(...(got.autoStartLog || []));
     await restore();
   })();
   return booted;
@@ -2306,6 +2341,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           sendResponse({ ok: true, data: status(msg.tabId) });
           break;
         }
+
+        case 'autoStartLog':
+          sendResponse({ ok: true, data: autoStartLog });
+          break;
 
         case 'getRules':
           sendResponse({ ok: true, data: await getRules() });
