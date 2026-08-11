@@ -14,7 +14,7 @@ const BOOLS = [
   'monitorEnabled', 'caseSensitive', 'skipRepeat',
   'alertNotify', 'alertSound', 'alertFocus', 'alertHighlight',
   'clickOnMatch', 'alarmOnCaptcha', 'alarmOnError',
-  'scrollRestore', 'ignoreInputs', 'webhookEnabled',
+  'scrollRestore', 'ignoreInputs', 'webhookEnabled', 'alertOnFirstScan',
 ];
 const TEXTS = ['selector', 'monitorScope', 'stopAt', 'soundUrl'];
 
@@ -259,14 +259,15 @@ function paint(st) {
     $('statReloads').textContent = st.reloads;
     $('statClicks').textContent = st.clicks;
     $('statMatches').textContent = st.matches;
-    // One number that silently switches between three different countdowns is
-    // unreadable: a 5m reload alongside a 5s scan looks like the reload is
-    // cycling every five seconds. Say which one it is.
+    // Show the reload countdown whenever there is one. Picking the *soonest* of
+    // the three was defensible and wrong in practice: the scan interval is a
+    // default nobody sets, so a 5m reload beside a 5s scan read as the reload
+    // cycling every five seconds. People come here to see their reload timer.
     const due = [
       [st.nextReloadIn, 'next reload'],
       [st.nextClickIn, 'next click'],
       [st.nextMonitorIn, 'next scan'],
-    ].filter(([v]) => v != null).sort((a, b) => a[0] - b[0]);
+    ].filter(([v]) => v != null);
     $('statNext').textContent = paused ? '❙❙' : due.length ? fmt(due[0][0]) : '—';
     $('statNextLabel').textContent = paused || !due.length ? 'next' : due[0][1];
     $('deadlineLeft').textContent = st.deadlineIn != null
@@ -274,7 +275,7 @@ function paint(st) {
 
     if (st.lastError) banner(st.lastError, 'err');
     else if (st.lastMatch) banner(`Matched: ${st.lastMatch}`, 'good');
-    else if (st.watchArmed === false) {
+    else if (st.watchArmed === false && !st.cfg?.alertOnFirstScan) {
       // Deliberately silent, not broken — say so, and say what changes it.
       banner('Your keyword is already on this page, so there is nothing new to '
            + 'report. You will be alerted when it turns up again after a reload.',

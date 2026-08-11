@@ -30,6 +30,7 @@ const DEFAULTS = {
   defaultMatchType: 'text',
   defaultMatchSource: 'text',
   defaultSkipRepeat: false,
+  defaultAlertOnFirstScan: false,
   defaultNotify: true,
   defaultSound: true,
   defaultFocus: false,
@@ -47,7 +48,7 @@ const DEFAULTS = {
 
 const BOOLS = [
   'focusMode', 'badgeCountdown', 'defaultBypass',
-  'defaultVisualTimer', 'defaultSkipRepeat', 'defaultStopOnMatch',
+  'defaultVisualTimer', 'defaultSkipRepeat', 'defaultAlertOnFirstScan', 'defaultStopOnMatch',
   'defaultNotify', 'defaultSound', 'defaultFocus', 'defaultHighlight',
   'refreshOnUrlOpen', 'refreshOnRestart',
   'defaultScrollRestore', 'defaultIgnoreInputs',

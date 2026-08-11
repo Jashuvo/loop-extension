@@ -34,9 +34,11 @@ Don't re-derive these. They cost real debugging time to establish.
   `chrome.storage.session`. Don't remove either.
 - **A correct job that says nothing looks broken.** `status()` reports
   `watchArmed`, and the popup explains a watcher that is quiet because its
-  keyword was already present. `NEXT` names which countdown it is showing —
-  one number silently switching between three was read as the reload cycling at
-  the scan interval.
+  keyword was already present. `alertOnFirstScan` opts out of the baseline
+  entirely.
+- **`NEXT` shows the reload countdown, not the soonest one.** Picking the
+  soonest is defensible and wrong: `monitorInterval` is a default nobody sets,
+  so a 5m reload beside a 5s scan reads as the reload cycling every 5s.
 - **Watch alerts are edge-triggered** — one alert per transition, re-armed when
   the condition clears. `skipRepeat` additionally mutes a keyword permanently
   once reported; the two interact, so test both.
@@ -82,7 +84,7 @@ Don't re-derive these. They cost real debugging time to establish.
 | `picker.js` | Injected crosshair for picking coordinates or a selector |
 | `offscreen.*` | Alert tone synthesis |
 | `settings.*` | Settings page — global prefs, autostart list, webhooks, hotkeys |
-| `test/run_tests.py` | 385 checks against a real Chrome over CDP |
+| `test/run_tests.py` | 389 checks against a real Chrome over CDP |
 | `test/run_tntdash.py` | 32 live checks against tntdash.one (needs network) |
 
 The header menu writes **prefs**; everything in the panels writes the **profile**.

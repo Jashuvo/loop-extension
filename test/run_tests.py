@@ -1004,8 +1004,12 @@ check(st["watchArmed"] is False,
 
 pop = open_popup()
 if check(pop is not None, "popup opened"):
+    # The scan interval is a default nobody sets, so showing it as the headline
+    # countdown reads as the reload cycling every five seconds. Reload wins.
     label = pop.evaluate("document.getElementById('statNextLabel').textContent")
-    check(label == "next scan", f"the countdown says which one it is ({label!r})")
+    shown = pop.evaluate("document.getElementById('statNext').textContent")
+    check(label == "next reload",
+          f"the countdown shows the reload, not the scan ({label!r} = {shown})")
     msg = pop.evaluate("document.getElementById('banner').textContent")
     check("already on this page" in msg, f"and the silence is explained ({msg[:60]!r})")
     check(pop.evaluate("document.getElementById('banner').className").find("warn") >= 0,
@@ -1021,6 +1025,39 @@ time.sleep(8)
 st = job_status()
 fired = st["matches"] if st["running"] else (st.get("last") or {}).get("matches", 0)
 check(fired >= 1, f"and alerts when it returns ({fired})")
+stop()
+
+suite("20e. alert on the first scan")
+# Opt back in: watching a page precisely because it may *already* say the thing
+# is a real case, and waiting a whole interval to be told so is useless.
+reset_page()
+set_status("friend")
+check(sw.evaluate("normalise({}).alertOnFirstScan") is False, "off by default")
+start({"reloadEnabled": True, "reloadInterval": 300, "jitter": 0,
+       "clickEnabled": False, "monitorEnabled": True, "keywords": ["friend"],
+       "monitorMode": "found", "monitorInterval": 5, "onDetect": "stop",
+       "alertOnFirstScan": True, "alertNotify": False, "alertSound": False,
+       "alertHighlight": False})
+time.sleep(2.5)
+st = job_status()
+fired = st["matches"] if st["running"] else (st.get("last") or {}).get("matches", 0)
+info(f"matches={fired} running={st['running']}")
+check(fired >= 1, f"a keyword already present alerts straight away ({fired})")
+check(st["running"] is False, "and onDetect=stop still stops the job")
+stop()
+
+# With it off, the same setup must stay quiet — the default must not regress.
+reset_page()
+set_status("friend")
+start({"reloadEnabled": True, "reloadInterval": 300, "jitter": 0,
+       "clickEnabled": False, "monitorEnabled": True, "keywords": ["friend"],
+       "monitorMode": "found", "monitorInterval": 5, "onDetect": "stop",
+       "alertOnFirstScan": False, "alertNotify": False, "alertSound": False,
+       "alertHighlight": False})
+time.sleep(2.5)
+st = job_status()
+check(st["running"] is True and st["matches"] == 0,
+      "and with it off the opening scan is still only a baseline")
 stop()
 
 suite("21a. editing a setting does not restart the countdown")

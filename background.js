@@ -70,6 +70,11 @@ const DEFAULTS = {
   caseSensitive: false,
   monitorInterval: 5, // seconds; 0 = only after each page load
   skipRepeat: false,
+  // Off: a keyword already on the page when you press Start is the baseline and
+  // raises nothing. On: the opening scan can alert like any other, which is
+  // what you want when you are watching a page that is already showing what
+  // you care about.
+  alertOnFirstScan: false,
 
   // what a match does
   alertNotify: true,
@@ -129,6 +134,7 @@ const PREF_DEFAULTS = {
   defaultMatchType: 'text',
   defaultMatchSource: 'text',
   defaultSkipRepeat: false,
+  defaultAlertOnFirstScan: false,
   defaultNotify: true,
   defaultSound: true,
   defaultFocus: false,
@@ -1048,7 +1054,10 @@ async function runMonitor(job, { baseline = false } = {}) {
   // this, starting on a page that already contains the keyword fires an alert
   // instantly — and with "stop on detection" that killed the job before the
   // first reload, which looked like the reloader never starting at all.
-  if (baseline) {
+  // `alertOnFirstScan` opts back in: some people are watching a page precisely
+  // because it may already say the thing, and waiting a whole interval to be
+  // told so is useless.
+  if (baseline && !cfg.alertOnFirstScan) {
     job.lastCondition = condition;
     return;
   }
@@ -1474,6 +1483,7 @@ function profileSeed() {
     matchType: prefs.defaultMatchType,
     matchSource: prefs.defaultMatchSource,
     skipRepeat: prefs.defaultSkipRepeat,
+    alertOnFirstScan: prefs.defaultAlertOnFirstScan,
     alertTone: prefs.defaultTone,
     alertVolume: finite(prefs.defaultVolume, 100) / 100,
     soundLength: prefs.defaultSoundLength,
