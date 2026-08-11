@@ -120,6 +120,18 @@ as a tab with only the active-tab lookup stubbed).
 Timing assertions need margin. A 1s interval checked over 3.6s fails on one slow
 cycle — give it 5s.
 
+## Releasing
+
+`./pack.sh` builds `dist/loop-<version>.zip` for the Web Store;
+`./pack.sh --share` also builds a side-loadable folder zip with `INSTALL.md`.
+
+`manifest.json` carries a `key` so the extension id stays
+`ocdgenlcgjdclhjngnbiifnfehcdcakd` wherever the folder lives. **`pack.sh`
+strips it from the store build on purpose** — the Web Store issues an id from
+its own key and an uploaded `key` field fights that. The matching private key is
+`loop-signing-key.pem`, gitignored; losing it only matters for self-hosted
+`.crx` updates, not for the store.
+
 ## Conventions
 
 - No frameworks, no bundler. Plain ES2022, `'use strict'`.

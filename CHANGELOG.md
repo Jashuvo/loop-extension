@@ -5,6 +5,14 @@ Versions follow [semver](https://semver.org). The `version` field in
 
 ## 4.3.1
 
+Added
+- **The extension id is pinned.** An unpacked extension derives its id from the
+  folder path, so it changed whenever the folder moved — breaking bookmarks to
+  the settings page and any autostart rule written against a
+  `chrome-extension://` URL. A `key` in the manifest fixes it at
+  `ocdgenlcgjdclhjngnbiifnfehcdcakd` on every machine. `pack.sh` strips that key
+  from the Web Store build, which gets its id from the store's own key instead.
+
 Fixed
 - **The settings page still could not be scrolled.** 4.3.0 undid the `body`
   cap it inherits from `popup.css` but not `html { overflow: hidden }`, which

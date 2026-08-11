@@ -9,10 +9,26 @@ FILES=(manifest.json background.js popup.html popup.css popup.js
 
 mkdir -p dist
 
-# Store build: only what the extension loads.
+# The `key` in manifest.json pins the extension id for local and side-loaded
+# installs. The Web Store issues its own id from its own key, so a store upload
+# carrying ours is at best ignored and at worst rejected — strip it from that
+# build only. Everything else ships identically.
+STAGE="$(mktemp -d)"
+trap 'rm -rf "$STAGE"' EXIT
+cp -R "${FILES[@]}" "$STAGE"/
+python3 - "$STAGE/manifest.json" <<'PY'
+import json, sys, collections
+p = sys.argv[1]
+m = json.load(open(p), object_pairs_hook=collections.OrderedDict)
+m.pop("key", None)
+json.dump(m, open(p, "w"), indent=2)
+open(p, "a").write("\n")
+PY
+
+# Store build: only what the extension loads, and no signing key.
 OUT="dist/loop-${VERSION}.zip"
 rm -f "$OUT"
-zip -qr "$OUT" "${FILES[@]}" -x '*.DS_Store'
+(cd "$STAGE" && zip -qr - . -x '*.DS_Store') > "$OUT"
 echo "$OUT"
 unzip -l "$OUT" | tail -1
 
