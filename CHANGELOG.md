@@ -3,6 +3,24 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 4.5.0
+
+Added
+- **The matched word is washed as well as outlined**, and the next reload is
+  held back for five seconds so it can actually be read. Outlining the
+  containing element told you *roughly* where the match was; on a short interval
+  the reload wiped it before you saw anything at all.
+
+Fixed
+- **A wedged tab silently ended a click job forever.**
+  `Input.dispatchMouseEvent` waits for the renderer to acknowledge the event,
+  and a throttled renderer — occluded window, machine under load — may never
+  answer. The promise then neither resolved nor rejected: `doClick` sat
+  mid-glide, its timer already spent, and the job stayed "running" while never
+  clicking again. Observed while diagnosing something else, so it is real rather
+  than theoretical. CDP calls now time out, which the click loop already knew
+  how to recover from — it records the error and schedules the next attempt.
+
 ## 4.4.1
 
 Fixed

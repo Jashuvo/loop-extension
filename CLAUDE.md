@@ -26,6 +26,11 @@ Don't re-derive these. They cost real debugging time to establish.
   popup applies on every keystroke and toggle; restarting the reload timer each
   time means a long interval never elapses while anyone is using the panel.
   Only rebuild a timer when the settings governing *its* length changed.
+- **`chrome.debugger.sendCommand` can hang forever, not just fail.** A renderer
+  that has been throttled never acks an input event, and the promise neither
+  resolves nor rejects — `doClick` then sits mid-glide with its timer already
+  spent and the job never clicks again. `cdp()` races every call against
+  `CDP_TIMEOUT_MS`; a rejection is recoverable where a hang is not.
 - **Repeating timers anchor to when a fire was *due*,** via `nextDelay()`. If
   you reschedule after the work completes, click duration (~500ms) is added to
   every gap and "every 1s" silently becomes 1.5s.
@@ -86,7 +91,7 @@ Don't re-derive these. They cost real debugging time to establish.
 | `picker.js` | Injected crosshair for picking coordinates or a selector |
 | `offscreen.*` | Alert tone synthesis |
 | `settings.*` | Settings page — global prefs, autostart list, webhooks, hotkeys |
-| `test/run_tests.py` | 392 checks against a real Chrome over CDP |
+| `test/run_tests.py` | 401 checks against a real Chrome over CDP |
 | `test/run_tntdash.py` | 32 live checks against tntdash.one (needs network) |
 
 The header menu writes **prefs**; everything in the panels writes the **profile**.

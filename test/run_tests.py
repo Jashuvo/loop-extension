@@ -440,6 +440,41 @@ info(f"gaps: {gaps}")
 check(gaps and all(0.85 <= g <= 1.2 for g in gaps),
       f"interval holds at ~1.0s despite click duration ({gaps})")
 
+suite("4b. a wedged tab does not kill the click loop")
+# Seen for real: Input.dispatchMouseEvent waits for a renderer ack, and a
+# throttled renderer may never send one. The promise then neither resolves nor
+# rejects, doClick sits mid-glide forever with its timer already spent, and the
+# job stays "running" while silently never clicking again.
+reset_page()
+sw.evaluate("""globalThis.__hang = true;
+const real = chrome.debugger.sendCommand.bind(chrome.debugger);
+chrome.debugger.sendCommand = (t, m, p) =>
+  (globalThis.__hang && m === 'Input.dispatchMouseEvent')
+    ? new Promise(() => {}) : real(t, m, p);
+1""")
+start({"reloadEnabled": False, "clickEnabled": True, "clickMode": "coords",
+       "x": btn["x"], "y": btn["y"], "clickTrigger": "interval",
+       "clickInterval": 1, "clickCount": 1, "jitter": 0, "humanMove": False})
+time.sleep(20)   # must outlast CDP_TIMEOUT_MS, which is deliberately generous
+st = job_status()
+info(f"running={st['running']} clicks={st['clicks']} error={st.get('lastError')!r}")
+check(st["running"] is True, "the job survives a dispatch that never answers")
+check("timed out" in (st.get("lastError") or ""),
+      f"and says so instead of hanging silently ({st.get('lastError')!r})")
+check(st.get("nextClickIn") is not None, "with another attempt still scheduled")
+
+# The attempt already in flight still has to burn through its own timeout
+# before the next one is scheduled, so give recovery more than one window.
+sw.evaluate("globalThis.__hang = false; 1")
+deadline = time.time() + 25
+while time.time() < deadline and job_status().get("clicks", 0) == 0:
+    time.sleep(1)
+after = job_status()
+check(after["clicks"] >= 1,
+      f"and it resumes by itself once the tab answers again ({after['clicks']})")
+stop()
+sw.evaluate("globalThis.__hang = false; 1")
+
 suite("5. selector mode and multi-click")
 reset_page()
 start({"reloadEnabled": False, "clickEnabled": True, "clickMode": "selector",
@@ -1047,6 +1082,40 @@ time.sleep(3.0)
 later = sw.evaluate(f"chrome.action.getBadgeText({{tabId:{tab_id}}})")
 check(later != badge and re.fullmatch(r"\d+:\d\d", later or ""),
       f"and it ticks without resetting ({badge} -> {later})")
+stop()
+
+suite("20f. the match stays lit long enough to see")
+# Find-on-reload, alert, light up the word, and let it be seen before the next
+# reload. A highlight the reload wipes half a second later is no highlight.
+reset_page()
+set_status("JACKPOT")
+start({"reloadEnabled": True, "reloadInterval": 2, "jitter": 0, "clickEnabled": False,
+       "monitorEnabled": True, "keywords": ["JACKPOT"], "monitorMode": "found",
+       "monitorInterval": 0, "onDetect": "continue", "alertHighlight": True,
+       "alertNotify": False, "alertSound": False})
+sw.evaluate(f"chrome.tabs.reload({tab_id})")
+time.sleep(2.5)
+set_status("JACKPOT")
+
+LIT = """(() => {
+  const lit = [...document.querySelectorAll('*')].filter(e =>
+    (e.style.outline || '').includes('FA966E')
+    || (e.style.outline || '').includes('250, 150, 110'));
+  return JSON.stringify({ n: lit.length, word: (lit[0]?.textContent || '').trim(),
+                          bg: lit[0]?.style.backgroundColor || '' });
+})()"""
+time.sleep(0.6)
+lit = json.loads(page.evaluate(LIT))
+info(f"lit: {lit}")
+check(lit["n"] >= 1, f"the matched word is lit ({lit})")
+check("JACKPOT" in lit["word"], f"and it is the keyword, not the whole page ({lit['word'][:40]!r})")
+check("250, 150, 110" in lit["bg"], f"with a wash behind the text ({lit['bg']!r})")
+
+held = job_status()["nextReloadIn"]
+check(held > 2000, f"the 2s reload is held back so it can be seen ({held}ms)")
+time.sleep(2.5)
+still = json.loads(page.evaluate(LIT))
+check(still["n"] >= 1, f"still lit two and a half seconds later ({still['n']})")
 stop()
 
 suite("20e. alert on the first scan")

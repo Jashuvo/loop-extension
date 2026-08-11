@@ -17,6 +17,8 @@ const KEEPALIVE_MS = 20000;
 const HEARTBEAT_ALARM = 'mcr-heartbeat';
 const SCHEDULE_ALARM = 'mcr-schedule';
 const CDP_VERSION = '1.3';
+/** How long a matched word stays lit, and the reload is held off for. */
+const HIGHLIGHT_MS = 5000;
 
 const DEFAULTS = {
   // reloading
@@ -422,8 +424,28 @@ async function detach(job) {
   }
 }
 
-const cdp = (tabId, method, params) =>
-  chrome.debugger.sendCommand({ tabId }, method, params);
+/**
+ * `Input.dispatchMouseEvent` waits for the renderer to acknowledge the event,
+ * and a renderer that has been throttled — an occluded window, a machine under
+ * load — may never answer. Observed in the wild: the promise neither resolves
+ * nor rejects, so `doClick` sits mid-glide forever, its timer already consumed.
+ * The job stays "running" and silently never clicks again.
+ *
+ * A rejection is recoverable where a hang is not: the caller records it and
+ * schedules the next attempt, so a stalled dispatch costs one click instead of
+ * the rest of the run.
+ */
+/* Generous on purpose. A healthy dispatch is milliseconds; this only has to be
+   short enough that a wedged tab recovers on its own, and long enough that a
+   merely slow one is never mistaken for a wedged one. */
+const CDP_TIMEOUT_MS = 15000;
+
+const cdp = (tabId, method, params) => Promise.race([
+  chrome.debugger.sendCommand({ tabId }, method, params),
+  new Promise((_, reject) => setTimeout(
+    () => reject(new Error(`${method} timed out — the tab stopped responding`)),
+    CDP_TIMEOUT_MS)),
+]);
 
 // ---------------------------------------------------------------- the click
 
@@ -767,11 +789,19 @@ function highlightMatch(opts) {
   }
   if (!el) return false;
 
-  const prev = el.style.outline;
+  const prev = { outline: el.style.outline, offset: el.style.outlineOffset,
+    bg: el.style.backgroundColor };
   el.style.outline = '3px solid #FA966E';
   el.style.outlineOffset = '2px';
+  // Outline alone reads as a border on a block; a wash behind the text is what
+  // makes it obvious *which word* was found.
+  el.style.backgroundColor = 'rgba(250, 150, 110, 0.35)';
   el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  setTimeout(() => { el.style.outline = prev; }, 8000);
+  setTimeout(() => {
+    el.style.outline = prev.outline;
+    el.style.outlineOffset = prev.offset;
+    el.style.backgroundColor = prev.bg;
+  }, opts.ms || 5000);
   return true;
 }
 
@@ -891,8 +921,19 @@ async function fireAlert(job, hits, why) {
       args: [{
         keyword: hits[0], matchType: cfg.matchType,
         scope: cfg.monitorScope, caseSensitive: cfg.caseSensitive,
+        ms: HIGHLIGHT_MS,
       }],
     }).catch(() => {});
+
+    // A highlight the next reload wipes half a second later is no highlight at
+    // all. Hold the reload just long enough to see the word that was found,
+    // then let the normal cadence resume — the delay is not compounded, because
+    // the following interval is measured from when this one was due.
+    if (job.running && !job.paused && cfg.reloadEnabled && job.timers.reload
+        && (!job.nextReloadAt || job.nextReloadAt - Date.now() < HIGHLIGHT_MS)) {
+      clearTimeout(job.timers.reload);
+      scheduleReload(job, HIGHLIGHT_MS);
+    }
   }
 
   if (cfg.alertSound) {
