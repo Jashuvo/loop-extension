@@ -982,6 +982,44 @@ sw.evaluate("chrome.tabs.query({}).then(ts=>Promise.all(ts"
             ".map(t=>chrome.tabs.remove(t.id))))")
 time.sleep(0.6)
 
+suite("21a. editing a setting does not restart the countdown")
+# The popup applies on every change, so adjusting anything used to push the next
+# reload back to a full interval. With a 30s interval and a user poking at the
+# panel every few seconds, the reload never arrived — 0 reloads, forever.
+reset_page()
+start({"reloadEnabled": True, "reloadInterval": 6, "jitter": 0,
+       "clickEnabled": False, "monitorEnabled": False})
+time.sleep(2.5)
+before = job_status()["nextReloadIn"]
+
+# Change something that has nothing to do with the reload cadence.
+sw.evaluate("applyConfig(%d,{reloadEnabled:true,reloadInterval:6,jitter:0,"
+            "clickEnabled:false,monitorEnabled:false,alertHighlight:false})"
+            ".then(()=>1)" % tab_id)
+time.sleep(0.6)
+after = job_status()["nextReloadIn"]
+info(f"nextReloadIn {before}ms -> {after}ms across an unrelated edit")
+check(after < before, f"the countdown keeps running ({before} -> {after})")
+check(after < 6000, f"it was not reset to a full interval ({after}ms)")
+
+# And the reload still actually lands, even while being poked at.
+deadline = time.time() + 12
+while time.time() < deadline and job_status().get("reloads", 0) == 0:
+    sw.evaluate("applyConfig(%d,{reloadEnabled:true,reloadInterval:6,jitter:0,"
+                "clickEnabled:false,monitorEnabled:false}).then(()=>1)" % tab_id)
+    time.sleep(1.5)
+got = job_status().get("reloads", 0)
+info(f"reloads while editing every 1.5s: {got}")
+check(got >= 1, f"a 6s reload still fires while settings are edited ({got})")
+
+# Changing the interval itself *should* restart it — that is the user asking.
+sw.evaluate("applyConfig(%d,{reloadEnabled:true,reloadInterval:40,jitter:0,"
+            "clickEnabled:false,monitorEnabled:false}).then(()=>1)" % tab_id)
+time.sleep(0.6)
+now = job_status()["nextReloadIn"]
+check(now > 30000, f"a new interval does restart the countdown ({now}ms)")
+stop()
+
 suite("21b. scroll restoration")
 tall_tab = sw.evaluate(f"chrome.tabs.create({{url:'{SITE}?tall=1',active:false}})"
                        ".then(t=>t.id)")

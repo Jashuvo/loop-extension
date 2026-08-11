@@ -1331,10 +1331,35 @@ async function applyConfig(tabId, rawCfg) {
   if (!job || !job.running) return null;
 
   const cfg = normalise(rawCfg);
+  const prev = job.cfg;
   const wantsDebugger = cfg.clickEnabled || cfg.clickOnMatch;
   const deadline = job.deadlineAt;
-  job.cfg = cfg;
 
+  /**
+   * Editing a setting must not push the next reload back to a full interval.
+   * The popup applies on *every* change, so poking at anything — even an
+   * unrelated switch — used to restart the countdown: with a 30s interval and a
+   * user adjusting things every few seconds, the reload never arrived at all.
+   *
+   * A countdown is only restarted when the thing that governs its length
+   * actually changed, which is the one case where the user is asking for a new
+   * cadence. The deadline has always worked this way; the rest now match.
+   */
+  const same = (...keys) => keys.every((k) => prev[k] === cfg[k]);
+  const keeps = {
+    reload: same('reloadEnabled', 'intervalMode', 'reloadInterval', 'reloadMin',
+      'reloadMax', 'customH', 'customM', 'customS', 'jitter'),
+    click: same('clickEnabled', 'clickTrigger', 'clickInterval', 'jitter'),
+    monitor: same('monitorEnabled', 'monitorInterval'),
+  };
+  const left = (at) => (at && at > Date.now() ? at - Date.now() : undefined);
+  const remaining = {
+    reload: keeps.reload ? left(job.nextReloadAt) : undefined,
+    click: keeps.click ? left(job.nextClickAt) : undefined,
+    monitor: keeps.monitor ? left(job.nextMonitorAt) : undefined,
+  };
+
+  job.cfg = cfg;
   clearTimers(job);
   if (wantsDebugger && !job.attached) {
     try {
@@ -1349,9 +1374,9 @@ async function applyConfig(tabId, rawCfg) {
   if (!cfg.visualTimer) pushOverlay(job, true);
 
   if (!job.paused) {
-    scheduleReload(job);
-    scheduleClick(job);
-    scheduleMonitor(job);
+    scheduleReload(job, remaining.reload);
+    scheduleClick(job, remaining.click);
+    scheduleMonitor(job, remaining.monitor);
   }
   // Keep the existing deadline rather than restarting the countdown.
   if (deadline) scheduleDeadline(job, deadline);

@@ -3,6 +3,18 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 4.3.2
+
+Fixed
+- **Editing anything while a job ran pushed the next reload back to a full
+  interval, so it often never arrived.** The popup applies on every change, and
+  `applyConfig()` restarted the reload, click and monitor countdowns each time —
+  with a 30s interval and someone adjusting settings every few seconds the
+  reload count stayed at zero indefinitely. Countdowns are now only restarted
+  when the setting that governs their length actually changed, which is the one
+  case where a new cadence is what was asked for. The stop deadline already
+  behaved this way; the rest now match it.
+
 ## 4.3.1
 
 Added

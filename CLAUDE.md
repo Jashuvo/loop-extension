@@ -22,6 +22,10 @@ Don't re-derive these. They cost real debugging time to establish.
   alarm is the net, not a nicety.
 - **`suppressed` is mirrored to session storage.** In memory only, an eviction
   restarts every job the user deliberately stopped.
+- **`applyConfig()` must not restart a countdown that did not change.** The
+  popup applies on every keystroke and toggle; restarting the reload timer each
+  time means a long interval never elapses while anyone is using the panel.
+  Only rebuild a timer when the settings governing *its* length changed.
 - **Repeating timers anchor to when a fire was *due*,** via `nextDelay()`. If
   you reschedule after the work completes, click duration (~500ms) is added to
   every gap and "every 1s" silently becomes 1.5s.
@@ -73,7 +77,7 @@ Don't re-derive these. They cost real debugging time to establish.
 | `picker.js` | Injected crosshair for picking coordinates or a selector |
 | `offscreen.*` | Alert tone synthesis |
 | `settings.*` | Settings page — global prefs, autostart list, webhooks, hotkeys |
-| `test/run_tests.py` | 372 checks against a real Chrome over CDP |
+| `test/run_tests.py` | 376 checks against a real Chrome over CDP |
 | `test/run_tntdash.py` | 32 live checks against tntdash.one (needs network) |
 
 The header menu writes **prefs**; everything in the panels writes the **profile**.
