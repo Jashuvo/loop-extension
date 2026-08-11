@@ -174,14 +174,48 @@ const jobs = new Map();
  * Mirrored into session storage: an evicted worker comes back with an empty
  * Set otherwise, and every stopped tab resurrects itself on the next sweep.
  */
-const suppressed = new Set();
-const saveSuppressed = () => chrome.storage.session.set({ [SUPPRESS_KEY]: [...suppressed] });
+const suppressed = new Map();   // tabId -> when Stop was pressed
+const saveSuppressed = () =>
+  chrome.storage.session.set({ [SUPPRESS_KEY]: [...suppressed] });
 const suppress = (tabId) => {
-  suppressed.add(tabId);
+  suppressed.set(tabId, Date.now());
   saveSuppressed();
 };
 const unsuppress = (tabId) => {
   if (suppressed.delete(tabId)) saveSuppressed();
+};
+
+/**
+ * Stop means "not this page, now" — not "never again in this tab".
+ *
+ * Suppression used to last until the tab navigated to a *different* URL, and
+ * `changeInfo.url` is only set when the URL actually changes. So reloading the
+ * same page never cleared it: auto-start worked once, you pressed Stop to try
+ * again, and that tab was dead for the rest of its life. Reported as "worked
+ * only once on a fresh start, and didn't on any condition at all".
+ *
+ * What suppression is actually for is narrow: a reload that was *already in
+ * flight* when Stop was pressed must not immediately restart the job. So the
+ * test is whether a load **started** after the stop, not how long ago the stop
+ * was — timing out on the clock just made it flaky, since a reload usually
+ * completes inside any grace period worth having. A `loading` event arriving
+ * while suppressed can only be a load the user asked for afterwards.
+ */
+/* A reload already in flight fires its `loading` within a few ms of the stop; a
+   reload the user then asks for is far later. The hard expiry is the backstop:
+   whatever else happens, a tab cannot stay suppressed for more than this, which
+   is the property whose absence made Stop disable a tab permanently. */
+const SUPPRESS_INFLIGHT_MS = 300;
+const SUPPRESS_MAX_MS = 5000;
+
+const suppressedNow = (tabId) => {
+  const at = suppressed.get(tabId);
+  if (at === undefined) return false;
+  if (Date.now() - at > SUPPRESS_MAX_MS) {
+    unsuppress(tabId);
+    return false;
+  }
+  return true;
 };
 /** Short-lived record so the popup can explain why a job ended. */
 const lastStopped = new Map();
@@ -1396,6 +1430,7 @@ async function startJob(tabId, rawCfg, { auto = false } = {}) {
       deadline: null, interact: null,
     },
   };
+  job.url = tab.url;
   jobs.set(tabId, job);
   if (!auto) unsuppress(tabId);
 
@@ -1754,9 +1789,9 @@ function noteAutoStart(url, outcome, detail) {
 async function maybeAutoStart(tabId, url, knownRules) {
   if (jobs.has(tabId)) return;
   if (!/^https?:/i.test(url || '')) return;
-  if (suppressed.has(tabId)) {
+  if (suppressedNow(tabId)) {
     return noteAutoStart(url, 'skipped',
-      'you stopped this tab by hand — it re-arms when the tab goes somewhere else');
+      'you stopped this tab by hand — reload the page to start it again');
   }
 
   const rules = knownRules || await getRules();
@@ -1855,7 +1890,7 @@ async function sweepSchedules() {
   for (const tab of await chrome.tabs.query({ url: ['http://*/*', 'https://*/*'] })) {
     if (jobs.has(tab.id)) continue;
     const rule = rules.find((r) => ruleMatches(r, tab.url) && r.schedule?.enabled);
-    if (rule && scheduleOpen(rule.schedule) && !suppressed.has(tab.id)) {
+    if (rule && scheduleOpen(rule.schedule) && !suppressedNow(tab.id)) {
       startJob(tab.id, { ...rule.cfg }, { auto: true }).catch(() => {});
     }
   }
@@ -1943,7 +1978,10 @@ function boot() {
   booted ||= (async () => {
     await loadPrefs();
     const got = await chrome.storage.session.get([SUPPRESS_KEY, 'autoStartLog']);
-    for (const id of got[SUPPRESS_KEY] || []) suppressed.add(id);
+    for (const e of got[SUPPRESS_KEY] || []) {
+      if (Array.isArray(e)) suppressed.set(e[0], e[1]);
+      else suppressed.set(e, Date.now());
+    }
     if (!autoStartLog.length) autoStartLog.push(...(got.autoStartLog || []));
     await restore();
   })();
@@ -1999,13 +2037,18 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 });
 
 chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
+  // A load beginning while the tab is suppressed is one the user started after
+  // pressing Stop, so it re-arms auto-start. The reload that was already under
+  // way when they stopped fired its `loading` before the suppression existed.
+  if (info.status === 'loading' && !jobs.has(tabId)) {
+    const at = suppressed.get(tabId);
+    if (at !== undefined && Date.now() - at > SUPPRESS_INFLIGHT_MS) unsuppress(tabId);
+  }
   if (info.status !== 'complete') return;
   await boot();
 
   const job = jobs.get(tabId);
   if (!job || !job.running) {
-    // Stop means "not this page"; going somewhere else re-arms auto-start.
-    if (info.url) unsuppress(tabId);
     return maybeAutoStart(tabId, tab.url);
   }
 
@@ -2022,6 +2065,31 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
     }
   }
   if (tab.url === job.startUrl) job.returningTo = null;
+
+  // Arriving at a *different* URL that has its own auto-start settings adopts
+  // them: five pages set up with five presets should each run with their own,
+  // and a job carrying the previous page's interval around is not "remembering"
+  // anything. Only auto-started jobs re-target — a job you started by hand is
+  // yours, and a URL with no settings of its own leaves the job exactly as it
+  // is rather than interrupting it.
+  // NOTE: `changeInfo.url` and `changeInfo.status: 'complete'` arrive in
+  // *separate* onUpdated events, so testing `info.url` here never sees it.
+  // Compare against the URL the job was last configured for instead.
+  const movedTo = tab.url && tab.url !== job.url ? tab.url : null;
+  if (movedTo) job.url = tab.url;
+  if (movedTo && job.auto) {
+    const rules = await getRules();
+    const rule = rules.find((r) => ruleMatches(r, movedTo) && scheduleOpen(r.schedule));
+    if (rule || autoStartHit(movedTo)) {
+      const next = rule?.cfg || await loadProfile(movedTo);
+      const changed = JSON.stringify(normalise(next)) !== JSON.stringify(job.cfg);
+      if (changed) {
+        await applyConfig(tabId, next);
+        noteAutoStart(movedTo, 'started', 'settings for this URL applied on arrival');
+        return;
+      }
+    }
+  }
 
   job.mouse = null; // pointer position is meaningless on a fresh document
   pushOverlay(job); // the overlay died with the old document

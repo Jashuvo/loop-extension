@@ -896,7 +896,7 @@ st = job_status(rule_tab)
 check(st["running"] is True, "a matching tab auto-starts on load")
 check(st.get("auto") is True, "job is flagged as rule-started")
 
-sw.evaluate(f"(async()=>{{suppressed.add({rule_tab});await stopJob({rule_tab},'manual');"
+sw.evaluate(f"(async()=>{{suppress({rule_tab});await stopJob({rule_tab},'manual');"
             "return 'ok'})()")
 sw.evaluate(f"chrome.tabs.reload({rule_tab})")
 time.sleep(2.5)
@@ -1512,6 +1512,81 @@ if check(bool(dt), "settings opened at the deep link"):
 sw.evaluate(f"chrome.tabs.remove({deep})")
 time.sleep(0.4)
 
+suite("21g. Stop does not disable a tab forever")
+# The whole bug: suppression lasted until the tab went to a *different* URL, and
+# changeInfo.url is only set when the URL actually changes. So reloading the same
+# page never cleared it — autostart worked once, you pressed Stop to try again,
+# and that tab was dead for the rest of its life.
+sw.evaluate("chrome.storage.local.set({settings:" + json.dumps(
+    {"refreshOnUrlOpen": True, "autoStartUrls": [f"127.0.0.1:{HTTP_PORT}"]}) + "})")
+sw.evaluate(f"chrome.storage.local.set({{'profile:{SITE.rstrip('/')}/':" + json.dumps(
+    {"reloadEnabled": True, "reloadInterval": 60, "clickEnabled": False,
+     "monitorEnabled": False}) + "})")
+time.sleep(0.8)
+sw.evaluate(f"(async()=>{{await stopJob({tab_id},null,{{silent:true}});return 1}})()")
+sw.evaluate(f"chrome.tabs.reload({tab_id})")
+time.sleep(3)
+check(sw.evaluate(f"jobs.has({tab_id})") is True, "autostart starts the tab")
+
+for n in (1, 2, 3):
+    sw.evaluate(f"(async()=>{{suppress({tab_id});await stopJob({tab_id},'Stopped manually');return 1}})()")
+    time.sleep(0.9)
+    sw.evaluate(f"chrome.tabs.reload({tab_id})")
+    time.sleep(3)
+    check(sw.evaluate(f"jobs.has({tab_id})") is True,
+          f"stopping then reloading the same URL starts it again (round {n})")
+
+# What suppression is actually for: Stop pressed while a reload is in flight.
+sw.evaluate(f"chrome.tabs.reload({tab_id})")
+sw.evaluate(f"(async()=>{{suppress({tab_id});await stopJob({tab_id},'Stopped manually');return 1}})()")
+time.sleep(3)
+check(sw.evaluate(f"jobs.has({tab_id})") is False,
+      "a reload already under way when you stop does not restart it")
+sw.evaluate(f"chrome.tabs.reload({tab_id})")
+time.sleep(3)
+check(sw.evaluate(f"jobs.has({tab_id})") is True, "and the next reload re-arms it")
+sw.evaluate(f"(async()=>{{await stopJob({tab_id},null,{{silent:true}});unsuppress({tab_id});return 1}})()")
+sw.evaluate("chrome.storage.local.remove('settings')")
+time.sleep(0.5)
+reset_page()
+
+suite("21h. each URL keeps its own preset")
+# Five pages set up with five presets should each run with their own. A job that
+# carries the previous page's interval from URL to URL is not remembering
+# anything — but a page with no settings of its own must leave a running job be.
+pages = [("/p1", 20), ("/p2", 45), ("/p3", 120), ("/p4", 300)]
+sw.evaluate("chrome.storage.local.set({settings:" + json.dumps(
+    {"refreshOnUrlOpen": True,
+     "autoStartUrls": [f"127.0.0.1:{HTTP_PORT}{p}" for p, _ in pages]}) + "})")
+for path, secs in pages:
+    sw.evaluate(f"chrome.storage.local.set({{'profile:{SITE.rstrip('/')}{path}':" + json.dumps(
+        {"reloadEnabled": True, "reloadInterval": secs, "jitter": 0,
+         "clickEnabled": False, "monitorEnabled": False}) + "})")
+time.sleep(0.8)
+
+nav = sw.evaluate(f"chrome.tabs.create({{url:'{SITE.rstrip('/')}/p1',active:false}}).then(t=>t.id)")
+time.sleep(3)
+for path, want in pages:
+    if path != "/p1":
+        sw.evaluate(f"chrome.tabs.update({nav},{{url:'{SITE.rstrip('/')}{path}'}})")
+        time.sleep(3.2)
+    st = json.loads(sw.evaluate(f"JSON.stringify(status({nav}))"))
+    got = st.get("cfg", {}).get("reloadInterval")
+    check(st.get("running") and got == want,
+          f"{path} runs at its own {want}s (got {got})")
+
+# A URL with nothing configured must not interrupt the job that is running.
+was = json.loads(sw.evaluate(f"JSON.stringify(status({nav}))"))
+sw.evaluate(f"chrome.tabs.update({nav},{{url:'{SITE.rstrip('/')}/nothing-set'}})")
+time.sleep(3.2)
+now = json.loads(sw.evaluate(f"JSON.stringify(status({nav}))"))
+check(now.get("running") is True, "an unconfigured URL leaves the job running")
+check(now.get("cfg", {}).get("reloadInterval") == was["cfg"]["reloadInterval"],
+      "and does not change its settings")
+sw.evaluate(f"chrome.tabs.remove({nav})")
+sw.evaluate("chrome.storage.local.remove('settings')")
+time.sleep(0.5)
+
 suite("21f. autostart says why it did not fire")
 # "Sometimes it works and sometimes it doesn't" is unanswerable while every
 # decision is silent. maybeAutoStart has six separate early exits and only one
@@ -1574,13 +1649,18 @@ tabD = open_bg(SITE)
 time.sleep(3)
 top = auto_log()[0]
 check(top["o"] == "started", f"and a working setup is reported as started ({top})")
-sw.evaluate(f"(async()=>{{suppress({tabD});await stopJob({tabD},'manual');return 1}})()")
-time.sleep(0.6)
+# Stopping and then reloading must start it again — that is the whole point of
+# 21g. The "skipped" outcome is now only for the reload already in flight.
 sw.evaluate(f"chrome.tabs.reload({tabD})")
+sw.evaluate(f"(async()=>{{suppress({tabD});await stopJob({tabD},'manual');return 1}})()")
 time.sleep(3)
 top = auto_log()[0]
 check(top["o"] == "skipped" and "stopped this tab" in top["d"],
-      f"stopping by hand is reported too ({top})")
+      f"a stop during an in-flight reload is reported as skipped ({top})")
+sw.evaluate(f"chrome.tabs.reload({tabD})")
+time.sleep(3)
+check(auto_log()[0]["o"] == "started",
+      f"and the reload after it starts again ({auto_log()[0]})")
 sw.evaluate(f"chrome.tabs.remove({tabD})")
 sw.evaluate("chrome.storage.local.remove('settings')")
 time.sleep(0.5)

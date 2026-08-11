@@ -22,6 +22,13 @@ Don't re-derive these. They cost real debugging time to establish.
 - **Navigation events are not a reliable auto-start trigger** — they miss any
   tab that loaded before the worker did. `sweepAutoStart()` on the one-minute
   alarm is the net, not a nicety.
+- **`changeInfo.url` and `changeInfo.status: 'complete'` arrive in *separate*
+  `onUpdated` events.** Testing `info.url` inside the `complete` branch never
+  sees it — compare against a URL stored on the job instead. This is why a
+  running job never picked up the next URL's preset.
+- **Suppression after Stop must expire.** It only exists to stop a reload that
+  was already in flight from restarting the job; anything longer disables
+  autostart for the life of the tab, because a same-URL reload sets no `url`.
 - **`suppressed` is mirrored to session storage.** In memory only, an eviction
   restarts every job the user deliberately stopped.
 - **`applyConfig()` must not restart a countdown that did not change.** The
@@ -104,7 +111,7 @@ Don't re-derive these. They cost real debugging time to establish.
 | `picker.js` | Injected crosshair for picking coordinates or a selector |
 | `offscreen.*` | Alert tone synthesis |
 | `settings.*` | Settings page — global prefs, autostart list, webhooks, hotkeys |
-| `test/run_tests.py` | 424 checks against a real Chrome over CDP |
+| `test/run_tests.py` | 437 checks against a real Chrome over CDP |
 | `test/run_tntdash.py` | 32 live checks against tntdash.one (needs network) |
 
 The header menu writes **prefs**; everything in the panels writes the **profile**.

@@ -3,6 +3,23 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 4.7.0
+
+Fixed
+- **Stop disabled autostart for that tab permanently.** Suppression lasted until
+  the tab navigated to a *different* URL, and `changeInfo.url` is only set when
+  the URL actually changes — so reloading the same page never cleared it.
+  Autostart worked once, you pressed Stop to try it again, and that tab was dead
+  for the rest of its life. Reported as "worked only once on a fresh start, and
+  didn't on any condition at all", and that is exactly what it did. Suppression
+  now only covers the reload that was already in flight when Stop was pressed,
+  and expires regardless after five seconds.
+- **A running job carried the previous page's settings from URL to URL.** Five
+  pages set up with five presets all ran with whichever one started first,
+  because a tab that already had a job never consulted the new URL's profile.
+  Arriving at a URL that has its own autostart settings now adopts them; a URL
+  with none leaves the running job alone rather than interrupting it.
+
 ## 4.6.0
 
 Added
