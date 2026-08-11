@@ -3,6 +3,15 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 4.4.1
+
+Fixed
+- **The toolbar badge was still counting the scan, not the reload.** 4.4.0 fixed
+  the popup's countdown and left `nextFireIn()` — which feeds the badge — taking
+  the soonest of the three. So a 5m reload still showed a badge cycling
+  5,4,3,2,1 off the scan interval. The badge is the surface you glance at most;
+  it now shows the reload, like the panel.
+
 ## 4.4.0
 
 Added

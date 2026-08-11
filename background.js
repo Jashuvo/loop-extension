@@ -299,11 +299,17 @@ function snapshot() {
 
 const save = () => chrome.storage.session.set({ [SESSION_KEY]: snapshot() });
 
-/** Soonest upcoming action, in ms from now, or null if nothing is scheduled. */
+/**
+ * What the countdown should show, in ms from now, or null if nothing is
+ * scheduled. The reload wins whenever there is one — *not* the soonest of the
+ * three. `monitorInterval` is a default nobody sets, so a 5m reload beside a 5s
+ * scan made the badge cycle 5,4,3,2,1 forever and read as the reload firing
+ * every five seconds. The badge is the most glanceable surface there is; it has
+ * to show the number the user actually chose.
+ */
 function nextFireIn(job) {
-  const times = [job.nextReloadAt, job.nextClickAt, job.nextMonitorAt].filter(Boolean);
-  if (!times.length) return null;
-  return Math.max(0, Math.min(...times) - Date.now());
+  const at = job.nextReloadAt || job.nextClickAt || job.nextMonitorAt;
+  return at ? Math.max(0, at - Date.now()) : null;
 }
 
 /**

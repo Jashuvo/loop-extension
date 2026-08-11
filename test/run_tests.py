@@ -1027,6 +1027,28 @@ fired = st["matches"] if st["running"] else (st.get("last") or {}).get("matches"
 check(fired >= 1, f"and alerts when it returns ({fired})")
 stop()
 
+suite("20d2. the badge counts down the reload, not the scan")
+# Same defect as the popup's NEXT tile, on the surface you glance at most: the
+# badge cycled 5,4,3,2,1 off the scan interval while a 5m reload was pending.
+reset_page()
+start({"reloadEnabled": True, "reloadInterval": 300, "jitter": 0,
+       "clickEnabled": False, "monitorEnabled": True, "keywords": ["nothing-here"],
+       "monitorMode": "found", "monitorInterval": 5, "onDetect": "continue",
+       "alertNotify": False, "alertSound": False, "alertHighlight": False})
+time.sleep(2.0)
+badge = sw.evaluate(f"chrome.action.getBadgeText({{tabId:{tab_id}}})")
+info(f"badge with a 5m reload and a 5s scan: {badge!r}")
+check(re.fullmatch(r"\d+:\d\d", badge or ""),
+      f"the badge shows minutes:seconds, not the scan's single digits ({badge!r})")
+mins = int(badge.split(":")[0]) if ":" in (badge or "") else 0
+check(mins >= 4, f"and it is counting the 5m reload ({badge})")
+# It must keep counting the reload down, not reset every 5s with the scan.
+time.sleep(3.0)
+later = sw.evaluate(f"chrome.action.getBadgeText({{tabId:{tab_id}}})")
+check(later != badge and re.fullmatch(r"\d+:\d\d", later or ""),
+      f"and it ticks without resetting ({badge} -> {later})")
+stop()
+
 suite("20e. alert on the first scan")
 # Opt back in: watching a page precisely because it may *already* say the thing
 # is a real case, and waiting a whole interval to be told so is useless.
