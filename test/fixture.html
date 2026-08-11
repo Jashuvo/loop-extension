@@ -96,6 +96,19 @@
           document.getElementById('area').appendChild(d);
         }, 900);
       }
+      // ?tall=1 makes the document long enough to scroll, for the scroll
+      // restoration checks. Off by default so every other suite sees the page
+      // it always saw.
+      if (new URLSearchParams(location.search).get('tall')) {
+        const field = document.createElement('input');
+        field.id = 'field';
+        field.type = 'text';
+        document.body.appendChild(field);
+        const pad = document.createElement('div');
+        pad.id = 'pad';
+        pad.style.height = '4000px';
+        document.body.appendChild(pad);
+      }
       window.__pickerUp = () => !!window.__mcrPickerActive;
       render();
     </script>

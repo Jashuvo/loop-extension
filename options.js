@@ -19,6 +19,11 @@ const DEFAULTS = {
   defaultSoundLength: 'once',
   defaultSoundSeconds: 30,
   defaultSoundUrl: '',
+  defaultScrollRestore: true,
+  defaultUrlMode: 'follow',
+  defaultInteractionAction: 'off',
+  defaultInteractionDelay: 0,
+  defaultIgnoreInputs: true,
   defaultStopMode: 'never',
   defaultMonitorMode: 'found',
   defaultMonitorInterval: 5,
@@ -45,12 +50,14 @@ const BOOLS = [
   'defaultVisualTimer', 'defaultSkipRepeat', 'defaultStopOnMatch',
   'defaultNotify', 'defaultSound', 'defaultFocus', 'defaultHighlight',
   'refreshOnUrlOpen', 'refreshOnRestart',
+  'defaultScrollRestore', 'defaultIgnoreInputs',
 ];
 const NUMS = ['defaultInterval', 'defaultJitter', 'defaultVolume',
-  'defaultSoundSeconds'];
+  'defaultSoundSeconds', 'defaultInteractionDelay'];
 const SEGS = [
   'theme', 'density', 'defaultStopMode', 'defaultMonitorMode',
   'defaultMatchType', 'defaultMatchSource', 'defaultSoundLength',
+  'defaultUrlMode', 'defaultInteractionAction',
 ];
 
 let prefs = { ...DEFAULTS };
@@ -120,6 +127,9 @@ function paint() {
     until: 'The tone repeats until the desktop notification is clicked or '
          + 'closed — so leave notifications switched on.',
   }[prefs.defaultSoundLength] || '';
+  // Only "restart" waits, so only "restart" needs the delay beside it.
+  $('interactDelayRow').classList.toggle(
+    'hidden', prefs.defaultInteractionAction !== 'restart');
   applyChrome();
 }
 
@@ -316,15 +326,82 @@ async function addSound(file) {
   flashSaved();
 }
 
-/** Named webhooks, each independently switchable and testable. */
+/** Index of the webhook currently being edited, or -1 when adding a new one. */
+let editing = -1;
+
+/** Named webhooks, each independently switchable, testable and editable. */
+const HOOK_KINDS = [
+  [/api\.telegram\.org/i, 'Telegram'],
+  [/discord(app)?\.com\/api\/webhooks/i, 'Discord'],
+  [/hooks\.slack\.com/i, 'Slack'],
+  [/ntfy\.sh/i, 'ntfy'],
+  [/hook\.(eu\d+|us\d+)?\.?make\.com/i, 'Make'],
+  [/hooks\.zapier\.com/i, 'Zapier'],
+  [/maker\.ifttt\.com/i, 'IFTTT'],
+];
+
+/** Name the service from its URL, the way the reference tool labels a row. */
+function hookKind(url) {
+  for (const [re, label] of HOOK_KINDS) if (re.test(url || '')) return label;
+  return 'Custom URL';
+}
+
+function iconBtn(paths, title, cls, fn) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = `hookb ${cls || ''}`;
+  b.title = title;
+  b.setAttribute('aria-label', title);
+  b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" `
+    + `stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+  b.addEventListener('click', fn);
+  return b;
+}
+
+const PENCIL = '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>';
+const TRASH = '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>';
+const GLOBE = '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18'
+  + 'M12 3a15 15 0 0 0 0 18"/>';
+
 function renderWebhooks() {
   const box = $('hookList');
   box.textContent = '';
-  (prefs.webhooks || []).forEach((h, i) => {
-    const row = itemRow(h.name || 'Webhook', h.url || '', true);
+  const hooks = prefs.webhooks || [];
+
+  if (!hooks.length) {
+    const empty = document.createElement('div');
+    empty.className = 'hookempty';
+    empty.textContent = 'No webhooks yet. Add one below to get a POST on every match.';
+    box.appendChild(empty);
+    return;
+  }
+
+  hooks.forEach((h, i) => {
+    const row = document.createElement('div');
+    row.className = 'hookrow';
+
+    const main = document.createElement('div');
+    main.className = 'hookmain';
+    const name = document.createElement('div');
+    name.className = 'hookname';
+    name.textContent = h.name || 'Webhook';
+    const meta = document.createElement('div');
+    meta.className = 'hookmeta';
+    meta.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" `
+      + `stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${GLOBE}</svg>`;
+    const kind = document.createElement('b');
+    kind.textContent = hookKind(h.url);
+    const url = document.createElement('code');
+    url.textContent = h.url || '';
+    meta.append(kind, document.createTextNode(' · '), url);
+    main.append(name, meta);
+
+    const acts = document.createElement('div');
+    acts.className = 'hookacts';
 
     const sw = document.createElement('label');
-    sw.className = 'sw';
+    sw.className = 'sw sm';
+    sw.title = 'Enabled';
     const cb = document.createElement('input');
     cb.type = 'checkbox';
     cb.checked = h.enabled !== false;
@@ -334,31 +411,52 @@ function renderWebhooks() {
     });
     sw.append(cb, document.createElement('span'));
 
-    row.append(
+    const test = document.createElement('button');
+    test.type = 'button';
+    test.className = 'hookb text';
+    test.textContent = 'Test';
+    test.addEventListener('click', async () => {
+      test.disabled = true;
+      test.textContent = '…';
+      const r = await send({ type: 'testWebhook', url: h.url });
+      test.disabled = false;
+      test.textContent = 'Test';
+      $('hookNote').textContent = r?.ok
+        ? `${h.name}: endpoint replied ${r.data.status}`
+        : `${h.name}: ${r?.error || 'failed'}`;
+    });
+
+    acts.append(
       sw,
-      miniBtn('↗', 'Send a test', '', async () => {
-        const r = await send({ type: 'testWebhook', url: h.url });
-        $('hookNote').textContent = r?.ok
-          ? `${h.name}: endpoint replied ${r.data.status}`
-          : `${h.name}: ${r?.error || 'failed'}`;
-      }),
-      miniBtn('✎', 'Edit', '', () => {
+      test,
+      iconBtn(PENCIL, 'Edit', '', () => {
         $('hookName').value = h.name || '';
         $('hookUrl').value = h.url || '';
         editing = i;
-        $('hookAdd').textContent = 'Save changes';
+        $('hookAddLabel').textContent = 'Save changes';
+        $('hookCancel').classList.remove('hidden');
+        $('hookName').focus();
       }),
-      miniBtn('✕', 'Delete', 'x', () => {
+      iconBtn(TRASH, 'Delete', 'danger', () => {
         prefs.webhooks.splice(i, 1);
+        if (editing === i) resetHookForm();
         renderWebhooks();
         persist();
       }),
     );
+
+    row.append(main, acts);
     box.appendChild(row);
   });
 }
 
-let editing = -1;
+function resetHookForm() {
+  editing = -1;
+  $('hookName').value = '';
+  $('hookUrl').value = '';
+  $('hookAddLabel').textContent = 'Add webhook';
+  $('hookCancel').classList.add('hidden');
+}
 
 async function loadCommands() {
   const box = $('cmdList');
@@ -489,6 +587,11 @@ $('soundFile').addEventListener('change', (e) => {
   if (f) addSound(f);
 });
 
+$('hookCancel').addEventListener('click', () => {
+  resetHookForm();
+  $('hookNote').textContent = '';
+});
+
 $('hookAdd').addEventListener('click', () => {
   const name = $('hookName').value.trim() || 'Webhook';
   const url = $('hookUrl').value.trim();
@@ -500,9 +603,7 @@ $('hookAdd').addEventListener('click', () => {
   if (editing >= 0) prefs.webhooks[editing] = { ...prefs.webhooks[editing], name, url };
   else prefs.webhooks.push({ name, url, enabled: true });
   editing = -1;
-  $('hookAdd').textContent = 'Add webhook';
-  $('hookName').value = '';
-  $('hookUrl').value = '';
+  resetHookForm();
   renderWebhooks();
   persist();
   $('hookNote').textContent = 'Saved.';

@@ -3,6 +3,34 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 4.3.0
+
+Fixed
+- **The settings page could not be scrolled.** It shares `popup.css`, so when
+  the popup became a flex column capped at 600px the settings page inherited
+  `max-height: 600px; overflow: hidden` and clipped mid-section with no way to
+  reach the rest. Both are undone explicitly now.
+- The webhook Name field carried `.num`, which had become a 19px centred
+  numeral face — beside a 14px monospace URL it looked like a different form.
+  Both fields are one control at one height.
+- A glyph in the header menu's labelled segment pushed it past the popover edge
+  and it rendered on top of its own label.
+
+Added
+- **Auto scroll restoration.** Return to where you were after each reload
+  rather than the top, with retries for pages that render their content after
+  load. Off means top: Chrome restores scroll by itself on a same-URL reload,
+  so the switch has to do something in both positions to mean anything.
+- **URL change handling.** Follow a redirect, or go back to the URL the job
+  started on.
+- **What a click in the page does.** Nothing, pause, stop, or push the
+  countdown back out to a full interval — optionally after a set quiet period —
+  so a page you are reading does not reload out from under you. Typing in an
+  input can be excluded.
+- Webhook rows name their service from the URL (Telegram, Discord, Slack, ntfy,
+  Make, Zapier, IFTTT) and carry a toggle, Test, edit and delete, with the URL
+  the only part allowed to truncate.
+
 ## 4.2.0
 
 Fixed

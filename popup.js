@@ -7,13 +7,14 @@ const NUMBERS = [
   'reloadInterval', 'reloadMin', 'reloadMax', 'customH', 'customM', 'customS',
   'maxReloads', 'stopAfterH', 'stopAfterM', 'stopAfterS',
   'x', 'y', 'clickInterval', 'clickDelay', 'clickCount',
-  'monitorInterval', 'alertRepeat', 'jitter', 'soundSeconds',
+  'monitorInterval', 'alertRepeat', 'jitter', 'soundSeconds', 'interactionDelay',
 ];
 const BOOLS = [
   'reloadEnabled', 'bypassCache', 'visualTimer', 'clickEnabled', 'humanMove',
   'monitorEnabled', 'caseSensitive', 'skipRepeat',
   'alertNotify', 'alertSound', 'alertFocus', 'alertHighlight',
   'clickOnMatch', 'alarmOnCaptcha', 'alarmOnError',
+  'scrollRestore', 'ignoreInputs',
 ];
 const TEXTS = ['selector', 'monitorScope', 'stopAt', 'webhookUrl', 'soundUrl'];
 
@@ -21,7 +22,7 @@ const TEXTS = ['selector', 'monitorScope', 'stopAt', 'webhookUrl', 'soundUrl'];
 const SEG_KEYS = [
   'intervalMode', 'stopMode', 'clickMode', 'clickTrigger',
   'monitorMode', 'matchType', 'matchSource', 'onDetect', 'timerPosition',
-  'soundLength',
+  'soundLength', 'urlMode', 'interactionAction',
 ];
 
 const SCAN_NOTE = {
@@ -43,6 +44,13 @@ const LENGTH_NOTE = {
   once: 'Plays the tone once and stops.',
   seconds: 'Keeps repeating for the number of seconds above.',
   until: 'Keeps repeating until you click or close the notification.',
+};
+
+const INTERACT_NOTE = {
+  off: '',
+  pause: 'A click or keypress pauses the job until you resume it.',
+  stop: 'A click or keypress stops the job outright.',
+  restart: 'A click or keypress pushes the countdown back to a full interval.',
 };
 
 const MODE_NOTE = {
@@ -160,6 +168,11 @@ function sync() {
     ? 'On: every page on this site shares these settings'
     : 'Off: these settings apply to this page only';
   $('volPct').textContent = `${$('alertVolume').value}%`;
+  $('urlModeNote').textContent = seg.urlMode === 'original'
+    ? 'Goes back to the URL you started on'
+    : 'Keeps reloading wherever the page ends up';
+  $('interactDelayRow').classList.toggle('hidden', seg.interactionAction !== 'restart');
+  $('ignoreInputsRow').classList.toggle('hidden', seg.interactionAction === 'off');
   $('soundUrlRow').classList.toggle('hidden', $('alertTone').value !== 'url');
   $('soundSecsRow').classList.toggle('hidden', seg.soundLength !== 'seconds');
   $('lengthNote').textContent = seg.soundLength === 'until' && !$('alertNotify').checked

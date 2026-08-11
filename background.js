@@ -30,6 +30,14 @@ const DEFAULTS = {
   customS: 0,
   bypassCache: false,
   visualTimer: false,
+  scrollRestore: true,
+  // 'follow' keeps reloading wherever the page ended up; 'original' returns to
+  // the URL the job was started on after any redirect or in-page navigation.
+  urlMode: 'follow',
+  // What a click or keypress in the page does to the countdown.
+  interactionAction: 'off', // 'off' | 'pause' | 'stop' | 'restart'
+  interactionDelay: 0,
+  ignoreInputs: true,
   // 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight' | 'center'
   timerPosition: 'bottomRight',
 
@@ -106,6 +114,11 @@ const PREF_DEFAULTS = {
   defaultSoundLength: 'once',
   defaultSoundSeconds: 30,
   defaultSoundUrl: '',
+  defaultScrollRestore: true,
+  defaultUrlMode: 'follow',
+  defaultInteractionAction: 'off',
+  defaultInteractionDelay: 0,
+  defaultIgnoreInputs: true,
   defaultStopMode: 'never',
   defaultMonitorMode: 'found',
   defaultMonitorInterval: 5,
@@ -246,6 +259,11 @@ function normalise(cfg = {}) {
   if (!['continue', 'stop', 'pause'].includes(out.onDetect)) out.onDetect = 'continue';
   if (!['topLeft', 'topRight', 'bottomLeft', 'bottomRight', 'center']
     .includes(out.timerPosition)) out.timerPosition = 'bottomRight';
+  if (!['follow', 'original'].includes(out.urlMode)) out.urlMode = 'follow';
+  if (!['off', 'pause', 'stop', 'restart'].includes(out.interactionAction)) {
+    out.interactionAction = 'off';
+  }
+  out.interactionDelay = clamp(Math.round(finite(out.interactionDelay, 0)), 0, 3600);
   return out;
 }
 
@@ -523,6 +541,98 @@ function overlayTimer(deadline, gone, position) {
   if (window.__mcrTick) clearInterval(window.__mcrTick);
   window.__mcrTick = setInterval(paint, 250);
   paint();
+}
+
+// ------------------------------------------------- scroll / interaction
+
+/**
+ * A reload puts the page back at the top, which is wrong for anything you are
+ * watching partway down a long list. Read the offset just before reloading and
+ * put it back once the new document is up.
+ */
+async function readScroll(job) {
+  try {
+    const [r] = await chrome.scripting.executeScript({
+      target: { tabId: job.tabId },
+      func: () => [Math.round(window.scrollX), Math.round(window.scrollY)],
+    });
+    return r?.result || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Chrome already restores scroll across a same-URL reload, so "off" has to do
+ * real work too or the switch does nothing you can see. Off means top.
+ */
+function resetScroll(job) {
+  chrome.scripting.executeScript({
+    target: { tabId: job.tabId },
+    func: () => {
+      history.scrollRestoration = 'manual';
+      window.scrollTo(0, 0);
+    },
+  }).catch(() => {});
+}
+
+function restoreScroll(job) {
+  const at = job.scrollAt;
+  if (!at || (!at[0] && !at[1])) return;
+  chrome.scripting.executeScript({
+    target: { tabId: job.tabId },
+    func: (x, y) => {
+      // The document is `complete` but a client-rendered page may still be
+      // filling in, and you cannot scroll to an offset that does not exist yet.
+      // Retry briefly, then stop rather than fighting the user.
+      let tries = 0;
+      const go = () => {
+        window.scrollTo(x, y);
+        if (++tries < 12 && Math.abs(window.scrollY - y) > 2) setTimeout(go, 100);
+      };
+      go();
+    },
+    args: [at[0], at[1]],
+  }).catch(() => {});
+}
+
+/**
+ * Runs in the page. Reports the first click or keypress so the worker can
+ * pause, stop or restart the countdown — the point being that a page you are
+ * actually reading should not reload out from under you.
+ */
+function watchInteraction(ignoreInputs) {
+  if (window.__mcrWatchingInput) return;
+  window.__mcrWatchingInput = true;
+
+  let last = 0;
+  const inField = (el) => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)
+    || el.isContentEditable);
+
+  const fire = (e) => {
+    if (ignoreInputs && inField(e.target)) return;
+    const now = Date.now();
+    if (now - last < 700) return; // one report per gesture, not per keystroke
+    last = now;
+    try {
+      chrome.runtime.sendMessage({ type: 'userInteraction' });
+    } catch {
+      /* worker asleep; the next gesture will wake it */
+    }
+  };
+
+  addEventListener('mousedown', fire, true);
+  addEventListener('keydown', fire, true);
+  addEventListener('wheel', fire, { capture: true, passive: true });
+}
+
+function pushInteractionWatcher(job) {
+  if (job.cfg.interactionAction === 'off') return;
+  chrome.scripting.executeScript({
+    target: { tabId: job.tabId },
+    func: watchInteraction,
+    args: [!!job.cfg.ignoreInputs],
+  }).catch(() => {});
 }
 
 function pushOverlay(job, remove = false) {
@@ -954,7 +1064,7 @@ async function runMonitor(job, { baseline = false } = {}) {
 function clearTimers(job) {
   for (const t of job.sweeps || []) clearTimeout(t);
   job.sweeps?.clear();
-  for (const key of ['reload', 'click', 'afterLoad', 'monitor', 'deadline']) {
+  for (const key of ['reload', 'click', 'afterLoad', 'monitor', 'deadline', 'interact']) {
     if (job.timers[key]) {
       clearTimeout(job.timers[key]);
       job.timers[key] = null;
@@ -982,6 +1092,8 @@ function scheduleReload(job, explicitDelay) {
   job.timers.reload = setTimeout(async () => {
     if (!job.running || job.paused) return;
     try {
+      // Captured before the reload, restored once the new document reports in.
+      job.scrollAt = job.cfg.scrollRestore ? await readScroll(job) : null;
       await chrome.tabs.reload(job.tabId, { bypassCache: job.cfg.bypassCache });
       job.reloads++;
     } catch {
@@ -1095,12 +1207,17 @@ async function startJob(tabId, rawCfg, { auto = false } = {}) {
     lastError: null,
     attached: false,
     mouse: null,
+    scrollAt: null,
+    startUrl: tab.url || '',
     fingerprint: undefined,
     lastCondition: undefined,
     seen: new Set(),
     sweeps: new Set(),
     remaining: null,
-    timers: { reload: null, click: null, afterLoad: null, monitor: null, deadline: null },
+    timers: {
+      reload: null, click: null, afterLoad: null, monitor: null,
+      deadline: null, interact: null,
+    },
   };
   jobs.set(tabId, job);
   if (!auto) unsuppress(tabId);
@@ -1131,6 +1248,7 @@ async function startJob(tabId, rawCfg, { auto = false } = {}) {
   scheduleClick(job);
   scheduleMonitor(job);
   scheduleDeadline(job);
+  pushInteractionWatcher(job);
 
   updateKeepalive();
   paintBadges();
@@ -1327,6 +1445,11 @@ function profileSeed() {
     soundLength: prefs.defaultSoundLength,
     soundSeconds: prefs.defaultSoundSeconds,
     soundUrl: prefs.defaultSoundUrl,
+    scrollRestore: prefs.defaultScrollRestore,
+    urlMode: prefs.defaultUrlMode,
+    interactionAction: prefs.defaultInteractionAction,
+    interactionDelay: prefs.defaultInteractionDelay,
+    ignoreInputs: prefs.defaultIgnoreInputs,
     alertNotify: prefs.defaultNotify,
     alertSound: prefs.defaultSound,
     alertFocus: prefs.defaultFocus,
@@ -1536,7 +1659,10 @@ async function restore() {
       seen: new Set(),
       sweeps: new Set(),
       remaining: null,
-      timers: { reload: null, click: null, afterLoad: null, monitor: null, deadline: null },
+      timers: {
+      reload: null, click: null, afterLoad: null, monitor: null,
+      deadline: null, interact: null,
+    },
     };
     jobs.set(s.tabId, job);
 
@@ -1640,8 +1766,25 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
     return maybeAutoStart(tabId, tab.url);
   }
 
+  // A redirect or an in-page navigation can carry the job somewhere it was
+  // never pointed at. "Follow" is the sane default; "original" sends it back.
+  if (info.url && job.cfg.urlMode === 'original' && job.startUrl
+      && tab.url !== job.startUrl) {
+    // Guard against a redirect that fires again on arrival: one attempt per
+    // navigation, and never against the URL we are already trying to reach.
+    if (job.returningTo !== job.startUrl) {
+      job.returningTo = job.startUrl;
+      chrome.tabs.update(job.tabId, { url: job.startUrl }).catch(() => {});
+      return;
+    }
+  }
+  if (tab.url === job.startUrl) job.returningTo = null;
+
   job.mouse = null; // pointer position is meaningless on a fresh document
   pushOverlay(job); // the overlay died with the old document
+  pushInteractionWatcher(job); // listeners died with it too
+  if (job.cfg.scrollRestore) restoreScroll(job);
+  else if (job.reloads > 0) resetScroll(job);
 
   // Each reload is a new document, so a keyword found again is a new
   // detection, not the same one still standing. Without this the watcher
@@ -1876,6 +2019,37 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             // The pick borrowed an attachment to get the right geometry; give
             // it back unless a real job is using it.
             else await detach({ tabId, attached: true });
+          }
+          sendResponse({ ok: true });
+          break;
+        }
+
+        case 'userInteraction': {
+          // Sent from the page, so the tab is the sender's — never msg.tabId,
+          // which a page could otherwise use to reach into another tab.
+          const tabId = sender.tab?.id;
+          const job = tabId != null && jobs.get(tabId);
+          if (!job || !job.running) {
+            sendResponse({ ok: true });
+            break;
+          }
+          const act = job.cfg.interactionAction;
+          if (act === 'stop') {
+            suppress(tabId);
+            await stopJob(tabId, 'Stopped — you started using the page');
+          } else if (act === 'pause') {
+            pauseJob(tabId);
+          } else if (act === 'restart') {
+            // Push the countdown back out to a full interval, optionally after
+            // a grace period, so reading the page keeps deferring the reload.
+            clearTimeout(job.timers.reload);
+            job.timers.reload = null;
+            const wait = job.cfg.interactionDelay * 1000;
+            clearTimeout(job.timers.interact);
+            job.timers.interact = setTimeout(() => {
+              if (job.running && !job.paused) scheduleReload(job);
+            }, Math.max(0, wait));
+            job.nextReloadAt = Date.now() + Math.max(0, wait) + reloadDelay(job.cfg);
           }
           sendResponse({ ok: true });
           break;

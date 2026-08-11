@@ -1523,3 +1523,21 @@ button:disabled {
 .card .seg + .note { margin-top: 8px; }
 .card > .seg { margin-top: 8px; }
 .card > .lbl + .seg { margin-top: 8px; }
+
+/* A sub-block that stacks rather than sitting beside its switch. */
+.osub.col {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+  padding-left: 0;
+}
+
+.osub.col .orow.tight {
+  padding: 0;
+}
+
+/* A sub-block whose parent row already reads as its heading needs no rule. */
+.osub.nodivider {
+  border-top: 0;
+  padding-top: 0;
+}

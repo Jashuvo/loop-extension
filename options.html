@@ -76,6 +76,55 @@
             <input type="text" id="presets" class="wide mono" placeholder="5, 10, 30, 60, 300" />
             <button type="button" id="presetsReset" class="ghost">Reset</button>
           </div>
+
+          <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M8 9l4-4 4 4M8 15l4 4 4-4"/></svg>Reload behaviour</h2>
+          <p class="note">How a reload treats the page you are already looking at.</p>
+
+          <div class="orow">
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"/></svg></div>
+          <div class="otxt"><b>Auto scroll restoration</b>
+              <span>Return to where you were after each reload, instead of the top</span></div>
+            <label class="sw"><input type="checkbox" id="defaultScrollRestore" /><span></span></label>
+          </div>
+
+          <div class="orow">
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h5l8 10h5M16 3l4 4-4 4M3 17h5l2-2.5M14 9.5L16 7h4M16 21l4-4"/></svg></div>
+          <div class="otxt"><b>URL changes and redirects</b>
+              <span>What to do if the page navigates somewhere else mid-job</span></div>
+            <div class="seg" data-group="defaultUrlMode">
+              <button type="button" class="segb" data-v="follow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h13M13 7l5 5-5 5"/></svg><span>Follow</span></button>
+              <button type="button" class="segb" data-v="original"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 3v5h-5"/></svg><span>Stay on the first URL</span></button>
+            </div>
+          </div>
+
+          <div class="ostack">
+            <div class="orow">
+              <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3l10 6-4 1.5L15 15l-2 1-2-4.5L8 14z"/></svg></div>
+            <div class="otxt"><b>When you use the page</b>
+                <span>A reload should not pull the page out from under you mid-read</span></div>
+              <div class="seg" data-group="defaultInteractionAction">
+                <button type="button" class="segb" data-v="off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg><span>Nothing</span></button>
+                <button type="button" class="segb" data-v="pause"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><span>Pause</span></button>
+                <button type="button" class="segb" data-v="stop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg><span>Stop</span></button>
+                <button type="button" class="segb" data-v="restart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8a8 8 0 1 0 .6 6"/><path d="M20 3v5h-5"/></svg><span>Restart</span></button>
+              </div>
+            </div>
+            <div class="osub" id="interactDelayRow">
+              <div class="postxt">
+                <div class="lbl">Wait before restarting</div>
+                <div class="note">Seconds of quiet before the countdown begins again.</div>
+              </div>
+              <input type="number" id="defaultInteractionDelay" min="0" max="3600" step="1"
+                     class="num" />
+            </div>
+          </div>
+
+          <div class="orow">
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg></div>
+          <div class="otxt"><b>Ignore typing in fields</b>
+              <span>Keep the countdown running while you use an input or textarea</span></div>
+            <label class="sw"><input type="checkbox" id="defaultIgnoreInputs" /><span></span></label>
+          </div>
         </section>
 
         <!-- ---------------------------------------------------- autostart -->
@@ -275,14 +324,25 @@
             <code>url</code> — the field names most templates expect. Page
             contents are never sent.
           </p>
-          <div id="hookList" class="list"></div>
-          <div class="card">
-            <div class="row">
-              <input type="text" id="hookName" class="num wide2i" placeholder="Name" />
-              <input type="text" id="hookUrl" class="wide mono" placeholder="https://…" />
+          <div id="hookList" class="hooks"></div>
+          <div class="card hookform">
+            <div class="hookfields">
+              <label class="fld">
+                <span class="lbl">Name</span>
+                <input type="text" id="hookName" placeholder="Telegram, Discord, ntfy…" />
+              </label>
+              <label class="fld grow">
+                <span class="lbl">Endpoint URL</span>
+                <input type="text" id="hookUrl" class="mono" placeholder="https://…" />
+              </label>
             </div>
-            <div class="row">
-              <button type="button" id="hookAdd" class="ghost">Add webhook</button>
+            <div class="row wrap">
+              <button type="button" id="hookAdd" class="ghost accentb">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                <span id="hookAddLabel">Add webhook</span>
+              </button>
+              <button type="button" id="hookCancel" class="ghost hidden">Cancel</button>
               <span id="hookNote" class="note"></span>
             </div>
           </div>

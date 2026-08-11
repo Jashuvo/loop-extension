@@ -64,7 +64,7 @@ Don't re-derive these. They cost real debugging time to establish.
 | `picker.js` | Injected crosshair for picking coordinates or a selector |
 | `offscreen.*` | Alert tone synthesis |
 | `options.*` | Settings page — global prefs, autostart list, hotkeys |
-| `test/run_tests.py` | 334 checks against a real Chrome over CDP |
+| `test/run_tests.py` | 356 checks against a real Chrome over CDP |
 | `test/run_tntdash.py` | 32 live checks against tntdash.one (needs network) |
 
 The header menu writes **prefs**; everything in the panels writes the **profile**.

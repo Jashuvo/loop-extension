@@ -982,6 +982,116 @@ sw.evaluate("chrome.tabs.query({}).then(ts=>Promise.all(ts"
             ".map(t=>chrome.tabs.remove(t.id))))")
 time.sleep(0.6)
 
+suite("21b. scroll restoration")
+tall_tab = sw.evaluate(f"chrome.tabs.create({{url:'{SITE}?tall=1',active:false}})"
+                       ".then(t=>t.id)")
+time.sleep(2.5)
+
+
+def scroll_at():
+    """Read the offset, tolerating a reload swapping the frame underneath."""
+    for _ in range(8):
+        try:
+            return sw.evaluate(
+                "(async()=>{const [r]=await chrome.scripting.executeScript("
+                f"{{target:{{tabId:{tall_tab}}},func:()=>Math.round(scrollY)}});"
+                "return r.result})()")
+        except Exception:
+            time.sleep(0.5)
+    return None
+
+
+def scroll_to(y):
+    for _ in range(8):
+        try:
+            sw.evaluate("chrome.scripting.executeScript({target:{tabId:%d},"
+                        "func:()=>scrollTo(0,%d)}).then(()=>1)" % (tall_tab, y))
+            return
+        except Exception:
+            time.sleep(0.5)
+
+
+height = sw.evaluate("(async()=>{const [r]=await chrome.scripting.executeScript("
+                     f"{{target:{{tabId:{tall_tab}}},func:()=>document.body.scrollHeight}});"
+                     "return r.result})()")
+check(height > 3000, f"the fixture is tall enough to scroll ({height}px)")
+
+# Chrome restores scroll across a same-URL reload by itself, so "off" has to
+# actively return to the top or the switch does nothing observable.
+for on, want_top in [(True, False), (False, True)]:
+    sw.evaluate(f"stopJob({tall_tab},null,{{silent:true}}).then(()=>1)")
+    sw.evaluate("startJob(%d,{reloadEnabled:true,reloadInterval:4,jitter:0,"
+                "scrollRestore:%s}).then(()=>'ok').catch(e=>e.message)"
+                % (tall_tab, str(on).lower()))
+    time.sleep(0.5)
+    scroll_to(1800)
+    time.sleep(1.2)
+    before = scroll_at()
+    time.sleep(5.5)
+    after = scroll_at()
+    info(f"scrollRestore={on}: {before} -> {after}")
+    check(before == 1800, f"scrolled down before the reload ({before})")
+    if want_top:
+        check(after == 0, f"off returns to the top ({after})")
+    else:
+        check(after == 1800, f"on puts you back where you were ({after})")
+sw.evaluate(f"stopJob({tall_tab},null,{{silent:true}}).then(()=>1)")
+check(sw.evaluate("normalise({}).scrollRestore") is True, "and it is on by default")
+
+suite("21c. what a click in the page does to the countdown")
+CLICK = ("chrome.scripting.executeScript({target:{tabId:%d},func:()=>"
+         "document.body.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}))})"
+         ".then(()=>1).catch(()=>0)")
+TYPE_IN_FIELD = ("chrome.scripting.executeScript({target:{tabId:%d},func:()=>"
+                 "document.getElementById('field').dispatchEvent("
+                 "new KeyboardEvent('keydown',{bubbles:true}))}).then(()=>1).catch(()=>0)")
+
+
+def start_tall(cfg):
+    sw.evaluate(f"stopJob({tall_tab},null,{{silent:true}}).then(()=>1)")
+    return sw.evaluate("startJob(%d,%s).then(()=>'ok').catch(e=>'ERR '+e.message)"
+                       % (tall_tab, json.dumps(cfg)))
+
+
+base = {"reloadEnabled": True, "reloadInterval": 40, "jitter": 0,
+        "clickEnabled": False, "monitorEnabled": False, "ignoreInputs": True}
+
+start_tall({**base, "interactionAction": "restart", "interactionDelay": 0})
+time.sleep(6)
+was = sw.evaluate(f"Math.round((jobs.get({tall_tab}).nextReloadAt - Date.now())/1000)")
+sw.evaluate(CLICK % tall_tab)
+time.sleep(1.5)
+now = sw.evaluate(f"Math.round((jobs.get({tall_tab}).nextReloadAt - Date.now())/1000)")
+info(f"next reload {was}s -> {now}s")
+check(now > was, f"'restart' pushes the countdown back out ({was}s -> {now}s)")
+
+start_tall({**base, "interactionAction": "pause"})
+time.sleep(2)
+sw.evaluate(TYPE_IN_FIELD % tall_tab)
+time.sleep(1.4)
+check(sw.evaluate(f"jobs.get({tall_tab}).paused") is False,
+      "typing in a field is ignored when the option says so")
+sw.evaluate(CLICK % tall_tab)
+time.sleep(1.4)
+check(sw.evaluate(f"jobs.get({tall_tab}).paused") is True,
+      "but a click elsewhere pauses")
+
+start_tall({**base, "interactionAction": "stop"})
+time.sleep(2)
+sw.evaluate(CLICK % tall_tab)
+time.sleep(1.4)
+check(sw.evaluate(f"jobs.has({tall_tab})") is False, "'stop' ends the job outright")
+
+start_tall({**base, "interactionAction": "off"})
+time.sleep(2)
+sw.evaluate(CLICK % tall_tab)
+time.sleep(1.4)
+check(sw.evaluate(f"jobs.has({tall_tab}) && !jobs.get({tall_tab}).paused") is True,
+      "and 'nothing' really does nothing")
+sw.evaluate(f"stopJob({tall_tab},null,{{silent:true}}).then(()=>1)")
+sw.evaluate(f"chrome.tabs.remove({tall_tab})")
+time.sleep(0.5)
+
 suite("22a. the settings page does not move between sections")
 geo_tab = sw.evaluate(
     f"chrome.tabs.create({{url:'chrome-extension://{ext_id}/options.html',"
