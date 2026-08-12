@@ -66,6 +66,12 @@ Don't re-derive these. They cost real debugging time to establish.
   and the webhooks all take real time, and the countdown keeps running through
   them — a two-second-late stop reads as a broken setting. Only
   `clickOnMatch` may precede the halt, since stopping detaches the debugger.
+- **`status: 'complete'` is not proof of a new document.** A single-page app
+  fires it on route changes too, and resetting `lastCondition` there re-alerts
+  on every click the user makes. `isFreshDocument()` uses a `window` marker,
+  which is the only thing that reliably dies with the document.
+- **A job must never linger in `jobs` with `running: false`.** It reports as
+  stopped while blocking auto-start for that tab silently and permanently.
 - **Watch alerts are edge-triggered** — one alert per transition, re-armed when
   the condition clears. `skipRepeat` additionally mutes a keyword permanently
   once reported; the two interact, so test both.
@@ -111,7 +117,7 @@ Don't re-derive these. They cost real debugging time to establish.
 | `picker.js` | Injected crosshair for picking coordinates or a selector |
 | `offscreen.*` | Alert tone synthesis |
 | `settings.*` | Settings page — global prefs, autostart list, webhooks, hotkeys |
-| `test/run_tests.py` | 437 checks against a real Chrome over CDP |
+| `test/run_tests.py` | 447 checks against a real Chrome over CDP |
 | `test/run_tntdash.py` | 32 live checks against tntdash.one (needs network) |
 
 The header menu writes **prefs**; everything in the panels writes the **profile**.

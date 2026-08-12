@@ -3,6 +3,28 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 4.8.0
+
+Fixed
+- **A single-page app re-alerted on every click.** `status: 'complete'` fires
+  when an SPA changes its route — opening a sidebar, switching a channel — with
+  no document load at all, and that was resetting the edge-trigger. So a keyword
+  that never left the page alerted again every time you used the page, nowhere
+  near the next reload. Measured on a route changing every four seconds: eight
+  alerts, zero reloads. Only a genuinely new document re-arms the watcher now,
+  detected with a marker on `window` that dies with the document — `changeInfo`
+  and `tab.url` cannot tell a route change from a navigation.
+- **Stop did not silence the alert it started.** A sound set to "until
+  dismissed" kept looping after the job stopped, because `hushAlert()` was only
+  wired to the notification being clicked or closed — the monitor off, the
+  reloader off, and an alert still going.
+- **A job that failed to detach wedged its tab silently.** `jobs.delete()` sat
+  after `await detach(job)`, so a detach that threw left the job in the map with
+  `running: false`: the popup reported it stopped while auto-start bailed at
+  `jobs.has(tabId)` for the rest of that tab's life, with nothing in the log.
+  Removal is now in a `finally`, and auto-start clears a non-running job rather
+  than treating it as a reason to do nothing.
+
 ## 4.7.1
 
 Fixed

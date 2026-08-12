@@ -1434,6 +1434,9 @@ async function startJob(tabId, rawCfg, { auto = false } = {}) {
   // reads as an alert firing right now — reported with the popup showing
   // "Stopped manually · 0 matches" and a word still highlighted on the page.
   clearMark(tabId);
+  // Claim the current document, so the `complete` that lands just after Start
+  // is not mistaken for a fresh one and does not re-arm the watcher early.
+  await isFreshDocument(tabId);
 
   job.url = tab.url;
   jobs.set(tabId, job);
@@ -1473,6 +1476,30 @@ async function startJob(tabId, rawCfg, { auto = false } = {}) {
   return status(tabId);
 }
 
+/**
+ * Has this tab loaded a new document since we last looked?
+ *
+ * A marker on `window` is the only reliable tell: it dies with the document, so
+ * its absence means a real navigation, while a pushState route change leaves it
+ * in place. `chrome.webNavigation` would answer this directly but needs another
+ * permission, and `changeInfo`/`tab.url` cannot tell the two apart.
+ */
+async function isFreshDocument(tabId) {
+  try {
+    const [r] = await chrome.scripting.executeScript({
+      target: { tabId },
+      func: () => {
+        const had = !!window.__mcrDoc;
+        window.__mcrDoc = 1;
+        return !had;
+      },
+    });
+    return r?.result !== false;
+  } catch {
+    return true; // cannot tell — treat it as new, which is the old behaviour
+  }
+}
+
 /** Remove the on-page match marker, if one is up. */
 function clearMark(tabId) {
   chrome.scripting.executeScript({
@@ -1491,8 +1518,19 @@ async function stopJob(tabId, reason, { silent = false } = {}) {
   job.running = false;
   clearTimers(job);
   pushOverlay(job, true);
-  await detach(job);
-  jobs.delete(tabId);
+  // Stopping the job silences what it started. Without this a sound set to
+  // "until dismissed" carries on looping after Stop — the monitor and the
+  // reloader both off, and an alert still going.
+  hushAlert();
+  try {
+    await detach(job);
+  } finally {
+    // In a `finally` because it must happen even if detaching throws. A job
+    // left in the map with running:false is invisible — the popup reports it
+    // stopped, while `maybeAutoStart` bails at `jobs.has(tabId)` for the rest
+    // of that tab's life, which is "it worked once and then never again".
+    jobs.delete(tabId);
+  }
 
   if (!silent) {
     lastStopped.set(tabId, {
@@ -1803,7 +1841,14 @@ function noteAutoStart(url, outcome, detail) {
 }
 
 async function maybeAutoStart(tabId, url, knownRules) {
-  if (jobs.has(tabId)) return;
+  const existing = jobs.get(tabId);
+  if (existing) {
+    // A job that is not running has no business being in the map, and while it
+    // is there it blocks this tab silently. Clear it out rather than treating
+    // it as a reason to do nothing.
+    if (!existing.running) jobs.delete(tabId);
+    else return noteAutoStart(url, 'skipped', 'this tab already has a job running');
+  }
   if (!/^https?:/i.test(url || '')) return;
   if (suppressedNow(tabId)) {
     return noteAutoStart(url, 'skipped',
@@ -2107,6 +2152,14 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
     }
   }
 
+  // `status: 'complete'` also fires when a single-page app changes its route —
+  // opening a sidebar, switching a channel — with no document load at all. Only
+  // a genuinely new document may reset the state below, or a keyword that never
+  // left the page re-alerts on every click the user makes. Measured on a route
+  // that changed every 4s: eight alerts, zero reloads.
+  const fresh = await isFreshDocument(tabId);
+  if (!fresh) return;
+
   job.mouse = null; // pointer position is meaningless on a fresh document
   pushOverlay(job); // the overlay died with the old document
   pushInteractionWatcher(job); // listeners died with it too
@@ -2156,6 +2209,7 @@ if (chrome.debugger) chrome.debugger.onDetach.addListener(handleDebuggerDetach);
  * Closing the audio document would work too, but it would have to be rebuilt
  * for the next alert and that costs the first tone.
  */
+/* eslint-disable no-use-before-define -- declared here, used by stopJob above */
 async function hushAlert() {
   try {
     if (await chrome.offscreen.hasDocument()) await sendToOffscreen({ type: 'stopAlert' }, 2);

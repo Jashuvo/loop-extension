@@ -1512,6 +1512,103 @@ if check(bool(dt), "settings opened at the deep link"):
 sw.evaluate(f"chrome.tabs.remove({deep})")
 time.sleep(0.4)
 
+suite("21e1. a route change is not a new page")
+# Reported from a single-page app: opening a sidebar fired the alert again,
+# nowhere near the next reload. `status: 'complete'` also fires when an SPA
+# changes its route with no document load, and that was resetting the
+# edge-trigger — so a keyword that never left the page alerted on every click.
+# Measured before the fix: eight alerts, zero reloads.
+reset_page()
+set_status("BOOM")
+start({"reloadEnabled": True, "reloadInterval": 300, "jitter": 0, "clickEnabled": False,
+       "monitorEnabled": True, "keywords": ["BOOM"], "monitorMode": "found",
+       "monitorInterval": 1, "onDetect": "continue", "alertOnFirstScan": True,
+       "alertHighlight": False, "alertSound": False, "alertNotify": False})
+time.sleep(2.5)
+first = job_status()["matches"]
+check(first >= 1, f"the keyword alerts once ({first})")
+
+# Change the route the way a router does: no document load, keyword untouched.
+for i in range(5):
+    page.evaluate(f"history.pushState({{}}, '', '/room/{i}/active')")
+    time.sleep(1.2)
+after = job_status()
+info(f"after five route changes: matches={after['matches']} reloads={after['reloads']}")
+check(after["matches"] == first,
+      f"route changes do not re-alert ({first} -> {after['matches']})")
+check(after["reloads"] == 0, "and nothing reloaded")
+
+# A genuine reload must still re-arm it — that is what the reset is *for*.
+page.evaluate("history.pushState({}, '', '/')")
+sw.evaluate(f"chrome.tabs.reload({tab_id})")
+time.sleep(4)
+repage()
+set_status("BOOM")
+time.sleep(3)
+check(job_status()["matches"] > first,
+      f"but a real reload does re-arm it ({job_status()['matches']})")
+stop()
+reset_page()
+
+suite("21e2. Stop silences what the job started")
+# Reported as "the monitor is off, the reloader is off, and the alert is still
+# happening". A sound set to "until dismissed" kept looping after Stop, because
+# hushAlert() was only wired to the notification being clicked or closed.
+reset_page()
+set_status("quiet")
+start({"reloadEnabled": False, "clickEnabled": False, "monitorEnabled": True,
+       "keywords": ["BOOM"], "monitorMode": "found", "monitorInterval": 1,
+       "onDetect": "continue", "alertSound": True, "alertVolume": 0.02,
+       "soundLength": "until", "alertNotify": False, "alertHighlight": False})
+time.sleep(1.5)
+set_status("BOOM")
+time.sleep(2.5)
+off_t2 = find_target(PORT, lambda t: "offscreen.html" in t["url"], 8)
+if check(bool(off_t2), "the audio document is up"):
+    o2 = WsTarget(off_t2["webSocketDebuggerUrl"])
+    check(o2.evaluate("!!loopTimer") is True, "the alert is looping while it runs")
+    stop()
+    time.sleep(1.5)
+    check(o2.evaluate("!!loopTimer") is False, "and Stop silences it")
+else:
+    stop()
+
+suite("21e3. a job that cannot detach must not wedge the tab")
+# jobs.delete() used to sit after `await detach(job)`. A detach that threw left
+# the job in the map with running:false — the popup reports it stopped while
+# maybeAutoStart bails at `jobs.has(tabId)` for the rest of that tab's life,
+# with no log entry. That is "it worked once and then never again".
+reset_page()
+start({"reloadEnabled": True, "reloadInterval": 60, "clickEnabled": False,
+       "monitorEnabled": False})
+time.sleep(0.8)
+sw.evaluate("globalThis.__origDetach = chrome.debugger.detach;"
+            "chrome.debugger.detach = () => Promise.reject(new Error('boom')); 1")
+sw.evaluate(f"jobs.get({tab_id}).attached = true; 1")
+r = sw.evaluate(f"stopJob({tab_id},'Stopped manually').then(()=>'ok').catch(e=>'ERR '+e.message)")
+time.sleep(0.8)
+sw.evaluate("chrome.debugger.detach = globalThis.__origDetach; 1")
+check(r == "ok", f"stopJob survives a detach that throws ({r})")
+check(sw.evaluate(f"jobs.has({tab_id})") is False,
+      "and removes the job anyway, leaving no ghost behind")
+
+# Belt and braces: a ghost that gets in some other way must not block autostart.
+sw.evaluate(f"jobs.set({tab_id}, {{tabId:{tab_id}, running:false, cfg:normalise({{}}), timers:{{}}}}); 1")
+sw.evaluate("autoStartLog.length = 0")
+sw.evaluate("chrome.storage.local.set({settings:" + json.dumps(
+    {"refreshOnUrlOpen": True, "autoStartUrls": [f"127.0.0.1:{HTTP_PORT}"]}) + "})")
+sw.evaluate(f"chrome.storage.local.set({{'profile:{SITE.rstrip('/')}/':" + json.dumps(
+    {"reloadEnabled": True, "reloadInterval": 60, "clickEnabled": False,
+     "monitorEnabled": False}) + "})")
+time.sleep(0.8)
+sw.evaluate(f"maybeAutoStart({tab_id}, '{SITE}').then(()=>1)")
+time.sleep(2)
+check(sw.evaluate(f"jobs.has({tab_id}) && jobs.get({tab_id}).running") is True,
+      "autostart clears a non-running job rather than bailing on it")
+sw.evaluate(f"(async()=>{{await stopJob({tab_id},null,{{silent:true}});return 1}})()")
+sw.evaluate("chrome.storage.local.remove('settings')")
+time.sleep(0.5)
+
 suite("21g. Stop does not disable a tab forever")
 # The whole bug: suppression lasted until the tab went to a *different* URL, and
 # changeInfo.url is only set when the URL actually changes. So reloading the same
