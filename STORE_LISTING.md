@@ -1,11 +1,16 @@
-# Chrome Web Store listing — Loop 4.3.1
+# Chrome Web Store listing — Loop 5.1.0
 
 Everything below is ready to paste into the Developer Dashboard. Upload
-`dist/loop-4.3.1.zip` (the signing key is stripped from that build on purpose —
+`dist/loop-5.1.0.zip` (the signing key is stripped from that build on purpose —
 the store issues its own extension id).
 
 Screenshots are in `store-assets/`, all 1280×800 PNG, which is what the store
 wants. Five is the maximum; four are supplied.
+
+The dashboard cannot be automated: Chrome and Brave both refuse to let any
+extension script the Web Store gallery (`The extensions gallery cannot be
+scripted`), on `chrome.google.com/webstore/*` and `chromewebstore.google.com/*`
+alike. This file is the paste sheet for doing it by hand.
 
 ---
 
@@ -16,9 +21,9 @@ wants. Five is the maximum; four are supplied.
 Auto Refresh, Click & Page Monitor — Loop
 ```
 
-**Short description** (132 characters max — this is 129)
+**Short description** (132 characters max — this is 116, and matches `manifest.json`)
 ```
-Auto-refresh tabs, click with real mouse input, and get alerted the moment a page shows the text you have been waiting for.
+Auto-refresh tabs, click with real mouse input, and get alerted the moment a page shows the text you're waiting for.
 ```
 
 **Category**: Workflow & Planning
@@ -41,14 +46,23 @@ WATCH
 • Match plain text, a regular expression, or a CSS selector
 • Search all page text, only what is visibly rendered, or the raw HTML
 • Restrict the search to one region of the page
+• The check runs immediately before each reload, so the alert and the highlight arrive while the page they refer to is still on screen — not after it has been replaced
+• Matches are highlighted in the page and scrolled into view if they are off screen
 • Alerts are edge-triggered: one alert per change, not one per scan
 
 TELL ME
-• Desktop notification, tone, tab focus, and an outline drawn around the match
+• Desktop notification, tone, tab focus, and a mark drawn on the match
 • Built-in tones, your own audio file, or a sound hosted at a URL
 • Play once, play for a set number of seconds, or keep playing until you dismiss the notification
 • Webhooks — POST to Telegram, Discord, Slack, ntfy, Make, Zapier, IFTTT or any endpoint
-• A live countdown on the toolbar icon, and optionally on the page itself
+• A live countdown on the toolbar icon, and optionally on the page itself, in any corner you choose
+
+START BY ITSELF
+• Name the URLs that should start refreshing the moment they open, with wildcards: example.com/queue*, *.example.com/*
+• Reopen and restart those pages when Chrome launches
+• Every site keeps its own settings, so five tabs can run five different setups
+• Schedules run a rule only on chosen days between chosen hours
+• When autostart does not fire, Settings shows exactly which check declined and why
 
 CLICK
 Clicks are delivered through the Chrome DevTools Protocol, so the page receives
@@ -78,6 +92,8 @@ for user-specified text, notifying the user when that text appears or changes.
 
 **Permission justifications**
 
+These are the seven in `manifest.json` plus host permissions — no more, no less.
+
 `debugger`
 ```
 Used solely to deliver genuine mouse input to the tab the user has configured,
@@ -96,9 +112,9 @@ has asked to be alerted.
 
 `scripting`
 ```
-Used to inject three small routines into the user's chosen tab: the keyword
-scanner, the on-page countdown overlay, and the crosshair used to pick a click
-target. Results stay on the device.
+Used to inject four small routines into the user's chosen tab: the keyword
+scanner, the mark drawn on a match, the on-page countdown overlay, and the
+crosshair used to pick a click target. Results stay on the device.
 ```
 
 `storage`
@@ -141,11 +157,12 @@ act on any other tab.
 
 ## Before you submit
 
-- [ ] Upload `dist/loop-4.3.1.zip`
+- [ ] Upload `dist/loop-5.1.0.zip`
 - [ ] Add the four screenshots from `store-assets/`
 - [ ] 128×128 store icon — `icons/icon128.png`
 - [ ] A privacy policy URL is required because host permissions are broad. A
       single page saying "Loop collects nothing; webhook payloads contain only
       matched-keyword metadata; everything else stays on device" is enough.
+      **This is the one item not yet in hand.**
 - [ ] Expect the `debugger` permission to draw review attention. The
       justification above is the honest one; do not soften it.
