@@ -1512,6 +1512,63 @@ if check(bool(dt), "settings opened at the deep link"):
 sw.evaluate(f"chrome.tabs.remove({deep})")
 time.sleep(0.4)
 
+suite("21d2. arriving somewhere new")
+# Four reports, one block of code. A job started by hand ignored the next page
+# entirely; a paused job blocked it outright; an identical config counted as
+# nothing to do so the countdown never restarted; and any navigation re-armed
+# the watcher, so text already sitting on the new page fired instantly.
+CH5 = f"{SITE.rstrip('/')}/chats/channels/5/active"
+sw.evaluate("chrome.storage.local.set({settings:" + json.dumps(
+    {"refreshOnUrlOpen": True,
+     "autoStartUrls": [f"127.0.0.1:{HTTP_PORT}/chats/channels/5/active"]}) + "})")
+sw.evaluate(f"chrome.storage.local.set({{'profile:{CH5}':" + json.dumps(
+    {"reloadEnabled": True, "reloadInterval": 120, "jitter": 0, "clickEnabled": False,
+     "monitorEnabled": True, "keywords": ["nonstop"], "monitorMode": "found",
+     "monitorInterval": 3, "onDetect": "pause"}) + "})")
+time.sleep(0.8)
+
+reset_page()
+set_status("nonstop")
+# Started by hand, not by autostart, and set to pause on detection.
+start({"reloadEnabled": True, "reloadInterval": 10, "jitter": 0, "clickEnabled": False,
+       "monitorEnabled": True, "keywords": ["nonstop"], "monitorMode": "found",
+       "monitorInterval": 2, "onDetect": "pause", "alertOnFirstScan": True,
+       "alertSound": False, "alertNotify": False, "alertHighlight": False})
+time.sleep(3.5)
+check(job_status().get("paused") is True, "the match paused the job")
+
+sw.evaluate(f"chrome.tabs.update({tab_id},{{url:'{CH5}'}})")
+time.sleep(4)
+moved = job_status()
+info(f"after arriving: paused={moved.get('paused')} interval={moved['cfg']['reloadInterval']}")
+check(moved.get("paused") is False, "arriving at a configured URL resumes a paused job")
+check(moved["cfg"]["reloadInterval"] == 120,
+      f"and adopts that URL's settings even though the job was manual ({moved['cfg']['reloadInterval']})")
+check(moved.get("nextReloadIn", 0) > 110000,
+      f"restarting its countdown from the top ({round((moved.get('nextReloadIn') or 0)/1000)}s)")
+
+# Coming back to the same configured URL restarts the timer again.
+sw.evaluate(f"chrome.tabs.update({tab_id},{{url:'{SITE}'}})")
+time.sleep(3.5)
+sw.evaluate(f"chrome.tabs.update({tab_id},{{url:'{CH5}'}})")
+time.sleep(4)
+again = job_status()
+check(again.get("nextReloadIn", 0) > 110000,
+      f"returning to it restarts the countdown again ({round((again.get('nextReloadIn') or 0)/1000)}s)")
+
+# Navigating to a page that already shows the keyword must not alert.
+before = job_status()["matches"]
+sw.evaluate(f"chrome.tabs.update({tab_id},{{url:'{SITE}'}})")
+time.sleep(4.5)
+after = job_status()
+info(f"matches {before} -> {after['matches']} after navigating away")
+check(after["matches"] == before,
+      f"going to a new page does not fire on text already there ({before} -> {after['matches']})")
+stop()
+sw.evaluate("chrome.storage.local.remove('settings')")
+time.sleep(0.5)
+reset_page()
+
 suite("21e1. a route change is not a new page")
 # Reported from a single-page app: opening a sidebar fired the alert again,
 # nowhere near the next reload. `status: 'complete'` also fires when an SPA

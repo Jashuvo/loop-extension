@@ -342,9 +342,13 @@ suite("7. autostart for a tab that loaded before the worker did")
 # what covers them.
 d = new_tab(LOGIN)
 time.sleep(8)
-ev(f"(async()=>{{await stopJob({d},'clear');unsuppress({d});return 1}})()")
+# Hold it stopped while the precondition is set up — autostart is eager now and
+# would otherwise restart it before the assertion runs, which is the point of
+# 21g in the offline suite.
+ev(f"(async()=>{{suppress({d});await stopJob({d},'clear');return 1}})()")
 time.sleep(1)
 check(job_status(d)["running"] is False, "tab is loaded and idle, as after a restart")
+ev(f"unsuppress({d})")
 swept = ev("(async()=>{await sweepAutoStart();return jobs.size})()")
 time.sleep(1)
 std = job_status(d)

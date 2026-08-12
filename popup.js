@@ -87,9 +87,19 @@ function human(secs) {
   return [h && `${h}h`, m && `${m}m`, s && `${s}s`].filter(Boolean).join(' ');
 }
 
-const fmt = (ms) => (ms == null ? '—' : ms >= 60000
-  ? `${Math.ceil(ms / 60000)}m`
-  : `${Math.max(0, ms / 1000).toFixed(1)}s`);
+/**
+ * A countdown has to visibly count. Rounding to whole minutes above 60s meant a
+ * 3-minute interval sat on "3m" for a minute at a time and only started moving
+ * in the last one, which reads as frozen.
+ */
+const fmt = (ms) => {
+  if (ms == null) return '—';
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  if (s < 60) return `${(Math.max(0, ms) / 1000).toFixed(1)}s`;
+  const pad = (n) => String(n).padStart(2, '0');
+  if (s < 3600) return `${Math.floor(s / 60)}:${pad(s % 60)}`;
+  return `${Math.floor(s / 3600)}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
+};
 
 // ------------------------------------------------------------ form <-> cfg
 

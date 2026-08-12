@@ -72,6 +72,12 @@ Don't re-derive these. They cost real debugging time to establish.
   which is the only thing that reliably dies with the document.
 - **A job must never linger in `jobs` with `running: false`.** It reports as
   stopped while blocking auto-start for that tab silently and permanently.
+- **A navigation is not a reload.** Landing on a new page baselines the watcher
+  (`baselineHere`); only a reload of the same URL re-arms it. Alerting on text
+  that was already on the page you just opened is not a detection.
+- **Never clear `lastCondition` before an `await`.** The scheduled scan lands in
+  the gap, sees an undefined edge state and alerts. Let
+  `runMonitor(baseline:true)` set it — that is the only atomic point.
 - **Watch alerts are edge-triggered** — one alert per transition, re-armed when
   the condition clears. `skipRepeat` additionally mutes a keyword permanently
   once reported; the two interact, so test both.
@@ -117,7 +123,7 @@ Don't re-derive these. They cost real debugging time to establish.
 | `picker.js` | Injected crosshair for picking coordinates or a selector |
 | `offscreen.*` | Alert tone synthesis |
 | `settings.*` | Settings page — global prefs, autostart list, webhooks, hotkeys |
-| `test/run_tests.py` | 447 checks against a real Chrome over CDP |
+| `test/run_tests.py` | 453 checks against a real Chrome over CDP |
 | `test/run_tntdash.py` | 32 live checks against tntdash.one (needs network) |
 
 The header menu writes **prefs**; everything in the panels writes the **profile**.

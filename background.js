@@ -1500,6 +1500,32 @@ async function isFreshDocument(tabId) {
   }
 }
 
+/**
+ * Record where the page stands without raising anything, and take the mark
+ * down. Used when a tab lands somewhere new: whatever is on that page was
+ * already there, so it is the starting point, not a detection.
+ */
+async function baselineHere(job) {
+  job.mouse = null;
+  clearMark(job.tabId);
+  pushOverlay(job);
+  if (!job.cfg.monitorEnabled || job.paused) {
+    job.lastCondition = undefined;
+    return;
+  }
+  // Deliberately *not* clearing lastCondition first. The scheduled scan can
+  // land between the clear and this scan finishing, and an undefined edge state
+  // is exactly what makes it alert — `runMonitor(baseline)` sets both the
+  // condition and the fingerprint itself, atomically as far as the scans are
+  // concerned.
+  try {
+    await runMonitor(job, { baseline: true });
+  } catch (e) {
+    job.lastError = String(e?.message || e);
+    job.lastCondition = undefined;
+  }
+}
+
 /** Remove the on-page match marker, if one is up. */
 function clearMark(tabId) {
   chrome.scripting.executeScript({
@@ -1588,7 +1614,7 @@ function resumeJob(tabId) {
  * running — so the popup edits live and the timers are rebuilt around the new
  * config, keeping counters and the deadline intact.
  */
-async function applyConfig(tabId, rawCfg) {
+async function applyConfig(tabId, rawCfg, { restart = false } = {}) {
   const job = jobs.get(tabId);
   if (!job || !job.running) return null;
 
@@ -1615,7 +1641,7 @@ async function applyConfig(tabId, rawCfg) {
     monitor: same('monitorEnabled', 'monitorInterval'),
   };
   const left = (at) => (at && at > Date.now() ? at - Date.now() : undefined);
-  const remaining = {
+  const remaining = restart ? {} : {
     reload: keeps.reload ? left(job.nextReloadAt) : undefined,
     click: keeps.click ? left(job.nextClickAt) : undefined,
     monitor: keeps.monitor ? left(job.nextMonitorAt) : undefined,
@@ -2137,19 +2163,36 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   // *separate* onUpdated events, so testing `info.url` here never sees it.
   // Compare against the URL the job was last configured for instead.
   const movedTo = tab.url && tab.url !== job.url ? tab.url : null;
-  if (movedTo) job.url = tab.url;
-  if (movedTo && job.auto) {
+  if (movedTo) {
+    job.url = tab.url;
     const rules = await getRules();
     const rule = rules.find((r) => ruleMatches(r, movedTo) && scheduleOpen(r.schedule));
+
     if (rule || autoStartHit(movedTo)) {
+      // Arriving at a URL that has its own settings restarts it with them, and
+      // resumes it if it was paused. Three separate things were wrong here:
+      // only auto-started jobs re-targeted, so a job you began by hand ignored
+      // the next page entirely; a paused job blocked it outright; and an
+      // identical config was treated as nothing to do, so the countdown never
+      // restarted. Landing on a configured page is the user asking for that
+      // page's timer, from the top.
       const next = rule?.cfg || await loadProfile(movedTo);
-      const changed = JSON.stringify(normalise(next)) !== JSON.stringify(job.cfg);
-      if (changed) {
-        await applyConfig(tabId, next);
-        noteAutoStart(movedTo, 'started', 'settings for this URL applied on arrival');
-        return;
+      await applyConfig(tabId, next, { restart: true });
+      const live = jobs.get(tabId);
+      if (live) {
+        if (live.paused) resumeJob(tabId);
+        await baselineHere(live);
       }
+      noteAutoStart(movedTo, 'started', 'settings for this URL applied on arrival');
+      return;
     }
+
+    // A different page with no settings of its own. Still not somewhere to
+    // raise an alert about text that was already sitting there — going to a new
+    // page is not the same event as the page you are watching changing under
+    // you. Only a reload of the *same* URL re-arms.
+    await baselineHere(job);
+    return;
   }
 
   // `status: 'complete'` also fires when a single-page app changes its route —

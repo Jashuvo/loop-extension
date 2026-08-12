@@ -3,6 +3,25 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 4.9.0
+
+Fixed
+- **Arriving at a configured URL now does what you would expect**, which it did
+  in none of these cases before. A job started *by hand* ignored the next page's
+  settings entirely — only auto-started jobs re-targeted. A **paused** job
+  blocked it outright, so nothing happened until you stopped or resumed. And an
+  identical config counted as nothing to do, so the countdown never restarted.
+  Landing on a page that has its own settings now applies them, resumes the job
+  if it was paused, and restarts that page's timer from the top.
+- **Navigating to a new page fired the keyword instantly.** Any navigation
+  re-armed the watcher, so text already sitting on the page you arrived at
+  counted as a detection — with a reload still minutes away and "alert on the
+  first scan" switched off. Going somewhere new is now a baseline. Only a reload
+  of the *same* URL re-arms, which is what that reset was for.
+- **The countdown looked frozen above a minute.** It rounded to whole minutes,
+  so a 3-minute interval sat on "3m" for a minute at a time and only started
+  moving in the last one. It reads `2:40` and ticks.
+
 ## 4.8.0
 
 Fixed
