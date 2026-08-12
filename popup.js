@@ -677,6 +677,7 @@ async function loadCustomTones() {
   }
   $('ver').textContent = `v${chrome.runtime.getManifest().version}`;
   await syncAutoStart();
+  await paintAutoStartWhy();
 
   const sc = await send({ type: 'profileScope' });
   $('scopeSite').checked = sc?.data?.scope === 'site';
@@ -701,6 +702,24 @@ async function syncAutoStart() {
   $('autoStartThis').checked = !!pageKey && list.includes(pageKey);
 }
 
+/**
+ * The last decision auto-start made about *this* page, shown right under the
+ * switch. Sending people to a settings page to find out why nothing happened is
+ * how "it just doesn't work" goes unanswered for days.
+ */
+async function paintAutoStartWhy() {
+  const el = $('autoStartWhy');
+  const res = await send({ type: 'autoStartLog' });
+  const mine = (res?.data || []).find((r) => r.url && pageKey && r.url.startsWith(pageKey));
+  if (!mine) return el.classList.add('hidden');
+  const when = new Date(mine.at).toLocaleTimeString();
+  el.textContent = mine.outcome === 'started'
+    ? `Last checked ${when}: started.`
+    : `Last checked ${when}: did not start — ${mine.detail}`;
+  el.classList.toggle('warn', mine.outcome !== 'started');
+  el.classList.remove('hidden');
+}
+
 $('autoStartThis').addEventListener('change', async () => {
   if (!pageKey) return;
   const { settings = {} } = await chrome.storage.local.get('settings');
@@ -712,6 +731,7 @@ $('autoStartThis').addEventListener('change', async () => {
   });
   if ($('autoStartThis').checked) {
     const r = await send({ type: 'autoStartNow' });
+    await paintAutoStartWhy();
     banner(r?.ok ? 'Autostart on — running now.'
       : r?.error || 'Autostart saved, but this tab could not start.',
     r?.ok ? 'good' : 'err');

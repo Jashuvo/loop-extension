@@ -1590,3 +1590,8 @@ button.pill.link:hover {
   border-top: 0;
   padding-top: 0;
 }
+
+/* A reason auto-start declined, under the switch that was supposed to do it. */
+.note.warn {
+  color: var(--warning);
+}

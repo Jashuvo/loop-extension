@@ -3,6 +3,23 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 4.7.1
+
+Fixed
+- **A match marker outlived its job.** 4.5.1 made "stop on match" leave the mark
+  up as the end state, but nothing ever cleared it — so a word stayed
+  highlighted while the popup read "Stopped manually · 0 matches", which reads
+  as an alert firing with the monitor switched off. Starting a job clears any
+  mark from the previous run, and stopping by hand clears it too. Only a job
+  that stopped *itself* on a detection leaves its mark up.
+
+Added
+- The popup shows the last autostart decision for the page you are on, right
+  under the Autostart switch, so a page that does not start says why without a
+  trip to Settings.
+- `PARITY.md` — every feature documented at autorefresh.io/docs checked against
+  Loop: 24 present, 8 partial, 9 missing, with a recommended build order.
+
 ## 4.7.0
 
 Fixed

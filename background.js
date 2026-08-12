@@ -1430,6 +1430,11 @@ async function startJob(tabId, rawCfg, { auto = false } = {}) {
       deadline: null, interact: null,
     },
   };
+  // Any mark left over from a previous run belongs to that run. Leaving it up
+  // reads as an alert firing right now — reported with the popup showing
+  // "Stopped manually · 0 matches" and a word still highlighted on the page.
+  clearMark(tabId);
+
   job.url = tab.url;
   jobs.set(tabId, job);
   if (!auto) unsuppress(tabId);
@@ -1468,9 +1473,20 @@ async function startJob(tabId, rawCfg, { auto = false } = {}) {
   return status(tabId);
 }
 
+/** Remove the on-page match marker, if one is up. */
+function clearMark(tabId) {
+  chrome.scripting.executeScript({
+    target: { tabId },
+    func: () => document.getElementById('__mcr_hl')?.remove(),
+  }).catch(() => {});
+}
+
 async function stopJob(tabId, reason, { silent = false } = {}) {
   const job = jobs.get(tabId);
   if (!job) return;
+  // Stopping by hand means you are done with this match; only a job that
+  // stopped *itself* on a detection leaves its mark up as the end state.
+  if (!silent && !/^Matched /.test(reason || '')) clearMark(tabId);
 
   job.running = false;
   clearTimers(job);
