@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Privacy Policy — Loop (Auto Refresh, Click &amp; Page Monitor)</title>
+<style>
+  :root {
+    --bg: #ede8db;
+    --card: #faf7ee;
+    --rule: rgba(52, 48, 31, 0.16);
+    --accent: #a54524;
+    --text: #34301f;
+    --muted: #68624f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e1e1e;
+      --card: #2a2a1c;
+      --rule: rgba(250, 230, 210, 0.2);
+      --accent: #fa966e;
+      --text: #fae6d2;
+      --muted: #969682;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 48px 20px 96px;
+    background: var(--bg);
+    color: var(--text);
+    font: 400 16px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 66ch; margin: 0 auto; }
+  h1 { font-size: 30px; line-height: 1.15; margin: 0 0 6px; letter-spacing: -0.02em; }
+  .sub { margin: 0 0 8px; color: var(--muted); }
+  .date { margin: 0 0 40px; color: var(--muted); font-size: 14px; }
+  h2 {
+    font-size: 19px;
+    margin: 40px 0 10px;
+    padding-top: 24px;
+    border-top: 1px solid var(--rule);
+    letter-spacing: -0.01em;
+  }
+  p, li { margin: 0 0 12px; }
+  ul { padding-left: 22px; }
+  .lede {
+    background: var(--card);
+    border-radius: 14px;
+    padding: 20px 22px;
+    margin: 0 0 8px;
+    font-size: 17px;
+  }
+  code {
+    background: var(--card);
+    padding: 2px 6px;
+    border-radius: 5px;
+    font: 400 0.88em/1 ui-monospace, Menlo, monospace;
+  }
+  a { color: var(--accent); }
+  footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Privacy Policy</h1>
+  <p class="sub">Loop — Auto Refresh, Click &amp; Page Monitor</p>
+  <p class="date">Last updated 12 August 2026</p>
+
+  <p class="lede"><strong>Loop collects nothing.</strong> There is no account, no
+  analytics, no telemetry, and no server belonging to this extension. The
+  contents of the pages you watch are never transmitted anywhere.</p>
+
+  <h2>What stays on your device</h2>
+  <p>Everything Loop remembers is written to Chrome's local extension storage on
+  your own machine:</p>
+  <ul>
+    <li>Your settings, and the per-site profile saved for each origin you configure</li>
+    <li>The keywords, regular expressions and selectors you enter</li>
+    <li>Autostart URL patterns and any schedules attached to them</li>
+    <li>Any custom alert sound you add</li>
+    <li>A short local log of recent autostart decisions, shown in Settings so you can see why a page did or did not start by itself</li>
+  </ul>
+  <p>None of this is synced to any account or sent off the device. Uninstalling
+  the extension removes it.</p>
+
+  <h2>What Loop reads, and why</h2>
+  <p>To do its job Loop reads the text of the tab you have explicitly started it
+  on: that is how it can tell you when your keyword appears. That reading happens
+  entirely inside your browser. The page text is compared against your keywords
+  and then discarded — it is not stored, and it is not sent anywhere.</p>
+  <p>Loop acts only on tabs where you have pressed Start or which match an
+  autostart rule you created yourself. It does not read or act on your other
+  tabs.</p>
+
+  <h2>Webhooks — the only outbound network request</h2>
+  <p>Loop makes no network requests of its own. The single exception is a
+  webhook, which exists only if <em>you</em> add an endpoint URL, and which posts
+  only to the address you supplied.</p>
+  <p>The payload is metadata about the match, never page content:</p>
+  <ul>
+    <li>the keyword, pattern or selector <em>you</em> wrote that matched — Loop sends back your own search term, not the text it found in the page</li>
+    <li>the match type (found, lost, or changed)</li>
+    <li>the page's URL, title and hostname</li>
+    <li>a timestamp</li>
+  </ul>
+  <p>Where that data then goes is governed by whoever runs the endpoint you chose
+  — Telegram, Discord, Slack, ntfy, or your own server. Loop has no relationship
+  with those services and receives nothing back from them.</p>
+
+  <h2>Custom alert sounds from a URL</h2>
+  <p>If you point an alert at an audio file hosted on the web, your browser
+  fetches that file from the address you gave, once, and caches it locally. That
+  request carries nothing about you or the pages you are watching beyond what any
+  ordinary browser request for a file contains.</p>
+
+  <h2>The debugger permission</h2>
+  <p>Loop's clicking feature delivers real mouse input through the Chrome
+  DevTools Protocol, which is what makes a click indistinguishable from your own.
+  This requires the <code>debugger</code> permission, and it is why Chrome shows a
+  "being debugged" banner while clicking is switched on.</p>
+  <p>Loop attaches the debugger only to the specific tab you have enabled
+  clicking for, uses only the mouse-input command, and detaches the moment the
+  job stops. No page data is read through it.</p>
+
+  <h2>Children</h2>
+  <p>Loop is a general-purpose browser utility, is not directed at children, and
+  collects no personal information from anyone.</p>
+
+  <h2>Changes</h2>
+  <p>If this policy ever changes, the revised version will be published at this
+  address with a new date above. Since Loop collects nothing, a change here would
+  mean a change in the extension itself, which would also appear in the
+  <a href="https://github.com/Jashuvo/loop-extension/blob/main/CHANGELOG.md">changelog</a>.</p>
+
+  <h2>Contact</h2>
+  <p>Questions or a problem with the extension:
+  <a href="https://github.com/Jashuvo/loop-extension/issues">open an issue on GitHub</a>.</p>
+
+  <footer>
+    Loop is open source. The claims on this page can be checked against the
+    source at <a href="https://github.com/Jashuvo/loop-extension">github.com/Jashuvo/loop-extension</a>.
+  </footer>
+</main>
+</body>
+</html>
