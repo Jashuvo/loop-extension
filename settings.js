@@ -492,17 +492,50 @@ function resetHookForm() {
   $('hookCancel').classList.add('hidden');
 }
 
+/* Every other row on this page carries a mark and a sentence; these carried a
+   command id, which is our name for the thing, not the user's. */
+const CMD_ICON = {
+  'toggle-job': '<path d="M7 4l12 8-12 8z"/>',
+  'pause-job': '<path d="M9 5v14M15 5v14"/>',
+  'silence-alerts': '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h13"/>'
+    + '<path d="M10.3 21a2 2 0 0 0 3.4 0"/><path d="M3 3l18 18"/>',
+};
+
+const CMD_NOTE = {
+  'toggle-job': 'Acts on whichever tab is in front',
+  'pause-job': 'Holds the countdown without losing the settings',
+  'silence-alerts': 'Cuts a tone that is playing until dismissed',
+};
+
 async function loadCommands() {
   const box = $('cmdList');
   box.textContent = '';
   const cmds = await chrome.commands.getAll();
   for (const c of cmds) {
     if (!c.name || c.name === '_execute_action') continue;
-    const row = itemRow(c.description || c.name, c.name, false);
+    const row = document.createElement('div');
+    row.className = 'orow';
+
+    const ico = document.createElement('div');
+    ico.className = 'oico';
+    ico.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"'
+      + ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+      + (CMD_ICON[c.name] || '<rect x="3" y="7" width="18" height="10" rx="2"/>')
+      + '</svg>';
+
+    const txt = document.createElement('div');
+    txt.className = 'otxt';
+    const b = document.createElement('b');
+    b.textContent = c.description || c.name;
+    const sub = document.createElement('span');
+    sub.textContent = CMD_NOTE[c.name] || '';
+    txt.append(b, sub);
+
     const k = document.createElement('span');
-    k.className = 'kbd';
+    k.className = `kbd${c.shortcut ? '' : ' unset'}`;
     k.textContent = c.shortcut || 'unassigned';
-    row.appendChild(k);
+
+    row.append(ico, txt, k);
     box.appendChild(row);
   }
 }

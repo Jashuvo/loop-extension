@@ -165,6 +165,7 @@ function sync() {
   $('stopAtCard').classList.toggle('hidden', seg.stopMode !== 'datetime');
   $('stopNever').classList.toggle('hidden', seg.stopMode === 'duration'
     || seg.stopMode === 'datetime');
+  $('remainCard').classList.toggle('hidden', seg.stopMode === 'never');
 
   $('coordsFields').classList.toggle('hidden', seg.clickMode !== 'coords');
   $('selectorFields').classList.toggle('hidden', seg.clickMode !== 'selector');
@@ -192,6 +193,12 @@ function sync() {
   if ($('alertTone').value !== ADD_TONE) lastTone = $('alertTone').value;
   $('kwEmpty').classList.toggle('hidden',
     keywords.length > 0 || seg.monitorMode === 'changed');
+  $('kwTools').classList.toggle('hidden', keywords.length === 0);
+  $('kwBlock').classList.toggle('off', !$('monitorEnabled').checked);
+
+  const cycled = $('scanBeforeReload').checked && $('reloadEnabled').checked;
+  $('recheckRow').classList.toggle('off', cycled);
+  $('recheckOff').classList.toggle('hidden', !cycled);
 
   all('.gated[data-for]').forEach((el) =>
     el.classList.toggle('off', !$(el.dataset.for).checked));
@@ -287,7 +294,9 @@ function paint(st) {
     $('statNext').textContent = paused ? '❙❙' : due.length ? fmt(due[0][0]) : '—';
     $('statNextLabel').textContent = paused || !due.length ? 'next' : due[0][1];
     $('deadlineLeft').textContent = st.deadlineIn != null
-      ? human(st.deadlineIn / 1000) : 'no stop condition';
+      ? human(st.deadlineIn / 1000) : '—';
+    $('deadlineNote').classList.toggle('hidden', st.deadlineIn != null);
+    $('deadlineNote').textContent = 'No stop condition on the running job.';
 
     if (st.lastError) banner(st.lastError, 'err');
     else if (st.lastMatch) banner(`Matched: ${st.lastMatch}`, 'good');
@@ -298,7 +307,9 @@ function paint(st) {
       'warn');
     } else banner('');
   } else {
-    $('deadlineLeft').textContent = 'not running';
+    $('deadlineLeft').textContent = '—';
+    $('deadlineNote').classList.remove('hidden');
+    $('deadlineNote').textContent = 'Counts down once this tab is running.';
     if (st.last?.reason) {
       const l = st.last;
       banner(`${l.reason} · ${plural(l.reloads, 'reload')}, ${plural(l.clicks, 'click')}`
@@ -347,6 +358,7 @@ async function loadTabs() {
   const box = $('jobList');
   box.textContent = '';
   $('jobCount').textContent = (jr?.data || []).length;
+  $('stopAll').disabled = !(jr?.data || []).length;
   for (const j of (jr?.data || [])) {
     const d = row(j.host || `tab ${j.tabId}`,
       `${plural(j.reloads, 'reload')} · ${plural(j.clicks, 'click')} · `
@@ -368,6 +380,7 @@ async function loadTabs() {
   const abox = $('alertList');
   abox.textContent = '';
   $('alertCount').textContent = (ar?.data || []).length;
+  $('clearAlerts').disabled = !(ar?.data || []).length;
   for (const a of (ar?.data || [])) {
     const when = new Date(a.at).toLocaleTimeString();
     const d = row(a.match || a.mode, `${a.host} · ${when}`);
@@ -450,6 +463,9 @@ function addKeyword(v) {
   const kw = (v || '').trim();
   if (!kw || keywords.includes(kw)) return;
   keywords.push(kw);
+  // Adding the first keyword is the whole intent; leaving the master switch off
+  // and letting the watcher stay silent is a trap nobody reads their way out of.
+  if (keywords.length === 1) $('monitorEnabled').checked = true;
   renderKeywords();
   sync();
   persist();

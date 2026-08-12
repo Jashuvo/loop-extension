@@ -134,10 +134,17 @@ settings — the defaults only seed new ones.
 pip install websocket-client && python3 test/run_tests.py
 ```
 
-457 checks against a real Chrome. The suite launches a throwaway browser
+475 checks against a real Chrome. The suite launches a throwaway browser
 profile, side-loads the extension, and asserts on what the page and the HTTP
 server actually observed — not on internal state alone. Your normal Chrome
 profile is never touched, and the test browser is killed on exit.
+
+`test/gap_sweep.py` is a layout audit rather than a test: it opens both surfaces,
+reveals every conditionally hidden row, and reports any boundary where two
+different kinds of block — a list and the button under it, a segment and the
+field that qualifies it — meet with neither space nor a rule between them. It
+prints a list to read, not a pass/fail: side-by-side flex children and a label
+sitting close to its own control show up too.
 
 Covered: the popup UI end to end (Start/Stop, field binding, live counters,
 input locking); per-origin profile persistence; the picker overlay (capture,

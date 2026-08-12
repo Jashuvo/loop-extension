@@ -36,6 +36,10 @@
   --error: #e2705a;
   --warning: #e0b15e;
   --sheen: rgba(250, 230, 210, 0.09);
+  /* --sheen doubles as a light-mode surface fill, so it cannot be strong enough
+     to divide anything. A hairline that separates two *kinds* of content needs
+     its own value: at 9% every divider in the popup read as absent. */
+  --rule: rgba(250, 230, 210, 0.2);
   --shadow: rgba(0, 0, 0, 0.45);
   --accent-wash: rgba(250, 150, 110, 0.12);
   /* Stop is a true red, not another shade of the accent: at 40px side by side
@@ -61,6 +65,7 @@
     --error: #c7502f;
     --warning: #a8802f;
     --sheen: rgba(255, 255, 255, 0.7);
+    --rule: rgba(52, 48, 31, 0.16);
     /* raw black on warm paper reads as a smudge; umber instead */
     --shadow: rgba(56, 52, 31, 0.18);
     --accent-wash: rgba(165, 69, 36, 0.1);
@@ -960,6 +965,25 @@ input.heronum:focus {
   pointer-events: none;
 }
 
+/* Softer than `.gated`: the section is not in force, but you can still fill it
+   in — which is how anyone sets up a watcher before switching it on. */
+.dimmable {
+  transition: opacity var(--base) var(--ease);
+}
+
+.dimmable.off {
+  opacity: 0.55;
+}
+
+/* The keyword block dims as a unit, so the boundary has to be drawn — two
+   identical segment bars, one bright and one at 55%, read as a rendering fault
+   when they touch. */
+#kwBlock {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
 /* A switch plus the setting it governs, in one container. Two separate cards
    read as two unrelated options; one card with a hairline between them reads
    as a thing and its detail. The row inside drops its own fill so the stack
@@ -985,7 +1009,7 @@ input.heronum:focus {
   /* Left padding clears the icon tile above (32px) plus the row gap, so the
      sub-setting lines up with the label it belongs to, not the card edge. */
   padding: 12px 0 14px 42px;
-  border-top: 1px solid var(--sheen);
+  border-top: 1px solid var(--rule);
 }
 
 /* Sub-settings that need the full width stack instead of sitting beside a
@@ -1005,7 +1029,7 @@ input.heronum:focus {
   align-items: center;
   gap: 12px;
   padding-top: 11px;
-  border-top: 1px solid var(--sheen);
+  border-top: 1px solid var(--rule);
 }
 
 .osub.col .subrow .otxt b {
@@ -1013,10 +1037,15 @@ input.heronum:focus {
 }
 
 /* The delay sits under the segment it belongs to, on the same left edge. */
+/* Both details of the segment above take the same hairline, so the block reads
+   as one setting and its two qualifiers. Without it the number well's top edge
+   met the segment's bottom edge and the two looked like one broken control. */
 .delayrow {
   display: flex;
   align-items: center;
   gap: 10px;
+  padding-top: 11px;
+  border-top: 1px solid var(--rule);
 }
 
 .postxt {
@@ -1294,6 +1323,13 @@ button:disabled {
   cursor: default;
 }
 
+/* An accent-coloured link still reads as the thing to press. When there is
+   nothing to stop or clear, drop the accent as well as the opacity. */
+.link:disabled {
+  color: var(--dim);
+  opacity: 1;
+}
+
 /* -------------------------------------------------------------------- list */
 
 .list {
@@ -1302,11 +1338,39 @@ button:disabled {
   gap: 6px;
 }
 
-.list:empty::after {
-  content: 'Nothing here yet.';
+/* The empty state is markup, not a `::after`, so it can carry an icon. It sits
+   next to the list and steps aside the moment the list has anything in it. */
+.blank {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  background: var(--card);
+  border-radius: 14px;
+  padding: 13px 14px;
+  color: var(--muted);
+}
+
+.list:not(:empty) + .blank {
+  display: none;
+}
+
+.blank svg {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
   color: var(--dim);
+}
+
+.blank .et1 {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text2);
+}
+
+.blank .et2 {
   font-size: 11.5px;
-  padding: 10px 2px;
+  color: var(--dim);
+  margin-top: 2px;
 }
 
 .item {
@@ -1608,4 +1672,154 @@ button.pill.link:hover {
 /* A reason auto-start declined, under the switch that was supposed to do it. */
 .note.warn {
   color: var(--warning);
+}
+
+/* ===========================================================================
+   Motion
+   One easing curve and three durations, so everything moves like one product
+   rather than each control having its own opinion. Every rule here is decorative
+   — nothing depends on a transition finishing — and the whole layer is switched
+   off for anyone who asked for less movement.
+   =========================================================================== */
+
+:root {
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --fast: 0.14s;
+  --base: 0.22s;
+  --slow: 0.34s;
+}
+
+/* Panels arrive rather than appear. 8px is enough to read as motion without
+   the panel visibly sliding into place. */
+.panel:not(.hidden) {
+  animation: rise var(--base) var(--ease);
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Rows lift very slightly under the cursor — enough to feel live, not enough
+   to shift the layout around it. */
+.orow,
+.ostack,
+.card {
+  transition: background var(--fast) var(--ease), transform var(--fast) var(--ease);
+}
+
+.orow:hover,
+.ostack:hover {
+  background: var(--elev);
+}
+
+.orow:active,
+.ostack:active {
+  transform: scale(0.995);
+}
+
+/* The selected pill settles instead of snapping. */
+.segb {
+  transition: background var(--base) var(--ease), color var(--fast) var(--ease),
+              transform var(--fast) var(--ease);
+}
+
+.segb.on {
+  animation: settle var(--base) var(--ease);
+}
+
+@keyframes settle {
+  from { transform: scale(0.94); }
+  to { transform: none; }
+}
+
+.tab,
+.chip,
+.mini,
+.step,
+.pill.link,
+.ghost {
+  transition: background var(--fast) var(--ease), color var(--fast) var(--ease),
+              transform var(--fast) var(--ease);
+}
+
+/* The accordion opens with its contents rather than appearing whole. Height is
+   deliberately not animated: the 0fr-to-1fr grid trick needs a single child and
+   these bodies have several, so it would leave them stuck open — a worse
+   outcome than a section that simply arrives. */
+.accbody.open > * {
+  animation: rise var(--base) var(--ease) backwards;
+}
+
+.accbody.open > *:nth-child(2) { animation-delay: 0.03s; }
+.accbody.open > *:nth-child(3) { animation-delay: 0.06s; }
+.accbody.open > *:nth-child(4) { animation-delay: 0.09s; }
+.accbody.open > *:nth-child(n + 5) { animation-delay: 0.12s; }
+
+.acc .chev,
+.grp .chev {
+  transition: transform var(--base) var(--ease);
+}
+
+/* A banner is news; it should announce itself. */
+.banner:not(.hidden) {
+  animation: rise var(--base) var(--ease);
+}
+
+/* The reason a page did not autostart, attached to the switch it explains. */
+.osub.why {
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--warning);
+  /* Not another setting: a report on what happened. Its own tinted well says
+     so at a glance, where a hairline left it looking like overflowing text. */
+  background: color-mix(in srgb, var(--warning) 11%, transparent);
+  border-top: 0;
+  border-radius: 12px;
+  margin: 10px 15px 14px;
+  padding: 11px 13px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel:not(.hidden),
+  .banner:not(.hidden),
+  .segb.on {
+    animation: none;
+  }
+
+  .accbody.open > * {
+    animation: none;
+  }
+
+  .orow,
+  .ostack,
+  .card,
+  .segb,
+  .tab,
+  .chip,
+  .mini,
+  .step {
+    transition: none;
+  }
+
+  .orow:active,
+  .ostack:active {
+    transform: none;
+  }
+}
+
+/* ------------------------------------------------- separation between kinds */
+
+/* A full-width action is not the next row of the block above it. At the card's
+   own 8px rhythm "Test match now" read as part of the keyword editor rather
+   than a thing you do to it. */
+.card > .ghost.full {
+  margin-top: 16px;
+}
+
+/* Second section header in the Tabs panel: it heads a new list, so it needs
+   more air above it than the gap inside the list it follows. */
+.blank + .secthead {
+  margin-top: 12px;
 }

@@ -3,6 +3,62 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 5.1.0
+
+A polish pass over every surface: the panels and settings sections that were
+correct but read as unfinished.
+
+Changed
+- **Empty lists say what would fill them.** "Nothing here yet." under Refreshing
+  and Alerts told you nothing; each empty state now carries an icon, what is
+  missing and the one action that populates it. The same treatment reaches the
+  settings page, where Autostart rules and Saved sites had no empty state at all
+  after the popup's shared `::after` was replaced.
+- **The match type moved above the keyword field.** It describes what you are
+  about to type, so it sat in the wrong place under the list it produced.
+- **"Clear all" only appears once there is something to clear**, and `stop all`
+  / `clear all` drop their accent when their list is empty — an accent-coloured
+  link still reads as the thing to press.
+- **The keyword block dims while monitoring is off**, rather than looking live.
+  Dimmed, not disabled: people fill in their keywords first and flip the switch
+  second — and adding the first keyword now turns monitoring on, since that is
+  the whole intent of typing one.
+- **"Re-check" says when it is not in use.** Cycle scanning replaces the poll
+  outright, so the field sat there live-looking while `background.js` ignored
+  it.
+- **The Remaining card is hidden unless a countdown is set.** With the mode Off
+  it was a hero numeral spelling out "not running".
+- **Things of different kinds no longer touch.** A standalone action — "Change
+  shortcuts in Chrome", Import/Export URLs, the webhook buttons, "Test match
+  now" — sat at the same gap as the rows above it and read as one more row that
+  happened to be a button. Every such boundary now carries real space; the whole
+  set was found by measuring, not by looking.
+- **Dividers are visible.** The hairline between a switch and the setting it
+  governs used `--sheen`, which also has to work as a light-mode surface fill
+  and so could never be strong enough to divide anything. Separators now use
+  their own `--rule` token.
+- **The autostart reason gets its own tinted well.** It reports what happened
+  rather than offering a control, and against a hairline at 9% it looked like
+  the row above had overflowed.
+- **Hotkeys rows look like every other row**: a mark, the command, and a plain
+  sentence about what it does. They were showing the internal command id
+  (`pause-job`) as their description, and the binding — the point of the row —
+  was an 11px caption. It is now the row's value.
+- **A value that qualifies the control above it now says so.** "0 seconds of
+  quiet first" sat with its number well touching the segment it belonged to, and
+  read as one broken control; the same shape appeared under "For … seconds".
+  Both take the hairline their sibling row already had, and both now read as a
+  sentence — "Wait for 0 seconds of quiet first".
+- "Sound length → Keep playing → Once" said three contradictory things about
+  the same control.
+
+Added
+- `test/gap_sweep.py` — walks every container, classifies each child as
+  heading / list / row / action / prose, and reports any boundary between two
+  different kinds with neither space nor a rule between them. It reveals the
+  conditionally hidden rows first, which is where the ones the eye keeps missing
+  live.
+
 ## 5.0.0
 
 **The watcher checks once per cycle now, not on a timer.** This is a change in

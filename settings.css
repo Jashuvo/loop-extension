@@ -258,6 +258,14 @@ body.opt {
   margin-bottom: 8px;
 }
 
+/* A `.row` sitting straight under a section is an action group — Import/Export,
+   Change shortcuts, the Data buttons — not another item in the list above it.
+   At the list's own 6px gap it read as a fourth row that happened to be a
+   button. Actions get real air. */
+.osec > .row {
+  margin-top: 20px;
+}
+
 .osec textarea {
   width: 100%;
   border: 0;
@@ -361,13 +369,22 @@ a.ghost {
   display: inline-block;
 }
 
+/* The binding is the row's value, so it gets the weight a value gets — at 11px
+   in a dim well it read as a caption on the row rather than its point. */
 .kbd {
-  font: 600 11px/1 ui-monospace, Menlo, monospace;
+  font: 700 13px/1 ui-monospace, Menlo, monospace;
   background: var(--recessed);
-  color: var(--text);
-  border-radius: 7px;
-  padding: 6px 9px;
+  color: var(--accent);
+  border-radius: 9px;
+  padding: 9px 12px;
   white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.kbd.unset {
+  color: var(--dim);
+  font-weight: 600;
+  font-style: italic;
 }
 
 @media (max-width: 780px) {
@@ -632,4 +649,111 @@ a.ghost {
 .pill.warn {
   color: var(--warning);
   background: color-mix(in srgb, var(--warning) 16%, transparent);
+}
+
+/* An explanation that belongs to the page rather than trailing off the bottom
+   of it. Sparse sections looked abandoned as a wall of grey text; as a card
+   with a mark it reads as deliberate. */
+.hint {
+  display: flex;
+  gap: 13px;
+  margin-top: 18px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--accent-wash);
+  color: var(--text2);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.hint svg {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 19px;
+  margin-top: 1px;
+  color: var(--accent);
+}
+
+.hint b {
+  display: block;
+  color: var(--text);
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+
+.hint div b {
+  display: inline;
+  margin: 0;
+}
+
+/* Four options do not fit beside a label at this width without each becoming a
+   sliver. Given its own line the row reads, and the labels stop truncating. */
+.orow:has(> .seg.fourup) {
+  flex-wrap: wrap;
+}
+
+.seg.fourup {
+  flex: 1 0 100%;
+  margin-top: 12px;
+}
+
+/* ------------------------------------------------------------------ motion */
+
+.osec:not(.hidden) {
+  animation: secin 0.24s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes secin {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+.sideb {
+  transition: background 0.14s cubic-bezier(0.32, 0.72, 0, 1),
+              color 0.14s cubic-bezier(0.32, 0.72, 0, 1),
+              transform 0.14s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.sideb:active {
+  transform: scale(0.98);
+}
+
+.item {
+  transition: background 0.14s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.item:hover {
+  background: var(--elev);
+}
+
+.savedchip:not(.hidden) {
+  animation: secin 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .osec:not(.hidden),
+  .savedchip:not(.hidden) {
+    animation: none;
+  }
+
+  .sideb,
+  .item {
+    transition: none;
+  }
+
+  .sideb:active {
+    transform: none;
+  }
+}
+
+/* The formats card explains the box below it; at the row rhythm the two read as
+   one control with a decorative lid. */
+.formats + textarea {
+  margin-top: 18px;
+}
+
+/* The webhook fields and the buttons that commit them are two steps, not one
+   block — `.hookfields` is a group, the row under it is the action on it. */
+.hookfields + .row {
+  margin-top: 16px;
 }

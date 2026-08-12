@@ -361,6 +361,100 @@ if check(pop is not None, "popup opened for measurement"):
     time.sleep(0.4)
 close_popup()
 
+# ---------------------------------------------------- 1c. states with nothing in them
+
+suite("1c. empty and inactive states")
+pop = open_popup()
+if check(pop is not None, "popup opened"):
+    pop.evaluate("document.querySelector('.tab[data-panel=\"tabs\"]').click()")
+    time.sleep(0.7)
+    # An empty list used to render a bare "Nothing here yet." with no icon and
+    # no next step; the settings page borrowed the same rule and lost it when
+    # this became markup, so both surfaces are checked.
+    shown = pop.evaluate(
+        "[...document.querySelectorAll('.blank')]"
+        ".filter(e=>getComputedStyle(e).display!=='none').length")
+    check(shown == 2, f"both tab lists show an empty state ({shown})")
+    check(pop.evaluate("document.querySelector('.blank .et2').textContent.length > 20"),
+          "and each says what would fill it")
+    check(pop.evaluate("document.getElementById('stopAll').disabled")
+          and pop.evaluate("document.getElementById('clearAlerts').disabled"),
+          "stop all and clear all are inert with nothing to act on")
+
+    pop.evaluate("document.querySelector('.tab[data-panel=\"monitor\"]').click()")
+    time.sleep(0.4)
+    # The match type describes what you are about to type, so it has to precede
+    # the field rather than trail the list it produced.
+    order = pop.evaluate(
+        "(() => { const b = document.getElementById('kwBlock');"
+        " const seg = b.querySelector('[data-group=\"matchType\"]');"
+        " const inp = document.getElementById('kwInput');"
+        " return seg.compareDocumentPosition(inp) & Node.DOCUMENT_POSITION_FOLLOWING })()")
+    check(bool(order), "match type sits above the keyword field")
+    check(pop.evaluate("document.getElementById('kwTools').classList.contains('hidden')"),
+          "Clear all stays out of the way until there is a keyword")
+    check(pop.evaluate("document.getElementById('kwBlock').classList.contains('off')"),
+          "the keyword block is dimmed while monitoring is off")
+    # Dimmed, not disabled — typing a keyword has to reach the field, and doing
+    # so is what turns the watcher on.
+    check(pop.evaluate("getComputedStyle(document.getElementById('kwBlock'))"
+                       ".pointerEvents") != "none",
+          "but still accepts input")
+    pop.evaluate("(()=>{document.getElementById('kwInput').value='parity-probe';"
+                 "document.getElementById('kwAdd').click()})()")
+    time.sleep(0.5)
+    check(pop.evaluate("document.getElementById('monitorEnabled').checked"),
+          "adding the first keyword switches monitoring on")
+    check(pop.evaluate("document.getElementById('kwBlock').classList.contains('off')") is False,
+          "and the block comes alive with it")
+    check(pop.evaluate("document.getElementById('kwTools').classList.contains('hidden')") is False,
+          "Clear all appears now there is something to clear")
+    pop.evaluate("document.getElementById('kwClear').click()")
+    time.sleep(0.4)
+    pop.evaluate("(()=>{const c=document.getElementById('monitorEnabled');"
+                 "c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}))})()")
+    time.sleep(0.4)
+
+    # Cycle scanning suppresses the poll outright, so a live-looking Re-check
+    # field is a setting background.js will ignore.
+    check(pop.evaluate("document.getElementById('scanBeforeReload').checked"),
+          "cycle scanning is on by default")
+    # The poll is only suppressed when there is a reload cycle to hang off, so
+    # both switches have to be on for the field to be genuinely ignored.
+    pop.evaluate("(()=>{for (const id of ['reloadEnabled','scanBeforeReload']) {"
+                 "const c=document.getElementById(id); c.checked=true;"
+                 "c.dispatchEvent(new Event('change',{bubbles:true}))}})()")
+    time.sleep(0.5)
+    check(pop.evaluate("document.getElementById('recheckOff').classList.contains('hidden')")
+          is False,
+          "Re-check says it is not in use")
+    check(pop.evaluate("document.getElementById('recheckRow').classList.contains('off')"),
+          "and is dimmed to match")
+    pop.evaluate("(()=>{const c=document.getElementById('scanBeforeReload');"
+                 "c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}))})()")
+    time.sleep(0.5)
+    check(pop.evaluate("document.getElementById('recheckOff').classList.contains('hidden')"),
+          "and goes back to being a live setting when polling is what runs")
+    pop.evaluate("(()=>{const c=document.getElementById('scanBeforeReload');"
+                 "c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}))})()")
+    time.sleep(0.4)
+
+    # "REMAINING / not running" spelled a phrase in the hero numeral face.
+    pop.evaluate("document.querySelector('.tab[data-panel=\"timer\"]').click()")
+    time.sleep(0.4)
+    check(pop.evaluate("document.getElementById('remainCard').classList.contains('hidden')"),
+          "the Remaining card is absent with the countdown off")
+    pop.evaluate("document.querySelector('[data-group=\"stopMode\"] "
+                 "[data-v=\"duration\"]').click()")
+    time.sleep(0.5)
+    check(pop.evaluate("document.getElementById('remainCard').classList.contains('hidden')")
+          is False,
+          "and appears once there is a countdown to remain from")
+    pop.evaluate("document.querySelector('[data-group=\"stopMode\"] "
+                 "[data-v=\"never\"]').click()")
+    time.sleep(0.4)
+close_popup()
+
 # ------------------------------------------------------- 2. profile memory
 
 suite("2. per-origin profile")
@@ -1956,6 +2050,21 @@ if check(bool(gt), "settings page opened for measurement"):
     check(g.evaluate("getComputedStyle(document.querySelector('.osec:not(.hidden)'))"
                      ".columnCount") == "auto",
           "and the content is a single column, so nothing repacks per section")
+    # These lists shared the popup's `.list:empty::after`; when that became
+    # markup they were left rendering an empty section with no explanation.
+    for sec, what in (("autostart", "autostart rules"), ("sites", "saved sites")):
+        g.evaluate(f"document.querySelector('.sideb[data-sec=\"{sec}\"]').click()")
+        time.sleep(0.4)
+        # Earlier suites save profiles, so this section is not reliably empty —
+        # assert the invariant: exactly one of the list and the empty state.
+        rows, vis = g.evaluate(
+            "(() => { const s = document.querySelector('.osec:not(.hidden)');"
+            " const l = s.querySelector('.list'); const b = s.querySelector('.blank');"
+            " return [l.children.length,"
+            "         getComputedStyle(b).display !== 'none'] })()")
+        check(bool(rows) != vis,
+              f"{what}: an empty state exactly when the list is empty "
+              f"({rows} rows, blank {vis})")
     sw.evaluate(f"chrome.tabs.remove({geo_tab})")
     time.sleep(0.4)
 

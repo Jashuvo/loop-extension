@@ -326,6 +326,7 @@
                 <button type="button" class="segb" data-v="restart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8a8 8 0 1 0 .6 6"/><path d="M20 3v5h-5"/></svg><span>Restart</span></button>
               </div>
               <div class="delayrow hidden" id="interactDelayRow">
+                <span class="lbl2">Wait for</span>
                 <input type="number" id="interactionDelay" min="0" max="3600" step="1"
                        class="num sm" />
                 <span class="unit">seconds of quiet first</span>
@@ -345,14 +346,16 @@
               <span id="scopeNote">Off: these settings apply to this page only</span></div>
             <label class="sw"><input type="checkbox" id="scopeSite" /><span></span></label>
           </div>
-          <div class="orow">
-            <div class="oico"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.5-1.5"
-              fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
-            <div class="otxt"><b>Autostart this page</b>
-              <span id="autoStartNote">Start by itself whenever this URL opens</span></div>
-            <label class="sw"><input type="checkbox" id="autoStartThis" /><span></span></label>
+          <div class="ostack">
+            <div class="orow">
+              <div class="oico"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.5-1.5"
+                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
+              <div class="otxt"><b>Autostart this page</b>
+                <span id="autoStartNote">Start by itself whenever this URL opens</span></div>
+              <label class="sw"><input type="checkbox" id="autoStartThis" /><span></span></label>
+            </div>
+            <div class="osub why hidden" id="autoStartWhy"></div>
           </div>
-          <div class="note hidden" id="autoStartWhy"></div>
         </div>
       </section>
 
@@ -385,11 +388,14 @@
           <div id="stopNever" class="note">Runs until you stop it.</div>
         </div>
 
-        <div class="card">
+        <!-- Only meaningful once there is a countdown to remain from; with the
+             mode Off it read as a hero numeral spelling "not running". -->
+        <div class="card hidden" id="remainCard">
           <div class="secthead">
             <span class="lbl">Remaining</span>
           </div>
-          <div class="bignote" id="deadlineLeft">not running</div>
+          <div class="bignote" id="deadlineLeft">—</div>
+          <div class="note" id="deadlineNote">Counts down once this tab is running.</div>
         </div>
 
         <div class="card">
@@ -410,12 +416,26 @@
           <button type="button" id="stopAll" class="link">stop all</button>
         </div>
         <div id="jobList" class="list"></div>
+        <div class="blank">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.6"/><path d="M20 5v6h-6"/></svg>
+          <div>
+            <div class="et1">No tabs are refreshing</div>
+            <div class="et2">Press Start on any tab and it will show up here.</div>
+          </div>
+        </div>
 
         <div class="secthead">
           <span class="lbl">Alerts <b id="alertCount" class="count">0</b></span>
           <button type="button" id="clearAlerts" class="link">clear all</button>
         </div>
         <div id="alertList" class="list"></div>
+        <div class="blank">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-2 8-2 8h16s-2-1-2-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          <div>
+            <div class="et1">No alerts yet</div>
+            <div class="et2">Matches from every watched tab collect here.</div>
+          </div>
+        </div>
       </section>
 
       <!-- --------------------------------------------------------- monitor -->
@@ -432,7 +452,16 @@
           </div>
           <div class="note" id="modeNote">—</div>
 
-          <div id="kwBlock">
+          <!-- Dimmed, not disabled, while the switch is off: people set their
+               keywords first and flip the switch second. -->
+          <div id="kwBlock" class="dimmable">
+            <!-- The match type describes what you are about to type, so it has
+                 to come before the field, not after the list it produced. -->
+            <div class="seg" data-group="matchType">
+              <button type="button" class="segb" data-v="text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg><span>Text</span></button>
+              <button type="button" class="segb" data-v="regex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v8M8.5 6l7 4M15.5 6l-7 4"/><circle cx="6" cy="18" r="2"/></svg><span>Regex</span></button>
+              <button type="button" class="segb" data-v="selector"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H6a2 2 0 0 0-2 2v2M16 4h2a2 2 0 0 1 2 2v2M8 20H6a2 2 0 0 1-2-2v-2M16 20h2a2 2 0 0 0 2-2v-2"/><circle cx="12" cy="12" r="2"/></svg><span>Selector</span></button>
+            </div>
             <div class="row">
               <input type="text" id="kwInput" class="wide mono"
                      placeholder="keyword, regex or selector" />
@@ -440,13 +469,8 @@
             </div>
             <div class="chips kwchips" id="kwChips"></div>
             <div id="kwEmpty" class="empty">No keywords yet — add at least one to start monitoring.</div>
-            <div class="chips">
+            <div class="chips kwtools" id="kwTools">
               <button type="button" class="chip danger" id="kwClear">Clear all</button>
-            </div>
-            <div class="seg" data-group="matchType">
-              <button type="button" class="segb" data-v="text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg><span>Text</span></button>
-              <button type="button" class="segb" data-v="regex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v8M8.5 6l7 4M15.5 6l-7 4"/><circle cx="6" cy="18" r="2"/></svg><span>Regex</span></button>
-              <button type="button" class="segb" data-v="selector"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H6a2 2 0 0 0-2 2v2M16 4h2a2 2 0 0 1 2 2v2M8 20H6a2 2 0 0 1-2-2v-2M16 20h2a2 2 0 0 0 2-2v-2"/><circle cx="12" cy="12" r="2"/></svg><span>Selector</span></button>
             </div>
           </div>
 
@@ -469,11 +493,15 @@
               <input type="text" id="monitorScope" class="wide mono" placeholder="whole page" />
               <button type="button" id="pickScope" class="ghost">Pick…</button>
             </div>
-            <div class="row">
+            <div class="row dimmable" id="recheckRow">
               <span class="lbl2">Re-check</span>
               <input type="number" id="monitorInterval" min="0" class="num" />
               <span class="unit">sec (0 = each load)</span>
             </div>
+            <!-- Cycle scanning replaces the poll outright; a live-looking field
+                 that background.js ignores is worse than none. -->
+            <div class="note hidden" id="recheckOff">Not used: “Check before each
+              reload” scans once per cycle instead.</div>
           </div>
         </div>
 
@@ -534,7 +562,8 @@
               <button type="button" class="segb" data-v="seconds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4M9 2h6"/></svg><span>For</span></button>
               <button type="button" class="segb" data-v="until"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg><span>Until dismissed</span></button>
             </div>
-            <div class="row hidden" id="soundSecsRow">
+            <div class="row delayrow hidden" id="soundSecsRow">
+              <span class="lbl2">For</span>
               <input type="number" id="soundSeconds" min="1" max="600" step="5" class="num sm" />
               <span class="unit">seconds</span>
             </div>

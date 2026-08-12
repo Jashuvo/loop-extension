@@ -126,6 +126,28 @@ Don't re-derive these. They cost real debugging time to establish.
   `input[type='number']` has class-level specificity, so beside the components
   it ties with `.heronum` / `.num` and wins on source order alone. That is how
   the hero numeral spent several releases rendering at 14px.
+- **Anything in `popup.css` reaches the settings page too**, including things
+  that only look like popup furniture. `.list:empty::after` was the only empty
+  state Autostart rules and Saved sites had; replacing it with `.blank` markup
+  in the popup silently left two settings sections rendering a heading and
+  nothing else. Grep both HTML files before removing a shared rule.
+- **`--sheen` cannot be a divider.** It doubles as a light-mode surface fill, so
+  it is pinned at 9% on dark — every hairline drawn with it reads as absent, and
+  a note under a switch looks like the row above overflowed. Separators use
+  `--rule`; `--sheen` stays for fills and ring shadows.
+- **Different kinds of thing must not touch.** A standalone action under a list
+  of rows at the list's own 6-8px gap reads as one more row. `test/run_tests.py`
+  cannot see this, so `test/gap_sweep.py` does: it walks each container's
+  children, classifies each as heading/list/row/action/prose, and flags any
+  boundary between *different* kinds under 14px. It found four the eye had
+  already passed over twice. Side-by-side flex children and the deliberate
+  `.ostack` hairline show up as hits — read the list, don't chase it to zero.
+- **A master switch that greys out its section stops people configuring it.**
+  `.gated` (opacity + `pointer-events: none`) is right for a detail like the
+  timer position, wrong for the keyword list — everyone fills in keywords first
+  and flips the switch second. `.dimmable` is the softer form: dimmed, still
+  live. Adding the first keyword turns `monitorEnabled` on, since that is what
+  typing one means.
 
 ## Layout
 
@@ -136,7 +158,8 @@ Don't re-derive these. They cost real debugging time to establish.
 | `picker.js` | Injected crosshair for picking coordinates or a selector |
 | `offscreen.*` | Alert tone synthesis |
 | `settings.*` | Settings page — global prefs, autostart list, webhooks, hotkeys |
-| `test/run_tests.py` | 457 checks against a real Chrome over CDP |
+| `test/run_tests.py` | 475 checks against a real Chrome over CDP |
+| `test/gap_sweep.py` | Flags boundaries between different kinds of block |
 | `test/run_tntdash.py` | 32 live checks against tntdash.one (needs network) |
 
 The header menu writes **prefs**; everything in the panels writes the **profile**.
