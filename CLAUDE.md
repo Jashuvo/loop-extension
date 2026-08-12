@@ -158,7 +158,7 @@ Don't re-derive these. They cost real debugging time to establish.
 | `picker.js` | Injected crosshair for picking coordinates or a selector |
 | `offscreen.*` | Alert tone synthesis |
 | `settings.*` | Settings page — global prefs, autostart list, webhooks, hotkeys |
-| `test/run_tests.py` | 475 checks against a real Chrome over CDP |
+| `test/run_tests.py` | 478 checks against a real Chrome over CDP |
 | `test/gap_sweep.py` | Flags boundaries between different kinds of block |
 | `test/run_tntdash.py` | 32 live checks against tntdash.one (needs network) |
 

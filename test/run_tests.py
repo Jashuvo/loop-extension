@@ -2470,8 +2470,16 @@ if check(opt is not None, "options page opens"):
         "chrome.storage.local.get('settings').then(o=>JSON.stringify(o.settings||{}))"))
     check(saved.get("presets") == [7, 21, 90], f"presets parse to numbers: {saved.get('presets')}")
 
-    check(opt.evaluate("document.querySelectorAll('#cmdList .item').length") == 3,
+    # These are `.orow`s like every other setting row now, not bare list items —
+    # they used to show the internal command id where the description belongs.
+    check(opt.evaluate("document.querySelectorAll('#cmdList .orow').length") == 3,
           "hotkeys section lists all three commands")
+    check(opt.evaluate("document.querySelectorAll('#cmdList .orow > .oico svg').length") == 3,
+          "each carries a glyph, as every other row on the page does")
+    ids = json.loads(opt.evaluate("JSON.stringify("
+        "[...document.querySelectorAll('#cmdList .otxt span')].map(e=>e.textContent))"))
+    check(not any("-" in t and " " not in t for t in ids),
+          f"and a sentence rather than the command id ({ids})")
 
 suite("34. defaults feed new sites")
 sw.evaluate("chrome.storage.local.remove(['profile:http://127.0.0.1:%d',"
