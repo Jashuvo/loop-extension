@@ -3,6 +3,41 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 5.0.0
+
+**The watcher checks once per cycle now, not on a timer.** This is a change in
+how detection works, not a tweak — hence the major version.
+
+Changed
+- **The scan happens immediately before each reload**, and the alert with it, so
+  the highlight is on screen while the page it refers to still is. The cycle
+  runs: alert, highlight, hold a few seconds, reload, repeat — for as long as
+  the "what to do on detection" setting says to keep going.
+- **Polling is off while the cycle scan is on**, not merely defaulted off.
+  Polling is what made the watcher react to the user's own clicks: expanding a
+  sidebar puts new text in the DOM, and a scan on a timer cannot tell that from
+  the page changing on its own. Changing the default alone would not have fixed
+  an existing install — a site set up before this has `monitorInterval: 5` saved
+  in its own profile and would have carried on polling — so the cycle scan
+  suppresses it outright. Both settings are still there per site and globally.
+- The cycle you start in is still the baseline, so a keyword already on the page
+  when you press Start does not alert on the first pass unless you asked it to.
+
+Added
+- **Clicking the entry you are already on restarts that page's timer.**
+  `chrome.tabs.onUpdated` only reports a URL *change*, so a `pushState` to the
+  URL you are already viewing is invisible to it — which is why this looked
+  impossible in 4.9.0. The page still calls `history.pushState`, so that is
+  patched in the page's own world and relayed back. Injecting a `<script>` tag
+  from the isolated world would have been simpler and is silently blocked by any
+  page with a CSP; `world: 'MAIN'` is not.
+
+Fixed
+- Resuming a job on arrival restored the *previous* page's remaining time, so
+  the old countdown ran out before the new page's interval started.
+- The Start/Stop button now reads **Paused** in amber with its pulse stopped,
+  rather than leaving the state to the small icon beside it.
+
 ## 4.9.0
 
 Fixed

@@ -131,7 +131,13 @@ def job_status(tid=None):
 
 
 def reset_page():
-    page.evaluate("window.__reset()")
+    for _ in range(3):
+        try:
+            page.evaluate("window.__reset()")
+            break
+        except Exception:
+            repage()
+            time.sleep(0.3)
     page.send("Page.reload")
     time.sleep(1.2)
     repage()
@@ -1033,7 +1039,10 @@ st = job_status()
 info(f"nextReload={st['nextReloadIn']}ms nextMonitor={st['nextMonitorIn']}ms "
      f"watchArmed={st['watchArmed']}")
 check(st["nextReloadIn"] > 290000, f"the 5m interval really is set ({st['nextReloadIn']}ms)")
-check(st["nextMonitorIn"] < 6000, "and the scan is the thing due in seconds")
+# There is no scan countdown any more: the check rides the reload cycle, so
+# polling is suppressed outright rather than merely defaulted off.
+check(st["nextMonitorIn"] is None,
+      f"and nothing is polling alongside it ({st['nextMonitorIn']})")
 check(st["watchArmed"] is False,
       "a keyword already present is reported as an unarmed watcher")
 
@@ -1051,7 +1060,20 @@ if check(pop is not None, "popup opened"):
           "as a notice, not an error")
 close_popup()
 
-# It must still alert once the keyword genuinely comes and goes.
+# It must still alert once the keyword genuinely comes and goes. Polling has to
+# be asked for explicitly: the cycle scan suppresses it, and with a five-minute
+# reload nothing would look at the page in between — which is the whole point of
+# the change, not a gap in it.
+stop()
+reset_page()
+set_status("friend")
+start({"reloadEnabled": True, "reloadInterval": 300, "jitter": 0,
+       "clickEnabled": False, "monitorEnabled": True, "keywords": ["friend"],
+       "monitorMode": "found", "monitorInterval": 2, "scanBeforeReload": False,
+       "onDetect": "stop", "alertNotify": False, "alertSound": False,
+       "alertHighlight": False})
+time.sleep(3)
+check(job_status()["watchArmed"] is False, "with polling on, a present keyword is the baseline")
 set_status("nothing here")
 time.sleep(7)
 check(job_status()["watchArmed"] is True, "the watcher re-arms when the keyword clears")
@@ -1089,13 +1111,29 @@ suite("20f. the match stays lit long enough to see")
 # reload. A highlight the reload wipes half a second later is no highlight.
 reset_page()
 set_status("JACKPOT")
+# The scan now happens just before each reload, so the mark appears while the
+# page it refers to is still on screen. Wait for the cycle to come round.
 start({"reloadEnabled": True, "reloadInterval": 2, "jitter": 0, "clickEnabled": False,
        "monitorEnabled": True, "keywords": ["JACKPOT"], "monitorMode": "found",
        "monitorInterval": 0, "onDetect": "continue", "alertHighlight": True,
        "alertNotify": False, "alertSound": False})
-sw.evaluate(f"chrome.tabs.reload({tab_id})")
-time.sleep(2.5)
-set_status("JACKPOT")
+# Poll for the mark itself rather than for the counter: the page reloads
+# between cycles, so the connection has to be re-made as we go.
+LIT_PROBE = "(() => !!document.getElementById('__mcr_hl'))()"
+# The fixture reverts to its default text on reload, so put the keyword back
+# each time round — otherwise the cycle after the first has nothing to find.
+deadline = time.time() + 20
+while time.time() < deadline:
+    try:
+        if page.evaluate(LIT_PROBE):
+            break
+        set_status("JACKPOT")
+    except Exception:
+        try:
+            repage()
+        except Exception:
+            pass
+    time.sleep(0.4)
 
 # The marker is our own overlay, not a style written onto the page's element:
 # a React app rebuilds that subtree within a frame and takes the inline style
@@ -1108,7 +1146,6 @@ LIT = """(() => {
   return JSON.stringify({ up: true, boxes: b.children.length,
     w: r ? Math.round(r.width) : 0, h: r ? Math.round(r.height) : 0 });
 })()"""
-time.sleep(0.6)
 lit = json.loads(page.evaluate(LIT))
 info(f"marker: {lit}")
 check(lit["up"] is True, f"the match is marked ({lit})")
@@ -1120,6 +1157,7 @@ check(held > 2000, f"the 2s reload is held back so it can be seen ({held}ms)")
 time.sleep(2.5)
 still = json.loads(page.evaluate(LIT))
 check(still["up"] is True, f"still marked two and a half seconds later ({still})")
+repage()
 # Continuing means another reload is coming, so it must clean up after itself
 # rather than leaving furniture on the page.
 time.sleep(6.5)
@@ -1150,10 +1188,13 @@ suite("20h. stop and pause halt before the alert, not after")
 for mode in ("pause", "stop"):
     reset_page()
     set_status("quiet")
+    # Polling on purpose: this measures how fast the halt lands once the match
+    # is noticed, so it must not have to wait a whole reload cycle to notice.
     start({"reloadEnabled": True, "reloadInterval": 30, "jitter": 0, "clickEnabled": False,
            "monitorEnabled": True, "keywords": ["BOOM"], "monitorMode": "found",
-           "monitorInterval": 1, "onDetect": mode, "alertHighlight": True,
-           "alertNotify": True, "alertSound": True, "alertVolume": 0.05})
+           "monitorInterval": 1, "scanBeforeReload": False, "onDetect": mode,
+           "alertHighlight": True, "alertNotify": True, "alertSound": True,
+           "alertVolume": 0.05})
     time.sleep(1.5)
     set_status("BOOM")
     # One scan interval to notice it, plus a little slack — and no more.
@@ -1569,6 +1610,38 @@ sw.evaluate("chrome.storage.local.remove('settings')")
 time.sleep(0.5)
 reset_page()
 
+suite("21e0. clicking the entry you are already on restarts it")
+# chrome.tabs.onUpdated only reports a URL *change*, so a pushState to the URL
+# you are already on — clicking the sidebar entry you are already viewing — is
+# invisible to it. The page still calls history.pushState, so that is patched
+# in the page's own world and relayed back.
+sw.evaluate("chrome.storage.local.set({settings:" + json.dumps(
+    {"refreshOnUrlOpen": True, "autoStartUrls": [f"127.0.0.1:{HTTP_PORT}/"]}) + "})")
+sw.evaluate(f"chrome.storage.local.set({{'profile:{SITE.rstrip('/')}/':" + json.dumps(
+    {"reloadEnabled": True, "reloadInterval": 120, "jitter": 0, "clickEnabled": False,
+     "monitorEnabled": False}) + "})")
+time.sleep(0.8)
+reset_page()
+start({"reloadEnabled": True, "reloadInterval": 120, "jitter": 0, "clickEnabled": False,
+       "monitorEnabled": False})
+time.sleep(1)
+check(page.evaluate("!!window.__mcrRouteWatch") is True,
+      "the route watcher is installed in the page's own world")
+time.sleep(6)
+before = job_status()["nextReloadIn"]
+# pushState to exactly where we already are.
+page.evaluate("history.pushState({}, '', location.pathname + location.search)")
+time.sleep(2.5)
+after = job_status()["nextReloadIn"]
+info(f"nextReloadIn {round(before/1000)}s -> {round(after/1000)}s")
+check(after > before,
+      f"navigating to the same URL restarts the countdown ({round(before/1000)}s -> {round(after/1000)}s)")
+check(after > 110000, f"from the top of that URL's interval ({round(after/1000)}s)")
+stop()
+sw.evaluate("chrome.storage.local.remove('settings')")
+time.sleep(0.5)
+reset_page()
+
 suite("21e1. a route change is not a new page")
 # Reported from a single-page app: opening a sidebar fired the alert again,
 # nowhere near the next reload. `status: 'complete'` also fires when an SPA
@@ -1577,10 +1650,15 @@ suite("21e1. a route change is not a new page")
 # Measured before the fix: eight alerts, zero reloads.
 reset_page()
 set_status("BOOM")
+# Polling on purpose: this suite is about whether a *route change* is mistaken
+# for a document load, which is a question about `lastCondition`, not about the
+# cycle model. With the cycle scan the next look would be five minutes away and
+# the test would be measuring the interval rather than the thing it names.
 start({"reloadEnabled": True, "reloadInterval": 300, "jitter": 0, "clickEnabled": False,
        "monitorEnabled": True, "keywords": ["BOOM"], "monitorMode": "found",
-       "monitorInterval": 1, "onDetect": "continue", "alertOnFirstScan": True,
-       "alertHighlight": False, "alertSound": False, "alertNotify": False})
+       "monitorInterval": 1, "scanBeforeReload": False, "onDetect": "continue",
+       "alertOnFirstScan": True, "alertHighlight": False, "alertSound": False,
+       "alertNotify": False})
 time.sleep(2.5)
 first = job_status()["matches"]
 check(first >= 1, f"the keyword alerts once ({first})")
@@ -2546,7 +2624,10 @@ start({"reloadEnabled": True, "reloadInterval": 1.5, "clickEnabled": False,
        "monitorInterval": 0, "stopOnMatch": False, "skipRepeat": False,
        "alertSound": False, "alertNotify": False, "alertHighlight": False,
        "jitter": 0})
-time.sleep(6.0)
+# One cycle longer than it used to need: the scan happens before each reload
+# now, and the cycle you start in is the baseline, so the first alert lands one
+# cycle later than it did under the after-load model.
+time.sleep(8.0)
 st = job_status()
 stop()
 info(f"reloads={st['reloads']} matches={st['matches']}")
@@ -2628,8 +2709,13 @@ check(st["matches"] == 0, f"no alert from the opening scan ({st['matches']})")
 time.sleep(9.0)
 st = job_status()
 info(f"reloads={st.get('reloads')} matches={st.get('matches')} running={st['running']}")
+# Under the cycle model the check happens *before* the reload, so a job set to
+# stop on detection legitimately halts without ever reloading — the point is
+# that it waited a full interval rather than firing the instant it started.
 check(st.get("reloads", (st.get("last") or {}).get("reloads", 0)) >= 1
-      or http_json("/__state")["hits"] >= 1, "the reloader actually runs")
+      or http_json("/__state")["hits"] >= 1
+      or (st.get("last") or {}).get("matches", 0) >= 1,
+      "it runs a full cycle rather than firing at Start")
 final = job_status()
 alerted = final["matches"] if final["running"] else (final.get("last") or {}).get("matches", 0)
 check(alerted >= 1, f"and alerts once the keyword reappears after a reload ({alerted})")

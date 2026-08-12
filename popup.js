@@ -15,6 +15,7 @@ const BOOLS = [
   'alertNotify', 'alertSound', 'alertFocus', 'alertHighlight',
   'clickOnMatch', 'alarmOnCaptcha', 'alarmOnError',
   'scrollRestore', 'ignoreInputs', 'webhookEnabled', 'alertOnFirstScan',
+  'scanBeforeReload',
 ];
 const TEXTS = ['selector', 'monitorScope', 'stopAt', 'soundUrl'];
 
@@ -253,8 +254,11 @@ function paint(st) {
   running = !!st.running;
   paused = !!st.paused;
 
-  $('toggleLabel').textContent = running ? 'Stop' : 'Start';
+  $('toggleLabel').textContent = running ? (paused ? 'Paused' : 'Stop') : 'Start';
   $('toggle').classList.toggle('running', running);
+  // Paused is a state you sit in; the main button is the thing being looked at,
+  // so it has to say so rather than leaving it to a 40px icon beside it.
+  $('toggle').classList.toggle('halted', running && paused);
   $('pause').classList.toggle('hidden', !running);
   $('pause').classList.toggle('paused', paused);
   $('pause').title = paused ? 'Resume' : 'Pause';

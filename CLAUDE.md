@@ -78,6 +78,19 @@ Don't re-derive these. They cost real debugging time to establish.
 - **Never clear `lastCondition` before an `await`.** The scheduled scan lands in
   the gap, sees an undefined edge state and alerts. Let
   `runMonitor(baseline:true)` set it — that is the only atomic point.
+- **Detection is cycle-based, not polled.** `scanBeforeReload` scans just before
+  each reload and *suppresses* `scheduleMonitor` — changing the default was not
+  enough, because a profile saved earlier carries its own `monitorInterval`. Polling made the watcher fire
+  on the user's own clicks — expanding a menu adds text to the DOM and a timer
+  cannot tell that from the page changing itself. `job.scanned` stops the
+  highlight hold turning the deferred fire into a loop that never reloads.
+- **The cycle you start in is the baseline.** Re-arm only once `job.reloads > 0`,
+  or a keyword already present alerts on the first pass and defeats
+  `alertOnFirstScan: false`.
+- **`chrome.tabs.onUpdated` cannot see a `pushState` to the same URL.** The
+  history patch in `watchRoutes()` can. It must go in `world: 'MAIN'` — a
+  `<script>` tag appended from the isolated world is blocked by any page CSP,
+  silently.
 - **Watch alerts are edge-triggered** — one alert per transition, re-armed when
   the condition clears. `skipRepeat` additionally mutes a keyword permanently
   once reported; the two interact, so test both.
@@ -155,7 +168,11 @@ Launches a throwaway Chrome, side-loads the extension, asserts on what the page
 and HTTP fixture actually observed. Never touches the real profile.
 
 Run them one at a time — both bind a fixed debug port and profile directory, and
-two at once fail in ways that look like real regressions.
+two at once fail in ways that look like real regressions. A leftover Chrome from
+an interrupted run does the same; `pkill -f 'user-data-dir=.*mcr-'` first.
+
+Redirecting to a file buffers the output, so a tail looks empty until the run
+ends — use `python3 -u` when you want to watch it.
 
 `run_tntdash.py` is the only test that touches the network. It exercises the
 shapes the local fixture cannot: a `/` → `/login` redirect, text that exists

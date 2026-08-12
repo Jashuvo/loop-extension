@@ -70,7 +70,12 @@ const DEFAULTS = {
   monitorScope: '',
   matchSource: 'text', // 'text' (all DOM text) | 'visible' | 'html'
   caseSensitive: false,
-  monitorInterval: 5, // seconds; 0 = only after each page load
+  // 0 = do not poll at all. Polling is what makes the watcher react to the
+  // user's own clicks, so the cycle-based scan below is the default instead.
+  monitorInterval: 0,
+  // Check the page immediately before each reload, and alert *then* — so the
+  // highlight is on screen while you can still see it, and the reload follows.
+  scanBeforeReload: true,
   skipRepeat: false,
   // Off: a keyword already on the page when you press Start is the baseline and
   // raises nothing. On: the opening scan can alert like any other, which is
@@ -132,11 +137,12 @@ const PREF_DEFAULTS = {
   defaultIgnoreInputs: true,
   defaultStopMode: 'never',
   defaultMonitorMode: 'found',
-  defaultMonitorInterval: 5,
+  defaultMonitorInterval: 0,
   defaultMatchType: 'text',
   defaultMatchSource: 'text',
   defaultSkipRepeat: false,
   defaultAlertOnFirstScan: false,
+  defaultScanBeforeReload: true,
   defaultNotify: true,
   defaultSound: true,
   defaultFocus: false,
@@ -1302,6 +1308,40 @@ function scheduleReload(job, explicitDelay) {
 
   job.timers.reload = setTimeout(async () => {
     if (!job.running || job.paused) return;
+
+    // Look before you leap. The page about to be thrown away is the one worth
+    // checking, and checking it here rather than on a timer is what stops the
+    // watcher reacting to the user's own clicks: expanding a menu puts new text
+    // in the DOM, and a poll cannot tell that from the page changing on its own.
+    // One scan per cycle, and it happens here — before the page is replaced, so
+    // the alert and its highlight are on screen while the page they refer to
+    // still is. `scanned` stops the hold below turning into a loop: the match
+    // pushes the reload back so the mark can be read, and when that deferred
+    // fire comes round it must reload rather than scan and defer again.
+    if (job.cfg.monitorEnabled && job.cfg.scanBeforeReload && !job.scanned) {
+      // Each cycle is a fresh look: the edge that matters is "was it there when
+      // the cycle came round", not "has it changed since the last poll". The
+      // document boundary does not reset it in this mode; this is the only scan.
+      //
+      // Every cycle, including the first. `alertOnFirstScan` governs the scan
+      // taken the instant you press Start — not this one, which happens a whole
+      // interval later and is the check the user is waiting on. Holding the
+      // first cycle back meant stop-on-match reloaded once before saying
+      // anything, which is the opposite of alerting before the reload.
+      job.lastCondition = undefined;
+      job.scanned = true;
+      try {
+        await runMonitor(job);
+      } catch (e) {
+        job.lastError = String(e?.message || e);
+      }
+      // The match may have stopped or paused the job, or held the reload back
+      // so its highlight can be read.
+      if (!job.running || job.paused) return;
+      if (job.nextReloadAt && job.nextReloadAt - Date.now() > 250) return;
+    }
+    job.scanned = false;
+
     try {
       // Captured before the reload, restored once the new document reports in.
       job.scrollAt = job.cfg.scrollRestore ? await readScroll(job) : null;
@@ -1343,6 +1383,13 @@ function scheduleClick(job, explicitDelay) {
 
 function scheduleMonitor(job, explicitDelay) {
   if (!job.running || job.paused || !job.cfg.monitorEnabled || !job.cfg.monitorInterval) return;
+
+  // The cycle scan replaces polling rather than sitting alongside it. Changing
+  // the default was not enough on its own: a site configured before this change
+  // has `monitorInterval: 5` saved in its own profile, so it would have carried
+  // on polling — and polling is what fires the alert when the user opens a
+  // menu, which is the whole complaint.
+  if (job.cfg.scanBeforeReload && job.cfg.reloadEnabled) return;
 
   const delay = explicitDelay ?? jitterMs(job.cfg.monitorInterval, job.cfg.jitter);
   const due = Date.now() + delay;
@@ -1437,6 +1484,7 @@ async function startJob(tabId, rawCfg, { auto = false } = {}) {
   // Claim the current document, so the `complete` that lands just after Start
   // is not mistaken for a fresh one and does not re-arm the watcher early.
   await isFreshDocument(tabId);
+  watchRoutes(tabId);
 
   job.url = tab.url;
   jobs.set(tabId, job);
@@ -1524,6 +1572,62 @@ async function baselineHere(job) {
     job.lastError = String(e?.message || e);
     job.lastCondition = undefined;
   }
+}
+
+/**
+ * Tell the worker when the page navigates *itself*.
+ *
+ * `chrome.tabs.onUpdated` only reports a URL change, so clicking the sidebar
+ * entry you are already on — a `pushState` to the same URL — is invisible to
+ * it. The page still calls `history.pushState`, so patching that catches every
+ * route change, including the ones that land where you already were.
+ *
+ * The patch has to run in the page's own world to see the app's calls, and that
+ * world has no `chrome.runtime`; the relay runs in the isolated world and has
+ * no access to the page's `history`. Hence two injections talking by
+ * `postMessage`. Injecting a `<script>` tag from the isolated world would be
+ * one call, but any page with a CSP blocks it — measured, it silently did
+ * nothing — whereas `world: 'MAIN'` is not subject to the page's CSP.
+ */
+function watchRoutes(tabId) {
+  chrome.scripting.executeScript({
+    target: { tabId },
+    world: 'MAIN',
+    func: () => {
+      if (window.__mcrRouteWatch) return;
+      window.__mcrRouteWatch = 1;
+      const announce = (why) => {
+        try {
+          window.postMessage({ __mcrRoute: location.href, why }, '*');
+        } catch { /* nothing to be done from in here */ }
+      };
+      for (const name of ['pushState', 'replaceState']) {
+        const real = history[name];
+        if (typeof real !== 'function') continue;
+        history[name] = function patched(...args) {
+          const r = real.apply(this, args);
+          announce(name); // after, so location.href is already the new one
+          return r;
+        };
+      }
+      addEventListener('popstate', () => announce('popstate'));
+      addEventListener('hashchange', () => announce('hashchange'));
+    },
+  }).catch(() => { /* restricted page, or the tab went away */ });
+
+  chrome.scripting.executeScript({
+    target: { tabId },
+    func: () => {
+      if (window.__mcrRouteRelay) return;
+      window.__mcrRouteRelay = 1;
+      addEventListener('message', (e) => {
+        if (e.source !== window || !e.data || typeof e.data.__mcrRoute !== 'string') return;
+        chrome.runtime.sendMessage({
+          type: 'routeChanged', url: e.data.__mcrRoute, why: e.data.why,
+        }).catch(() => { /* worker asleep, or the job is gone */ });
+      });
+    },
+  }).catch(() => {});
 }
 
 /** Remove the on-page match marker, if one is up. */
@@ -1762,6 +1866,7 @@ function profileSeed() {
     matchType: prefs.defaultMatchType,
     matchSource: prefs.defaultMatchSource,
     skipRepeat: prefs.defaultSkipRepeat,
+    scanBeforeReload: prefs.defaultScanBeforeReload,
     alertOnFirstScan: prefs.defaultAlertOnFirstScan,
     alertTone: prefs.defaultTone,
     alertVolume: finite(prefs.defaultVolume, 100) / 100,
@@ -2180,7 +2285,13 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
       await applyConfig(tabId, next, { restart: true });
       const live = jobs.get(tabId);
       if (live) {
-        if (live.paused) resumeJob(tabId);
+        if (live.paused) {
+          // Drop what was left of the old page's countdown first. Resuming
+          // restores it, which meant the previous page's remaining time ran out
+          // before this page's interval ever started.
+          live.remaining = null;
+          resumeJob(tabId);
+        }
         await baselineHere(live);
       }
       noteAutoStart(movedTo, 'started', 'settings for this URL applied on arrival');
@@ -2203,8 +2314,16 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   const fresh = await isFreshDocument(tabId);
   if (!fresh) return;
 
+  watchRoutes(tabId);  // it died with the old document
   job.mouse = null; // pointer position is meaningless on a fresh document
   pushOverlay(job); // the overlay died with the old document
+
+  // With the cycle scan on, the scan before the *next* reload is the only one.
+  // Resetting here as well would alert twice per cycle: once on the way in and
+  // once on the way out.
+  const cycleScan = job.cfg.monitorEnabled && job.cfg.scanBeforeReload
+    && job.cfg.reloadEnabled;
+  if (cycleScan) return;
   pushInteractionWatcher(job); // listeners died with it too
   if (job.cfg.scrollRestore) restoreScroll(job);
   else if (job.reloads > 0) resetScroll(job);
@@ -2520,6 +2639,40 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             await startJob(msg.tabId, await loadProfile(tab.url), { auto: true });
           }
           sendResponse({ ok: true, data: status(msg.tabId) });
+          break;
+        }
+
+        case 'routeChanged': {
+          // The page navigated itself, possibly to where it already was —
+          // clicking the sidebar entry you are on. Treated exactly like
+          // arriving at that URL: if it has settings of its own, they apply and
+          // its countdown starts again from the top.
+          const tabId = sender.tab?.id;
+          const job = tabId != null && jobs.get(tabId);
+          if (!job || !job.running) {
+            sendResponse({ ok: true });
+            break;
+          }
+          const url = msg.url || job.url;
+          const rules = await getRules();
+          const rule = rules.find((r) => ruleMatches(r, url) && scheduleOpen(r.schedule));
+          if (rule || autoStartHit(url)) {
+            job.url = url;
+            await applyConfig(tabId, rule?.cfg || await loadProfile(url), { restart: true });
+            const live = jobs.get(tabId);
+            if (live) {
+              if (live.paused) {
+                live.remaining = null;
+                resumeJob(tabId);
+              }
+              await baselineHere(live);
+            }
+            noteAutoStart(url, 'started', 'the page navigated here — timer restarted');
+          } else if (url !== job.url) {
+            job.url = url;
+            await baselineHere(job);
+          }
+          sendResponse({ ok: true });
           break;
         }
 

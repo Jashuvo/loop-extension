@@ -232,6 +232,20 @@ textarea:focus {
   box-shadow: 0 2px 10px var(--stop-halo);
 }
 
+/* Paused: still a running job, but nothing is counting. Amber rather than red,
+   and the live pulse stops — a job that is not ticking must not look like one
+   that is. */
+.cta.halted {
+  background: var(--warning);
+  color: var(--bg);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--warning) 38%, transparent);
+}
+
+.cta.halted::before {
+  animation: none;
+  opacity: 0.55;
+}
+
 .ctaico {
   width: 14px;
   height: 14px;
