@@ -1,5 +1,12 @@
 # Chrome Web Store listing — Loop 5.1.0
 
+Store item id: `ainlihomgljcihhkphdidkmnimmlgcfd` — issued by the store, and
+deliberately different from the local dev id `ocdgenlcgjdclhjngnbiifnfehcdcakd`,
+because `pack.sh` strips the `key` field from the store build.
+
+Privacy policy: <https://jashuvo.github.io/loop-extension/privacy.html>
+(source at `privacy.html`, served by GitHub Pages from `main`).
+
 Everything below is ready to paste into the Developer Dashboard. Upload
 `dist/loop-5.1.0.zip` (the signing key is stripped from that build on purpose —
 the store issues its own extension id).
@@ -160,9 +167,8 @@ act on any other tab.
 - [ ] Upload `dist/loop-5.1.0.zip`
 - [ ] Add the four screenshots from `store-assets/`
 - [ ] 128×128 store icon — `icons/icon128.png`
-- [ ] A privacy policy URL is required because host permissions are broad. A
-      single page saying "Loop collects nothing; webhook payloads contain only
-      matched-keyword metadata; everything else stays on device" is enough.
-      **This is the one item not yet in hand.**
+- [ ] Privacy policy URL: `https://jashuvo.github.io/loop-extension/privacy.html`
+      — requires GitHub Pages to be switched on for the repo, serving `main`
+      from the root.
 - [ ] Expect the `debugger` permission to draw review attention. The
       justification above is the honest one; do not soften it.
