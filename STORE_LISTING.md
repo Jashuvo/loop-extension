@@ -14,6 +14,12 @@ the store issues its own extension id).
 Screenshots are in `store-assets/`, all 1280×800 PNG, which is what the store
 wants. Five is the maximum; four are supplied.
 
+**Do not name third-party services in the description.** The first submission was
+rejected for keyword spam — reference "Yellow Argon" — over a single bullet that
+listed Telegram, Discord, Slack, ntfy, Make, Zapier and IFTTT. Seven brand names
+in one line reads as stuffing to the automated check no matter how accurate it
+is. Describe the capability, not the logos it can reach.
+
 The dashboard cannot be automated: Chrome and Brave both refuse to let any
 extension script the Web Store gallery (`The extensions gallery cannot be
 scripted`), on `chrome.google.com/webstore/*` and `chromewebstore.google.com/*`
@@ -61,7 +67,7 @@ TELL ME
 • Desktop notification, tone, tab focus, and a mark drawn on the match
 • Built-in tones, your own audio file, or a sound hosted at a URL
 • Play once, play for a set number of seconds, or keep playing until you dismiss the notification
-• Webhooks — POST to Telegram, Discord, Slack, ntfy, Make, Zapier, IFTTT or any endpoint
+• Webhooks — POST a match to any endpoint you choose, so an alert can reach whatever you already use
 • A live countdown on the toolbar icon, and optionally on the page itself, in any corner you choose
 
 START BY ITSELF
