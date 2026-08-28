@@ -13,6 +13,7 @@ const SESSION_KEY = 'jobs';
 const SUPPRESS_KEY = 'suppressed';
 const RULES_KEY = 'rules';
 const ALERTS_KEY = 'alerts';
+const REVIEW_KEY = 'reviewPrompt';
 const KEEPALIVE_MS = 20000;
 const HEARTBEAT_ALARM = 'mcr-heartbeat';
 const SCHEDULE_ALARM = 'mcr-schedule';
@@ -31,6 +32,7 @@ const DEFAULTS = {
   customM: 5,
   customS: 0,
   bypassCache: false,
+  keepAwake: false,
   visualTimer: false,
   scrollRestore: true,
   // 'follow' keeps reloading wherever the page ended up; 'original' returns to
@@ -125,6 +127,7 @@ const PREF_DEFAULTS = {
   defaultInterval: 30,
   defaultJitter: 0,
   defaultBypass: false,
+  defaultKeepAwake: false,
   defaultVisualTimer: false,
   defaultTimerPosition: 'bottomRight',
   defaultSoundLength: 'once',
@@ -208,23 +211,46 @@ const unsuppress = (tabId) => {
  * while suppressed can only be a load the user asked for afterwards.
  */
 /* A reload already in flight fires its `loading` within a few ms of the stop; a
-   reload the user then asks for is far later. The hard expiry is the backstop:
-   whatever else happens, a tab cannot stay suppressed for more than this, which
-   is the property whose absence made Stop disable a tab permanently. */
+   reload the user then asks for is far later. There is deliberately no clock-based
+   expiry here: a wall-clock backstop was tried and it is exactly what let the
+   once-a-minute `sweepAutoStart` sweep resurrect a tab the user had stopped by
+   hand, with no reload, no click, nothing — the sweep just outlived the timer.
+   Suppression must only lift on evidence of an actual load (below) or the tab
+   closing (`chrome.tabs.onRemoved`); a job left running is what tells the user
+   Stop worked. */
 const SUPPRESS_INFLIGHT_MS = 300;
-const SUPPRESS_MAX_MS = 5000;
 
 const suppressedNow = (tabId) => {
   const at = suppressed.get(tabId);
   if (at === undefined) return false;
-  if (Date.now() - at > SUPPRESS_MAX_MS) {
-    unsuppress(tabId);
-    return false;
-  }
   return true;
 };
 /** Short-lived record so the popup can explain why a job ended. */
 const lastStopped = new Map();
+
+/**
+ * Whether to offer the popup's "rate Loop" nudge. Lives in `storage.local`
+ * (not session) because it has to survive a browser restart, and separately
+ * from `prefs` so it never races the settings page's own writes to that key.
+ * Gated on both real usage and install age — a first-run user who has clicked
+ * Start once is not "enjoying" anything yet, and reload count alone hits a
+ * high number in minutes for anyone with a short interval.
+ */
+const REVIEW_ACTION_THRESHOLD = 100;
+const REVIEW_MIN_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+let reviewPrompt = { reloads: 0, clicks: 0, dismissed: false, installedAt: null };
+const saveReviewPrompt = () => chrome.storage.local.set({ [REVIEW_KEY]: reviewPrompt });
+function noteReviewActivity(job) {
+  if (reviewPrompt.dismissed) return;
+  reviewPrompt.reloads += job.reloads || 0;
+  reviewPrompt.clicks += job.clicks || 0;
+  saveReviewPrompt();
+}
+function shouldOfferReview() {
+  if (reviewPrompt.dismissed || !reviewPrompt.installedAt) return false;
+  if (Date.now() - reviewPrompt.installedAt < REVIEW_MIN_AGE_MS) return false;
+  return reviewPrompt.reloads + reviewPrompt.clicks >= REVIEW_ACTION_THRESHOLD;
+}
 /** notificationId -> tabId, for click-through from a desktop notification. */
 const notifTabs = new Map();
 let keepaliveTimer = null;
@@ -421,6 +447,25 @@ function updateBadgeTicker() {
 const anyRunning = () => [...jobs.values()].some((j) => j.running);
 
 /**
+ * "Keep system awake" is a machine-wide switch, not a per-tab one — the OS has
+ * exactly one sleep timer — so it is on whenever *any* running, unpaused job
+ * opted in, and off the instant none do. `wakeLockOn` avoids calling
+ * chrome.power on every status change when nothing about the answer moved.
+ * No feature-detect fallback here the way clicking and sound have one: a job
+ * that asked for this just runs with the OS free to sleep on a browser that
+ * lacks the API, which is a quieter failure than either of those two.
+ */
+let wakeLockOn = false;
+function updateSystemWakeLock() {
+  if (!chrome.power) return;
+  const want = [...jobs.values()].some((j) => j.running && !j.paused && j.cfg.keepAwake);
+  if (want === wakeLockOn) return;
+  wakeLockOn = want;
+  if (want) chrome.power.requestKeepAwake('system');
+  else chrome.power.releaseKeepAwake();
+}
+
+/**
  * MV3 kills an idle service worker after ~30s. Touching a chrome.* API resets
  * that timer, so we ping while work is outstanding. chrome.alarms is the
  * backstop that resurrects us if we get killed anyway.
@@ -567,6 +612,7 @@ async function doClick(job, overrideSelector) {
   job.clicks++;
   job.lastClickAt = Date.now();
   job.lastError = null;
+  job.lastErrorSource = null;
 }
 
 // ------------------------------------------------------- on-page count-down
@@ -982,6 +1028,12 @@ async function sendToOffscreen(msg, tries = 6) {
 }
 
 async function playAlert(cfg) {
+  // Same shape of guard as ensureAttached's for clicking: a browser without
+  // this API can't be made to have it, so fail cleanly rather than throw
+  // "chrome.offscreen is undefined" from three calls deep.
+  if (!chrome.offscreen) {
+    throw new Error('This browser has no audio-playback API for alert sounds.');
+  }
   await ensureOffscreen();
   const base = {
     type: 'playAlert',
@@ -1074,9 +1126,14 @@ async function fireAlert(job, hits, why) {
       await doClick(job);
     } catch (e) {
       job.lastError = String(e?.message || e);
+      job.lastErrorSource = 'click';
     }
   }
   if (cfg.onDetect === 'stop') {
+    // The job reached the end condition it was configured for — same as the
+    // user pressing Stop themselves. Without this an Autostart-listed tab
+    // gets its match-and-stop undone by the next minute's sweep.
+    suppress(job.tabId);
     await stopJob(job.tabId, `Matched "${job.lastMatch}" — stopped`);
   } else if (cfg.onDetect === 'pause') {
     pauseJob(job.tabId);
@@ -1107,7 +1164,10 @@ async function fireAlert(job, hits, why) {
   }
 
   if (cfg.alertSound) {
-    playAlert(cfg).catch((e) => { job.lastError = `Alert sound: ${e.message}`; });
+    playAlert(cfg).catch((e) => {
+      job.lastError = `Alert sound: ${e.message}`;
+      job.lastErrorSource = 'sound';
+    });
   }
 
   if (cfg.alertNotify) {
@@ -1149,7 +1209,10 @@ async function fireAlert(job, hits, why) {
         mode: why,
         matched: hits,
       }),
-    }).catch((e) => { job.lastError = `Webhook "${hook.name}" failed: ${e.message}`; });
+    }).catch((e) => {
+      job.lastError = `Webhook "${hook.name}" failed: ${e.message}`;
+      job.lastErrorSource = 'webhook';
+    });
   }
 
   if (cfg.alertFocus) {
@@ -1181,6 +1244,7 @@ function sweepAfterLoad(job) {
         // A reload can tear the frame down mid-scan; the next sweep covers it.
         if (!/Frame with ID|No frame with id|No tab with id/i.test(String(e?.message || e))) {
           job.lastError = String(e?.message || e);
+          job.lastErrorSource = 'monitor';
         }
       }
     }, delay);
@@ -1210,6 +1274,20 @@ async function runMonitor(job, { baseline = false } = {}) {
   if (!good.length) {
     const firstErr = frames.map((f) => f?.result?.error).find(Boolean);
     throw new Error(firstErr || 'Monitor could not read the page');
+  }
+  // A scan that gets this far actually read the page. Without this, one
+  // transient failure — the scope selector not rendered yet on a single slow
+  // cycle, a mid-navigation race — sets `lastError` and it never clears again,
+  // since nothing else here ever did. The popup's banner prefers lastError
+  // over a match, so every real detection afterward silently loses its "Matched"
+  // banner to a stale error from a cycle that has long since succeeded — the
+  // watcher looks broken while it is actually working.
+  // Only clear an error *this* scan is responsible for — `lastError` is one
+  // shared slot for click, sound, webhook and attach failures too, and a scan
+  // succeeding a moment after an unrelated webhook failure must not erase it.
+  if (job.lastErrorSource === 'monitor') {
+    job.lastError = null;
+    job.lastErrorSource = null;
   }
 
   const out = {
@@ -1334,6 +1412,7 @@ function scheduleReload(job, explicitDelay) {
         await runMonitor(job);
       } catch (e) {
         job.lastError = String(e?.message || e);
+        job.lastErrorSource = 'monitor';
       }
       // The match may have stopped or paused the job, or held the reload back
       // so its highlight can be read.
@@ -1353,6 +1432,9 @@ function scheduleReload(job, explicitDelay) {
     // A non-zero cap always applies, whichever stop condition is showing in the
     // UI — if two limits are set, the first one reached wins.
     if (job.cfg.maxReloads > 0 && job.reloads >= job.cfg.maxReloads) {
+      // Reaching the configured cap is the job finishing, not an interruption —
+      // the sweep must not treat this tab as merely idle and start it over.
+      suppress(job.tabId);
       return stopJob(job.tabId, `Stopped after ${job.reloads} reloads`);
     }
     scheduleReload(job, nextDelay(due, () => reloadDelay(job.cfg)));
@@ -1374,6 +1456,7 @@ function scheduleClick(job, explicitDelay) {
       await doClick(job);
     } catch (e) {
       job.lastError = String(e?.message || e);
+      job.lastErrorSource = 'click';
     }
     if (!job.running) return; // stopped while the click was in flight
     scheduleClick(job, nextDelay(due, () => jitterMs(job.cfg.clickInterval, job.cfg.jitter)));
@@ -1401,6 +1484,7 @@ function scheduleMonitor(job, explicitDelay) {
       await runMonitor(job);
     } catch (e) {
       job.lastError = String(e?.message || e);
+      job.lastErrorSource = 'monitor';
     }
     if (!job.running) return; // a match may have stopped us
     scheduleMonitor(job, nextDelay(due, () => jitterMs(job.cfg.monitorInterval, job.cfg.jitter)));
@@ -1426,7 +1510,12 @@ function scheduleDeadline(job, explicitAt) {
   job.deadlineAt = at;
   const wait = Math.max(0, at - Date.now());
   job.timers.deadline = setTimeout(() => {
-    if (job.running) stopJob(job.tabId, 'Countdown finished');
+    if (job.running) {
+      // A deadline is a deliberate end, exactly like Stop — it must not be
+      // undone by the next sweep just because the tab is still open.
+      suppress(job.tabId);
+      stopJob(job.tabId, 'Countdown finished');
+    }
   }, wait);
 }
 
@@ -1463,6 +1552,7 @@ async function startJob(tabId, rawCfg, { auto = false } = {}) {
     lastMatchAt: null,
     lastMatch: null,
     lastError: null,
+    lastErrorSource: null,
     attached: false,
     mouse: null,
     scrollAt: null,
@@ -1508,6 +1598,7 @@ async function startJob(tabId, rawCfg, { auto = false } = {}) {
       await runMonitor(job, { baseline: true });
     } catch (e) {
       job.lastError = String(e?.message || e);
+      job.lastErrorSource = 'monitor';
     }
     if (!job.running) return status(tabId); // stopped while we were scanning
   }
@@ -1519,6 +1610,7 @@ async function startJob(tabId, rawCfg, { auto = false } = {}) {
   pushInteractionWatcher(job);
 
   updateKeepalive();
+  updateSystemWakeLock();
   paintBadges();
   await save();
   return status(tabId);
@@ -1570,6 +1662,7 @@ async function baselineHere(job) {
     await runMonitor(job, { baseline: true });
   } catch (e) {
     job.lastError = String(e?.message || e);
+    job.lastErrorSource = 'monitor';
     job.lastCondition = undefined;
   }
 }
@@ -1648,6 +1741,7 @@ async function stopJob(tabId, reason, { silent = false } = {}) {
   job.running = false;
   clearTimers(job);
   pushOverlay(job, true);
+  noteReviewActivity(job);
   // Stopping the job silences what it started. Without this a sound set to
   // "until dismissed" carries on looping after Stop — the monitor and the
   // reloader both off, and an alert still going.
@@ -1675,6 +1769,7 @@ async function stopJob(tabId, reason, { silent = false } = {}) {
     await setBadgeRaw(tabId, job.matches > 0 ? '!' : '', '#E2705A');
   }
   updateKeepalive();
+  updateSystemWakeLock();
   await save();
 }
 
@@ -1693,6 +1788,7 @@ function pauseJob(tabId) {
   job.nextReloadAt = job.nextClickAt = job.nextMonitorAt = null;
   pushOverlay(job, true);
   paintBadges();
+  updateSystemWakeLock();
   save();
   return true;
 }
@@ -1708,6 +1804,7 @@ function resumeJob(tabId) {
   if (r.deadline) scheduleDeadline(job, Date.now() + r.deadline);
   job.remaining = null;
   paintBadges();
+  updateSystemWakeLock();
   save();
   return true;
 }
@@ -1758,6 +1855,7 @@ async function applyConfig(tabId, rawCfg, { restart = false } = {}) {
       await ensureAttached(job);
     } catch (e) {
       job.lastError = String(e?.message || e);
+      job.lastErrorSource = 'attach';
     }
   } else if (!wantsDebugger && job.attached) {
     await detach(job);
@@ -1775,6 +1873,7 @@ async function applyConfig(tabId, rawCfg, { restart = false } = {}) {
   else scheduleDeadline(job);
 
   paintBadges();
+  updateSystemWakeLock();
   await save();
   return status(tabId);
 }
@@ -1782,10 +1881,11 @@ async function applyConfig(tabId, rawCfg, { restart = false } = {}) {
 function status(tabId) {
   const job = jobs.get(tabId);
   if (!job || !job.running) {
-    return { running: false, last: lastStopped.get(tabId) || null };
+    return { running: false, last: lastStopped.get(tabId) || null, rate: shouldOfferReview() };
   }
   return {
     running: true,
+    rate: shouldOfferReview(),
     paused: job.paused,
     cfg: job.cfg,
     auto: job.auto,
@@ -1814,15 +1914,17 @@ async function allJobs() {
     if (!job.running) continue;
     let title = '';
     let host = '';
+    let url = job.url || '';
     try {
       const t = await chrome.tabs.get(job.tabId);
       title = t.title || '';
       host = new URL(t.url).host;
+      url = t.url;
     } catch { /* gone */ }
     out.push({
-      tabId: job.tabId, host, title, paused: job.paused,
+      tabId: job.tabId, host, title, url, paused: job.paused,
       reloads: job.reloads, clicks: job.clicks, matches: job.matches,
-      nextIn: nextFireIn(job), startedAt: job.startedAt,
+      nextIn: nextFireIn(job), startedAt: job.startedAt, cfg: job.cfg,
     });
   }
   return out;
@@ -1859,6 +1961,7 @@ function profileSeed() {
     reloadInterval: prefs.defaultInterval,
     jitter: prefs.defaultJitter,
     bypassCache: prefs.defaultBypass,
+    keepAwake: prefs.defaultKeepAwake,
     visualTimer: prefs.defaultVisualTimer,
     timerPosition: prefs.defaultTimerPosition,
     stopMode: prefs.defaultStopMode,
@@ -1894,6 +1997,21 @@ async function loadProfile(url) {
     if (got[k]) return normalise(got[k]);
   }
   return normalise(profileSeed());
+}
+
+/**
+ * Whether this page (or its origin) actually has settings someone saved, as
+ * opposed to whatever `loadProfile` seeds from prefs when nothing was ever
+ * saved. The distinction matters for a job already in flight: landing on a
+ * page with its own saved settings is the user asking for that page's timer;
+ * landing on a bare Autostart-list URL that was never individually configured
+ * is not — see the callers in `onUpdated` and `routeChanged`.
+ */
+async function hasSavedProfile(url) {
+  const keys = profileKeys(url);
+  if (!keys.length) return false;
+  const got = await chrome.storage.local.get(keys);
+  return keys.some((k) => got[k]);
 }
 
 /**
@@ -1983,7 +2101,7 @@ async function maybeAutoStart(tabId, url, knownRules) {
   if (!/^https?:/i.test(url || '')) return;
   if (suppressedNow(tabId)) {
     return noteAutoStart(url, 'skipped',
-      'you stopped this tab by hand — reload the page to start it again');
+      'this tab\'s job already ended (stopped, matched, or finished) — reload the page to start it again');
   }
 
   const rules = knownRules || await getRules();
@@ -2121,6 +2239,7 @@ async function restore() {
       lastMatchAt: null,
       lastMatch: null,
       lastError: null,
+      lastErrorSource: null,
       attached: false,
       mouse: null,
       fingerprint: undefined,
@@ -2140,6 +2259,7 @@ async function restore() {
         await ensureAttached(job);
       } catch (e) {
         job.lastError = String(e?.message || e);
+        job.lastErrorSource = 'attach';
       }
     }
 
@@ -2153,6 +2273,7 @@ async function restore() {
     if (s.deadlineAt) scheduleDeadline(job, s.deadlineAt);
   }
   updateKeepalive();
+  updateSystemWakeLock();
   paintBadges();
 }
 
@@ -2175,6 +2296,15 @@ function boot() {
       else suppressed.set(e, Date.now());
     }
     if (!autoStartLog.length) autoStartLog.push(...(got.autoStartLog || []));
+    const gotReview = await chrome.storage.local.get(REVIEW_KEY);
+    if (gotReview[REVIEW_KEY]) reviewPrompt = { ...reviewPrompt, ...gotReview[REVIEW_KEY] };
+    if (!reviewPrompt.installedAt) {
+      // Backfilled on whatever day this code first runs, existing installs
+      // included — the alternative is every install in the world crossing the
+      // age gate on the same day this ships, which is worse, not better.
+      reviewPrompt.installedAt = Date.now();
+      saveReviewPrompt();
+    }
     await restore();
   })();
   return booted;
@@ -2261,9 +2391,14 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   // Arriving at a *different* URL that has its own auto-start settings adopts
   // them: five pages set up with five presets should each run with their own,
   // and a job carrying the previous page's interval around is not "remembering"
-  // anything. Only auto-started jobs re-target — a job you started by hand is
-  // yours, and a URL with no settings of its own leaves the job exactly as it
-  // is rather than interrupting it.
+  // anything. A URL with no settings of its own leaves the job exactly as it
+  // is rather than interrupting it — which is why this checks for a saved
+  // profile, not merely `autoStartHit`. That list is bare URL patterns with no
+  // config attached; matching it only ever meant "a fresh tab here may start a
+  // job" (see `maybeAutoStart`), never "this exact page has its own settings".
+  // Reusing it here silently dropped a running job's interval to the prefs
+  // default on every navigation between two Autostart-listed URLs that neither
+  // had a profile saved — the reload timer resetting to a number nobody set.
   // NOTE: `changeInfo.url` and `changeInfo.status: 'complete'` arrive in
   // *separate* onUpdated events, so testing `info.url` here never sees it.
   // Compare against the URL the job was last configured for instead.
@@ -2273,7 +2408,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
     const rules = await getRules();
     const rule = rules.find((r) => ruleMatches(r, movedTo) && scheduleOpen(r.schedule));
 
-    if (rule || autoStartHit(movedTo)) {
+    if (rule || await hasSavedProfile(movedTo)) {
       // Arriving at a URL that has its own settings restarts it with them, and
       // resumes it if it was paused. Three separate things were wrong here:
       // only auto-started jobs re-targeted, so a job you began by hand ignored
@@ -2342,6 +2477,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
         await doClick(job);
       } catch (e) {
         job.lastError = String(e?.message || e);
+        job.lastErrorSource = 'click';
       }
       save();
     }, job.cfg.clickDelay * 1000);
@@ -2404,6 +2540,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           sendResponse({ ok: true, data: status(msg.tabId) });
           break;
 
+        case 'dismissReview':
+          reviewPrompt.dismissed = true;
+          saveReviewPrompt();
+          sendResponse({ ok: true });
+          break;
+
         case 'start': {
           const data = await startJob(msg.tabId, msg.cfg);
           const tab = await chrome.tabs.get(msg.tabId);
@@ -2454,6 +2596,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           await chrome.storage.session.set({ [ALERTS_KEY]: [] });
           sendResponse({ ok: true, data: [] });
           break;
+
+        case 'dismissAlert': {
+          // `at` is the millisecond the alert was recorded — unique enough to
+          // address one entry without giving every alert a separate id field.
+          const list = (await getAlerts()).filter((a) => a.at !== msg.at);
+          await chrome.storage.session.set({ [ALERTS_KEY]: list });
+          sendResponse({ ok: true, data: list });
+          break;
+        }
 
         case 'killAlarm':
           await killAlarm();
@@ -2656,7 +2807,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           const url = msg.url || job.url;
           const rules = await getRules();
           const rule = rules.find((r) => ruleMatches(r, url) && scheduleOpen(r.schedule));
-          if (rule || autoStartHit(url)) {
+          // Same distinction as the onUpdated handler: a bare Autostart-list
+          // match is not "settings of its own" — only a rule or a saved
+          // profile is, and only those should reset the running countdown.
+          if (rule || await hasSavedProfile(url)) {
             job.url = url;
             await applyConfig(tabId, rule?.cfg || await loadProfile(url), { restart: true });
             const live = jobs.get(tabId);

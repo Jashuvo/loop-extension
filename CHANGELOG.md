@@ -3,6 +3,88 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 5.1.6
+
+Added
+- **Keep system awake**, next to Hard refresh in a job's Options. Opt-in per
+  job, off by default: the OS is kept from sleeping for as long as *any*
+  running, unpaused job asked for it, and freed the instant none do.
+- Groundwork for a Firefox release: an `addons.mozilla.org` build
+  (`./pack-firefox.sh`) alongside the existing Chrome one, sharing the same
+  `background.js`/`popup.*` — see `CLAUDE.md` for what's different and why.
+  Firefox has no equivalent to `chrome.debugger` or `chrome.offscreen`, so
+  that build's popup hides Auto-click and Sound alerts with an explanation
+  rather than shipping a degraded synthetic-click fallback; Reload, Watch,
+  notifications, on-page highlighting and webhooks are unaffected.
+
+## 5.1.5
+
+Added
+- **Buy me a coffee.** A quiet way to say thanks, never a paywall: reachable
+  any time from the popup's header menu and from Settings → About, and
+  offered alongside the existing "Rate Loop" nudge — which now shows both
+  options together, once a tab has genuinely been used, rather than fielding
+  two separate asks. Nobody sees this until they've already gotten value out
+  of Loop, and the whole thing is a link to supportkori.com — no account,
+  no payment details ever touch the extension. The header menu's three
+  outreach actions (report a bug, request a feature, buy a coffee) sit as one
+  compact icon row at the bottom of the menu, split off by a rule, rather
+  than three more full-width rows on top of an already-tall menu.
+
+## 5.1.4
+
+Added
+- **Expand any running tab in the Tabs panel** to see its full settings —
+  page URL, reload cadence, click behaviour, watch condition and stop
+  condition — without leaving the popup or reopening the panel for that page.
+- **Dismiss a single alert** from the Tabs panel's Alerts list, instead of
+  only "clear all."
+- **Report a bug / Request a feature**, in the popup's header menu and in
+  Settings → About. Both open a pre-filled email (browser/extension version
+  included) addressed to a dedicated inbox — no account or server involved.
+
+## 5.1.3
+
+Fixed
+- **A running job's reload timer could silently drop to the default interval.**
+  Navigating (or an in-app route change) between two URLs that were both on the
+  bare Autostart list, but neither had settings saved for it individually, was
+  treated as "arriving at a page with its own settings" and reset the job to
+  whatever `Default interval` says in Settings — the countdown you had running
+  disappearing in favour of a number nobody set for that page. Matching the
+  Autostart list only ever meant "a fresh tab here may start a job"; it now
+  only adopts new settings on arrival when a rule or an actually-saved profile
+  exists for the destination. Confirmed against tntdash.one, not just the
+  offline fixture.
+- **A single missed scan could hide every real match after it.** If the first
+  read of a watched page failed — the scoped element not rendered yet, a
+  mid-navigation race — that error was remembered and never cleared, because
+  nothing ever cleared it on a *successful* scan. The popup's status banner
+  prefers an error over a match, so a watcher that was actually detecting
+  keywords correctly looked stuck on a stale failure from minutes earlier.
+
+## 5.1.2
+
+Added
+- **A quiet "Rate Loop" nudge.** Shown in the popup only once a tab has
+  genuinely been used — at least 100 combined reloads/clicks, and only after
+  the extension has been installed for 3 days — and only while idle, so it
+  never competes with a running job's own status line. Dismissible, and
+  dismissed for good the moment you either rate or say not now. A permanent
+  "Rate Loop" link also sits in Settings → About, next to Support.
+
+## 5.1.1
+
+Fixed
+- **A stopped job could restart on its own, with no timer showing.** Suppression
+  after Stop used to expire on a 5-second clock; the once-a-minute Autostart
+  sweep would then treat the tab as merely idle and start it right back up —
+  with no reload, click, or navigation involved. Suppression now only lifts on
+  an actual page load of that tab (or the tab closing), never on a timer. The
+  same protection now covers a job that ends on its own — reload limit reached,
+  keyword matched with stop-on-detect, or its countdown finishing — since those
+  were exposed to the identical resurrection.
+
 ## 5.1.0
 
 A polish pass over every surface: the panels and settings sections that were

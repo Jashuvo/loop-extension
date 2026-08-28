@@ -3,6 +3,25 @@
 const $ = (id) => document.getElementById(id);
 const all = (sel) => [...document.querySelectorAll(sel)];
 
+// Both are Chrome-only WebExtension APIs with no Firefox equivalent — not a
+// permission the user can grant, the browser genuinely doesn't have them.
+// Hiding the controls here is honest UI; background.js's own guards are what
+// actually stop a bad config from doing anything if this ever gets bypassed.
+const CAN_CLICK = typeof chrome !== 'undefined' && !!chrome.debugger;
+const CAN_SOUND = typeof chrome !== 'undefined' && !!chrome.offscreen;
+
+function gateUnavailableFeatures() {
+  if (!CAN_CLICK) {
+    $('clickGrpTrigger').classList.add('hidden');
+    $('clickGrp').classList.add('hidden');
+    $('clickUnavailableNote').classList.remove('hidden');
+  }
+  if (!CAN_SOUND) {
+    $('soundStack').classList.add('hidden');
+    $('soundUnavailableNote').classList.remove('hidden');
+  }
+}
+
 const NUMBERS = [
   'reloadInterval', 'reloadMin', 'reloadMax', 'customH', 'customM', 'customS',
   'maxReloads', 'stopAfterH', 'stopAfterM', 'stopAfterS',
@@ -10,7 +29,7 @@ const NUMBERS = [
   'monitorInterval', 'alertRepeat', 'jitter', 'soundSeconds', 'interactionDelay',
 ];
 const BOOLS = [
-  'reloadEnabled', 'bypassCache', 'visualTimer', 'clickEnabled', 'humanMove',
+  'reloadEnabled', 'bypassCache', 'keepAwake', 'visualTimer', 'clickEnabled', 'humanMove',
   'monitorEnabled', 'caseSensitive', 'skipRepeat',
   'alertNotify', 'alertSound', 'alertFocus', 'alertHighlight',
   'clickOnMatch', 'alarmOnCaptcha', 'alarmOnError',
@@ -316,6 +335,10 @@ function paint(st) {
         + `, ${plural(l.matches || 0, 'match')}`, l.matches ? 'good' : '');
     }
   }
+
+  // Only while idle: a running job already has the banner's attention, and a
+  // promotional line beside live stats reads as clutter, not encouragement.
+  $('rateNudge').classList.toggle('hidden', running || !st.rate);
 }
 
 async function refresh() {
@@ -335,6 +358,48 @@ function mini(label, title, cls, fn) {
   b.title = title;
   b.addEventListener('click', fn);
   return b;
+}
+
+const hmsSecs = (h, m, s) => (Number(h) || 0) * 3600 + (Number(m) || 0) * 60 + (Number(s) || 0);
+
+/** Plain-language summary of one job's config, for the Tabs panel's expand row. */
+function describeJob(j) {
+  const c = j.cfg || {};
+  const lines = [];
+  if (j.url) lines.push(['Page', j.url]);
+  lines.push(['Reload', !c.reloadEnabled ? 'off'
+    : c.intervalMode === 'random' ? `every ${c.reloadMin}–${c.reloadMax}s, random`
+      : c.intervalMode === 'custom' ? `every ${human(hmsSecs(c.customH, c.customM, c.customS))}`
+        : `every ${c.reloadInterval}s`]);
+  lines.push(['Click', !c.clickEnabled
+    ? (c.clickOnMatch ? 'only on match' : 'off')
+    : c.clickTrigger === 'interval' ? `every ${c.clickInterval}s` : 'after each load']);
+  lines.push(['Watch', !c.monitorEnabled ? 'off'
+    : (c.monitorMode === 'found' ? 'alert if found' : c.monitorMode === 'lost' ? 'alert if lost' : 'alert on any change')
+      + ((c.keywords || []).length ? ` “${c.keywords.join(', ')}”` : '')]);
+  lines.push(['Stops', c.stopMode === 'reloads' ? `after ${c.maxReloads} reloads`
+    : c.stopMode === 'duration' ? `after ${human(hmsSecs(c.stopAfterH, c.stopAfterM, c.stopAfterS))}`
+      : c.stopMode === 'datetime' ? 'at a set time'
+        : 'never']);
+  return lines;
+}
+
+function jobDetail(j) {
+  const d = document.createElement('div');
+  d.className = 'jobdetail hidden';
+  for (const [k, v] of describeJob(j)) {
+    const r = document.createElement('div');
+    r.className = 'jdrow';
+    const kk = document.createElement('span');
+    kk.className = 'jdk';
+    kk.textContent = k;
+    const vv = document.createElement('span');
+    vv.className = 'jdv';
+    vv.textContent = v;
+    r.append(kk, vv);
+    d.appendChild(r);
+  }
+  return d;
 }
 
 function row(t1, t2, mono) {
@@ -363,6 +428,16 @@ async function loadTabs() {
     const d = row(j.host || `tab ${j.tabId}`,
       `${plural(j.reloads, 'reload')} · ${plural(j.clicks, 'click')} · `
       + `${plural(j.matches, 'match')}${j.paused ? ' · paused' : ''}`);
+    const detail = jobDetail(j);
+    // Declared before mini() so the handler can update its own label — mini()
+    // wires the click listener at creation time, before this exists otherwise.
+    let chevBtn;
+    chevBtn = mini('▾', 'Show settings', '', () => {
+      const open = detail.classList.toggle('hidden') === false;
+      chevBtn.textContent = open ? '▴' : '▾';
+      chevBtn.title = open ? 'Hide settings' : 'Show settings';
+    });
+    d.appendChild(chevBtn);
     d.appendChild(mini(j.paused ? '▶' : '❙❙', j.paused ? 'Resume' : 'Pause', '', async () => {
       await chrome.runtime.sendMessage({ type: j.paused ? 'resume' : 'pause', tabId: j.tabId });
       loadTabs();
@@ -373,7 +448,10 @@ async function loadTabs() {
       loadTabs();
       refresh();
     }));
-    box.appendChild(d);
+    const wrap = document.createElement('div');
+    wrap.className = 'jobwrap';
+    wrap.append(d, detail);
+    box.appendChild(wrap);
   }
 
   const ar = await send({ type: 'listAlerts' });
@@ -386,6 +464,10 @@ async function loadTabs() {
     const d = row(a.match || a.mode, `${a.host} · ${when}`);
     d.appendChild(mini('↗', 'Go to tab', '', () => {
       chrome.tabs.update(a.tabId, { active: true }).catch(() => {});
+    }));
+    d.appendChild(mini('✕', 'Dismiss', 'x', async () => {
+      await chrome.runtime.sendMessage({ type: 'dismissAlert', at: a.at });
+      loadTabs();
     }));
     abox.appendChild(d);
   }
@@ -496,6 +578,38 @@ $('killAlarm').addEventListener('click', async () => {
 });
 
 $('openOptions').addEventListener('click', () => chrome.runtime.openOptionsPage());
+
+/**
+ * A `mailto:` link, not a form post — Loop has no server to post to, and this
+ * needs nothing signed up for or maintained. Opens in a new tab so a reply the
+ * reporter later needs is in their own mail client, not lost in the popup.
+ */
+function mailto(subject, body) {
+  const m = chrome.runtime.getManifest();
+  chrome.tabs.create({
+    url: `mailto:jshuvo94@gmail.com?subject=${encodeURIComponent(`Loop ${m.version} — ${subject}`)}`
+      + `&body=${encodeURIComponent(`${body}\n\n—\nLoop ${m.version} · ${navigator.userAgent}`)}`,
+  });
+}
+
+$('reportBug').addEventListener('click', () => mailto('bug report',
+  'What happened:\n\n\nWhat you expected instead:\n\n'));
+$('requestFeature').addEventListener('click', () => mailto('feature request',
+  'What should Loop do:\n\n'));
+
+const COFFEE_URL = 'https://www.supportkori.com/jashuvo';
+// Always reachable from the menu, not gated behind the nudge's usage
+// threshold — someone ready to say thanks shouldn't have to wait for it.
+$('buyCoffee').addEventListener('click', () => chrome.tabs.create({ url: COFFEE_URL }));
+
+// Every nudge action means "stop asking" — clicking through on either link is
+// not a reason to ask again later, and "Not now" is exactly what it says.
+$('rateLink').addEventListener('click', () => send({ type: 'dismissReview' }));
+$('coffeeNudgeLink').addEventListener('click', () => send({ type: 'dismissReview' }));
+$('rateDismiss').addEventListener('click', () => {
+  send({ type: 'dismissReview' });
+  $('rateNudge').classList.add('hidden');
+});
 
 // ------------------------------------------------------------- header menu
 
@@ -688,6 +802,7 @@ async function loadCustomTones() {
 }
 
 (async function init() {
+  gateUnavailableFeatures();
   const got = await chrome.storage.local.get('settings');
   applyPrefs(got.settings || {});
   await paintHookCount();

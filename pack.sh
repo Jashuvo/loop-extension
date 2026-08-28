@@ -12,7 +12,9 @@ mkdir -p dist
 # The `key` in manifest.json pins the extension id for local and side-loaded
 # installs. The Web Store issues its own id from its own key, so a store upload
 # carrying ours is at best ignored and at worst rejected — strip it from that
-# build only. Everything else ships identically.
+# build only. `browser_specific_settings` and `background.scripts` exist only
+# for the Firefox build (see pack-firefox.sh); Chrome tolerates them present,
+# but the store upload should be exactly what Chrome's manifest schema expects.
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 cp -R "${FILES[@]}" "$STAGE"/
@@ -21,6 +23,8 @@ import json, sys, collections
 p = sys.argv[1]
 m = json.load(open(p), object_pairs_hook=collections.OrderedDict)
 m.pop("key", None)
+m.pop("browser_specific_settings", None)
+m["background"].pop("scripts", None)
 json.dump(m, open(p, "w"), indent=2)
 open(p, "a").write("\n")
 PY

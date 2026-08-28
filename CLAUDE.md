@@ -26,9 +26,21 @@ Don't re-derive these. They cost real debugging time to establish.
   `onUpdated` events.** Testing `info.url` inside the `complete` branch never
   sees it — compare against a URL stored on the job instead. This is why a
   running job never picked up the next URL's preset.
-- **Suppression after Stop must expire.** It only exists to stop a reload that
-  was already in flight from restarting the job; anything longer disables
-  autostart for the life of the tab, because a same-URL reload sets no `url`.
+- **Suppression after Stop must lift only on evidence of a real load, never on
+  a clock.** It exists to stop a reload that was already in flight from
+  restarting the job — that's what the `loading`-status check with
+  `SUPPRESS_INFLIGHT_MS` is for, and it fires on a same-URL reload too, so
+  there's no need to also time it out. A wall-clock backstop was tried once
+  (`SUPPRESS_MAX_MS`) and it was the actual bug behind "the page reloads
+  itself even though I stopped it and no timer is showing": the once-a-minute
+  `sweepAutoStart` sweep outlives any expiry short enough to feel safe, so it
+  silently resurrected every tab the user had stopped by hand, with no
+  navigation involved at all. Don't add the backstop back. The same rule
+  applies to a job that ends *itself* — reload cap reached, keyword matched
+  with `onDetect: 'stop'`, countdown deadline — every one of those calls
+  `suppress()` too, because to the sweep an untracked tab is indistinguishable
+  from one that was never started. Any new way a job can end needs the same
+  call, or it's this bug again under a different trigger.
 - **`suppressed` is mirrored to session storage.** In memory only, an eviction
   restarts every job the user deliberately stopped.
 - **`applyConfig()` must not restart a countdown that did not change.** The
@@ -221,6 +233,48 @@ strips it from the store build on purpose** — the Web Store issues an id from
 its own key and an uploaded `key` field fights that. The matching private key is
 `loop-signing-key.pem`, gitignored; losing it only matters for self-hosted
 `.crx` updates, not for the store.
+
+`./pack-firefox.sh` builds `dist/loop-firefox-<version>.zip` for
+addons.mozilla.org, from the *same* `manifest.json`, `background.js` and
+`popup.*` — see below.
+
+### Firefox has no `chrome.debugger`, `chrome.offscreen`, or `chrome.power`
+
+Neither API exists in Firefox's WebExtension surface, and there is no
+workaround for either: `chrome.debugger` is what makes a click real rather
+than synthetic (`isTrusted: true`) — a Firefox build genuinely cannot do that,
+not "not yet". `chrome.offscreen` is only how Chrome plays audio from an MV3
+service worker, which has no `document`. Rather than a second click
+implementation (synthetic events, `isTrusted: false`, the exact thing sites
+already filter for) or a second audio pipeline, both features are just absent
+on a browser that lacks the API — checked once, at the top of `popup.js`:
+`CAN_CLICK = !!chrome.debugger`, `CAN_SOUND = !!chrome.offscreen`.
+`gateUnavailableFeatures()` hides the click-automation accordion and the
+Sound toggle and swaps in an explanatory note; everything else (reload,
+watch, notifications, on-page highlight, webhooks) doesn't care and needs no
+gating. `background.js`'s own `chrome.offscreen`/`chrome.debugger` call sites
+already throw or no-op cleanly if this ever gets bypassed — that was true
+before Firefox was ever a target, not new defensive code.
+
+"Keep system awake" (`chrome.power`) is the third missing API, and it is
+handled differently on purpose: `updateSystemWakeLock()` just checks
+`if (!chrome.power) return;` and the toggle stays visible everywhere. Failing
+to keep the OS awake is a quiet, low-stakes miss — nothing crashes, nothing
+mis-fires, the job just runs on a browser that may sleep under it — which
+doesn't earn the same UI-hiding treatment as a feature that would otherwise
+throw or silently do nothing a user asked for.
+
+This is one codebase, not a fork: Chrome and Firefox run the identical
+`background.js`/`popup.js`/`popup.html`. `manifest.json` carries fields for
+both (`background.service_worker` *and* `background.scripts`,
+`browser_specific_settings.gecko`) — each browser reads the field it
+understands and ignores the other. `pack.sh` strips the Firefox-only fields
+and the Chrome-only permissions Firefox's manifest schema doesn't have
+(`key`, `browser_specific_settings`, `background.scripts`); `pack-firefox.sh`
+strips the reverse (`background.service_worker`, and the `debugger` /
+`offscreen` / `power` permissions — declaring a permission for an API you
+never call is exactly what an AMO review flags). `offscreen.html`/`offscreen.js` ship in
+the Chrome build only, since nothing on Firefox ever loads them.
 
 ## Conventions
 

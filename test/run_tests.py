@@ -878,6 +878,28 @@ set_status("mutated")
 time.sleep(2.2)
 check(job_status()["running"] is False, "a change inside the scope triggers")
 
+suite("20b. a scan error does not stick around forever")
+# The scope selector is not on the page yet, so the synchronous baseline scan
+# Start does fails and sets lastError. Once the element exists and a later
+# cycle actually reads the page, that stale error must not go on masking every
+# real match after it — the popup's banner prefers lastError over "Matched".
+reset_page()
+start({**MON, "stopOnMatch": False, "monitorScope": "#ghost",
+       "keywords": ["JACKPOT"], "monitorMode": "found"})
+time.sleep(1.6)
+st = job_status()
+check(st["running"] is True, "job starts even though the scope element is missing")
+check(bool(st.get("lastError")), f"the missing-scope scan sets lastError ({st.get('lastError')})")
+page.evaluate("const d=document.createElement('div');d.id='ghost';"
+              "d.textContent='JACKPOT';document.body.appendChild(d)")
+time.sleep(2.2)
+st = job_status()
+check(st.get("matches") == 1, f"the watcher still detects it once the element exists ({st.get('matches')})")
+check(st.get("lastError") is None,
+      f"and the stale error from Start no longer hides that match (lastError={st.get('lastError')!r})")
+stop()
+time.sleep(0.3)
+
 suite("21. match types and scoping")
 reset_page()  # suite 20 overwrote #outside; reload restores the original markup
 set_status("Order #4821 shipped")
@@ -1909,6 +1931,28 @@ now = json.loads(sw.evaluate(f"JSON.stringify(status({nav}))"))
 check(now.get("running") is True, "an unconfigured URL leaves the job running")
 check(now.get("cfg", {}).get("reloadInterval") == was["cfg"]["reloadInterval"],
       "and does not change its settings")
+
+# A URL that matches the *bare* Autostart pattern list is a different case from
+# "no match at all" above: matching that list only ever meant "a fresh tab here
+# may start a job" (see maybeAutoStart), never "this exact page has settings of
+# its own". Reusing it as that signal for an already-running job used to snap
+# the interval back to the prefs default on arrival, even though nothing was
+# ever saved for that page.
+sw.evaluate("chrome.storage.local.set({settings:" + json.dumps(
+    {"refreshOnUrlOpen": True, "defaultInterval": 7,
+     "autoStartUrls": [f"127.0.0.1:{HTTP_PORT}"]}) + "})")
+time.sleep(0.5)
+was2 = json.loads(sw.evaluate(f"JSON.stringify(status({nav}))"))
+sw.evaluate(f"chrome.tabs.update({nav},{{url:'{SITE.rstrip('/')}/still-not-set'}})")
+time.sleep(3.2)
+now2 = json.loads(sw.evaluate(f"JSON.stringify(status({nav}))"))
+check(now2.get("running") is True,
+      "a bare Autostart-list match with no saved profile leaves the job running")
+check(now2.get("cfg", {}).get("reloadInterval") == was2["cfg"]["reloadInterval"],
+      f"and does not fall back to settings.defaultInterval "
+      f"(got {now2.get('cfg', {}).get('reloadInterval')}, "
+      f"should stay {was2['cfg']['reloadInterval']})")
+
 sw.evaluate(f"chrome.tabs.remove({nav})")
 sw.evaluate("chrome.storage.local.remove('settings')")
 time.sleep(0.5)
@@ -1981,7 +2025,7 @@ sw.evaluate(f"chrome.tabs.reload({tabD})")
 sw.evaluate(f"(async()=>{{suppress({tabD});await stopJob({tabD},'manual');return 1}})()")
 time.sleep(3)
 top = auto_log()[0]
-check(top["o"] == "skipped" and "stopped this tab" in top["d"],
+check(top["o"] == "skipped" and "already ended" in top["d"],
       f"a stop during an in-flight reload is reported as skipped ({top})")
 sw.evaluate(f"chrome.tabs.reload({tabD})")
 time.sleep(3)
@@ -2328,6 +2372,55 @@ check(http_json("/__state")["hits"] > mid, "reloads resume")
 stop()
 repage()
 
+suite("28b. keep system awake")
+# chrome.power is a machine-wide switch, not per-tab, so the interesting
+# behaviour is reference counting: it must stay held while *any* running,
+# unpaused job asked for it, and release the instant none do.
+sw.evaluate("""(() => {
+  self.__power = [];
+  chrome.power.requestKeepAwake = (level) => self.__power.push(['request', level]);
+  chrome.power.releaseKeepAwake = () => self.__power.push(['release']);
+})()""")
+tab2 = sw.evaluate(f"chrome.tabs.create({{url:{json.dumps(SITE)},active:false}}).then(t=>t.id)")
+time.sleep(1)
+
+start({"reloadEnabled": True, "reloadInterval": 30, "clickEnabled": False,
+       "monitorEnabled": False, "keepAwake": False})
+time.sleep(0.3)
+check(json.loads(sw.evaluate("JSON.stringify(self.__power)")) == [],
+      "a job with it off never touches chrome.power")
+
+sw.evaluate(f"startJob({tab2}, {json.dumps({'reloadEnabled': True, 'reloadInterval': 30, 'clickEnabled': False, 'monitorEnabled': False, 'keepAwake': True})})")
+time.sleep(0.5)
+check(json.loads(sw.evaluate("JSON.stringify(self.__power)")) == [["request", "system"]],
+      "the one job that opts in requests the wake lock")
+
+sw.evaluate("self.__power.length = 0")
+sw.evaluate(f"pauseJob({tab2})")
+time.sleep(0.3)
+check(json.loads(sw.evaluate("JSON.stringify(self.__power)")) == [["release"]],
+      "pausing the only opted-in job releases it")
+
+sw.evaluate("self.__power.length = 0")
+sw.evaluate(f"resumeJob({tab2})")
+time.sleep(0.3)
+check(json.loads(sw.evaluate("JSON.stringify(self.__power)")) == [["request", "system"]],
+      "resuming it re-requests the wake lock")
+
+sw.evaluate("self.__power.length = 0")
+stop()  # the non-participating job — must not touch power at all
+time.sleep(0.3)
+check(json.loads(sw.evaluate("JSON.stringify(self.__power)")) == [],
+      "stopping an unrelated job leaves the lock exactly as it was")
+
+sw.evaluate("self.__power.length = 0")
+sw.evaluate(f"stopJob({tab2}, 'test')")
+time.sleep(0.3)
+check(json.loads(sw.evaluate("JSON.stringify(self.__power)")) == [["release"]],
+      "stopping the last opted-in job releases the wake lock")
+sw.evaluate(f"chrome.tabs.remove({tab2}).catch(()=>0)")
+repage()
+
 suite("29. tabs panel data")
 reset_page()
 start({"reloadEnabled": True, "reloadInterval": 30, "clickEnabled": False,
@@ -2336,6 +2429,8 @@ jl = json.loads(sw.evaluate("allJobs().then(j=>JSON.stringify(j))"))
 check(len(jl) == 1, f"listJobs reports the running job ({len(jl)})")
 check(jl[0]["host"] == f"127.0.0.1:{HTTP_PORT}", f"job carries its host ({jl[0]['host']})")
 check(jl[0]["nextIn"] is not None, "job reports time to next action")
+check(jl[0]["cfg"]["reloadInterval"] == 30, f"job carries its full config for the detail view ({jl[0].get('cfg')})")
+check(jl[0]["url"] == SITE, f"job carries the page URL for the detail view ({jl[0].get('url')})")
 
 sw.evaluate("chrome.storage.session.set({alerts:[]})")
 set_status("PING")
@@ -2345,10 +2440,50 @@ sw.evaluate(f"(async()=>{{const j=jobs.get({tab_id});"
             "await runMonitor(j);return 'ok'})()")
 al = json.loads(sw.evaluate("getAlerts().then(a=>JSON.stringify(a))"))
 check(len(al) == 1 and al[0]["match"] == "PING", f"alert recorded for the tabs panel: {al}")
+
+# chrome.runtime.sendMessage from the service worker to itself doesn't
+# reach its own onMessage listener — that only works from a real page
+# context (see the testWebhook checks below, sent from an actual popup).
+# Exercise the same logic dismissAlert's handler runs, from here.
+sw.evaluate(f"(async()=>{{const list=(await getAlerts()).filter(a=>a.at!=={al[0]['at']});"
+            "await chrome.storage.session.set({alerts:list});return 1})()")
+after = json.loads(sw.evaluate("getAlerts().then(a=>JSON.stringify(a))"))
+check(after == [], f"dismissAlert's own filter removes the one it names, not everything ({after})")
 sw.evaluate("chrome.storage.session.set({alerts:[]})")
 
 sw.evaluate("(async()=>{for(const id of [...jobs.keys()]) await stopJob(id,'all');return 'ok'})()")
 check(sw.evaluate("jobs.size") == 0, "stopAll clears every job")
+
+suite("29b. the Tabs panel's job detail and mailto actions")
+reset_page()
+start({"reloadEnabled": True, "reloadInterval": 91, "clickEnabled": False,
+       "monitorEnabled": False, "jitter": 0})
+pop = open_popup()
+if check(pop is not None, "popup available to send from"):
+    pop.evaluate("document.querySelector('.tab[data-panel=\"tabs\"]').click()")
+    time.sleep(0.6)
+    hidden = pop.evaluate("document.querySelector('.jobdetail').classList.contains('hidden')")
+    check(hidden is True, "job detail starts collapsed")
+    pop.evaluate("document.querySelector('.jobwrap .mini').click()")
+    time.sleep(0.2)
+    text = pop.evaluate("document.querySelector('.jobdetail').innerText")
+    check("91s" in text, f"expanding shows this job's own interval ({text!r})")
+
+    pop.evaluate("""(() => {
+      window.__mailto = [];
+      const real = chrome.tabs.create.bind(chrome.tabs);
+      chrome.tabs.create = (o) => {
+        if (o && o.url && o.url.startsWith('mailto:')) { window.__mailto.push(o.url); return Promise.resolve({}); }
+        return real(o);
+      };
+    })()""")
+    pop.evaluate("document.getElementById('openMenu').click()")
+    pop.evaluate("document.getElementById('reportBug').click()")
+    calls = json.loads(pop.evaluate("JSON.stringify(window.__mailto)"))
+    check(len(calls) == 1 and "jshuvo94" in calls[0] and "bug" in calls[0],
+          f"Report a bug opens a mailto to the right address ({calls})")
+close_popup()
+stop()
 
 suite("30. schedules")
 S = "(d)=>scheduleOpen(d, new Date('2026-08-10T10:00:00'))"  # a Monday
@@ -2950,6 +3085,57 @@ check(len(hooks) == 2, f"both enabled webhooks fire, the disabled one does not (
 check(all(h["keyword"] == "MULTIHOOK" for h in hooks), "each carries the keyword")
 sw.evaluate("chrome.storage.local.remove('settings')")
 time.sleep(0.4)
+
+suite("46. the enjoying-Loop nudge and Buy me a coffee")
+COFFEE_URL = "https://www.supportkori.com/jashuvo"
+# Force eligibility rather than waiting 3 real days and 100 real reloads —
+# what's under test is what the nudge does once shown, not the gate itself.
+sw.evaluate("(async()=>{await boot();reviewPrompt.dismissed=false;"
+            "reviewPrompt.installedAt=Date.now()-4*24*60*60*1000;"
+            "reviewPrompt.reloads=150;reviewPrompt.clicks=0;return 'ok'})()")
+pop = open_popup()
+if check(pop is not None, "popup available to send from"):
+    time.sleep(0.8)  # the 500ms status poll needs to land
+    hidden = pop.evaluate("document.getElementById('rateNudge').classList.contains('hidden')")
+    check(hidden is False, "the nudge shows once eligible")
+    check(pop.evaluate("!!document.getElementById('rateLink')"),
+          "Rate Loop is still offered, not replaced by the coffee ask")
+    href = pop.evaluate("document.getElementById('coffeeNudgeLink').getAttribute('href')")
+    check(href == COFFEE_URL, f"its coffee link points at supportkori.com/jashuvo ({href})")
+    check(pop.evaluate("document.getElementById('coffeeNudgeLink').classList.contains('accentbtn')"),
+          "and is visually distinct from the plain ghost buttons")
+
+    pop.evaluate("""(() => {
+      window.__coffee = [];
+      const real = chrome.tabs.create.bind(chrome.tabs);
+      chrome.tabs.create = (o) => {
+        if (o && o.url && o.url.includes('supportkori')) { window.__coffee.push(o.url); return Promise.resolve({}); }
+        return real(o);
+      };
+    })()""")
+    pop.evaluate("document.getElementById('openMenu').click()")
+    check("Coffee" in pop.evaluate("document.getElementById('buyCoffee').textContent"),
+          "the header menu also offers it, for anyone not waiting on the nudge")
+    pop.evaluate("document.getElementById('buyCoffee').click()")
+    calls = json.loads(pop.evaluate("JSON.stringify(window.__coffee)"))
+    check(calls == [COFFEE_URL], f"clicking the menu item opens the same page ({calls})")
+close_popup()
+
+settings_href = sw.evaluate(
+    f"chrome.tabs.create({{url:'chrome-extension://{ext_id}/settings.html',active:false}})"
+    ".then(t=>t.id)")
+st_t = find_target(PORT, lambda x: x["type"] == "page" and "settings.html" in x["url"], 10)
+if check(st_t is not None, "settings page opened"):
+    sp = WsTarget(st_t["webSocketDebuggerUrl"])
+    sp.send("Runtime.enable")
+    time.sleep(0.8)
+    sp.evaluate("document.querySelector('.sideb[data-sec=\"about\"]').click()")
+    time.sleep(0.3)
+    href = sp.evaluate("document.getElementById('coffeeSettings').getAttribute('href')")
+    check(href == COFFEE_URL, f"Settings -> About links to the same page ({href})")
+sw.evaluate(f"chrome.tabs.remove({settings_href}).catch(()=>0)")
+
+sw.evaluate("chrome.storage.local.remove('reviewPrompt')")
 
 # ------------------------------------------------------------------- report
 

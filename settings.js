@@ -14,6 +14,7 @@ const DEFAULTS = {
   defaultInterval: 30,
   defaultJitter: 0,
   defaultBypass: false,
+  defaultKeepAwake: false,
   defaultVisualTimer: false,
   defaultTimerPosition: 'bottomRight',
   defaultSoundLength: 'once',
@@ -48,7 +49,7 @@ const DEFAULTS = {
 };
 
 const BOOLS = [
-  'focusMode', 'badgeCountdown', 'defaultBypass',
+  'focusMode', 'badgeCountdown', 'defaultBypass', 'defaultKeepAwake',
   'defaultVisualTimer', 'defaultSkipRepeat', 'defaultAlertOnFirstScan', 'defaultScanBeforeReload', 'defaultStopOnMatch',
   'defaultNotify', 'defaultSound', 'defaultFocus', 'defaultHighlight',
   'refreshOnUrlOpen', 'refreshOnRestart',
@@ -729,6 +730,25 @@ $('support').addEventListener('click', (e) => {
     url: 'mailto:jubayedsr@gmail.com'
       + `?subject=${encodeURIComponent(`Loop ${m.version} — support`)}`,
   });
+});
+
+/** Same idea as Support, above, but to a dedicated inbox and pre-filled with
+ * the prompt a report actually needs — see popup.js's identical `mailto`. */
+function mailto(subject, body) {
+  const m = chrome.runtime.getManifest();
+  chrome.tabs.create({
+    url: `mailto:jshuvo94@gmail.com?subject=${encodeURIComponent(`Loop ${m.version} — ${subject}`)}`
+      + `&body=${encodeURIComponent(`${body}\n\n—\nLoop ${m.version} · ${navigator.userAgent}`)}`,
+  });
+}
+
+$('reportBugSettings').addEventListener('click', (e) => {
+  e.preventDefault();
+  mailto('bug report', 'What happened:\n\n\nWhat you expected instead:\n\n');
+});
+$('requestFeatureSettings').addEventListener('click', (e) => {
+  e.preventDefault();
+  mailto('feature request', 'What should Loop do:\n\n');
 });
 
 // --------------------------------------------------------------------- init

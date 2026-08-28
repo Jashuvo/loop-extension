@@ -64,6 +64,11 @@
             <label class="sw"><input type="checkbox" id="defaultBypass" /><span></span></label>
           </div>
           <div class="orow">
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 12a5.5 5.5 0 1 1-6-5.48A6.5 6.5 0 1 0 17.5 12z"/></svg></div>
+          <div class="otxt"><b>Keep system awake</b><span>Prevent sleep while a job runs</span></div>
+            <label class="sw"><input type="checkbox" id="defaultKeepAwake" /><span></span></label>
+          </div>
+          <div class="orow">
             <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
           <div class="otxt"><b>Visual timer</b><span>Overlay a countdown on the page itself</span></div>
             <label class="sw"><input type="checkbox" id="defaultVisualTimer" /><span></span></label>
@@ -488,7 +493,21 @@
           <div class="orow">
             <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/></svg></div>
           <div class="otxt"><b id="aboutName">Loop</b><span id="aboutVer">—</span></div>
+            <a class="ghost" id="rateSettings" target="_blank" rel="noopener"
+               href="https://chromewebstore.google.com/detail/ainlihomgljcihhkphdidkmnimmlgcfd/reviews">Rate Loop</a>
             <a class="ghost" id="support" href="#">Support</a>
+          </div>
+          <div class="orow">
+            <div class="otxt"><b>Loop saving you some clicking?</b>
+              <span>A coffee is always appreciated, never expected.</span></div>
+            <a class="ghost accentbtn" id="coffeeSettings" target="_blank" rel="noopener"
+               href="https://www.supportkori.com/jashuvo">☕ Buy me a coffee</a>
+          </div>
+          <div class="orow">
+            <div class="otxt"><b>Found a problem, or missing something?</b>
+              <span>Both open your mail app, addressed straight to us.</span></div>
+            <a class="ghost" id="reportBugSettings" href="#">Report a bug</a>
+            <a class="ghost" id="requestFeatureSettings" href="#">Request a feature</a>
           </div>
           <p class="note">
             Clicking uses Chrome's debugger API — that is what makes the input

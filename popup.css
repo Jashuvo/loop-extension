@@ -414,6 +414,44 @@ button.mitem:hover {
   color: var(--dim);
 }
 
+/* The three outreach actions as one compact strip, not three more full-width
+   rows — this menu was already the tallest thing in the popup. Split from
+   the settings rows above by a rule, since they're a different kind of thing:
+   asking for something back, not configuring the extension. */
+.mfoot {
+  display: flex;
+  gap: 2px;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+}
+
+.mficon {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 2px 7px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text2);
+  font: 600 10px/1.1 'Manrope', sans-serif;
+  cursor: pointer;
+}
+
+.mficon:hover {
+  background: var(--card);
+  color: var(--text);
+}
+
+.mficon svg {
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+}
+
 /* The menu is tight, so its switches and segments run smaller than the panels'. */
 .sw.sm {
   flex: 0 0 36px;
@@ -1432,6 +1470,41 @@ button:disabled {
   color: var(--bg);
 }
 
+.jobwrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.jobdetail {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  background: var(--recessed);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-top: 6px;
+}
+
+.jdrow {
+  display: flex;
+  gap: 8px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.jdk {
+  flex: 0 0 50px;
+  color: var(--dim);
+  font-weight: 600;
+}
+
+.jdv {
+  flex: 1;
+  min-width: 0;
+  color: var(--text2);
+  word-break: break-word;
+}
+
 /* ------------------------------------------------------------------- stats */
 
 .stats {
@@ -1468,6 +1541,38 @@ button:disabled {
 /* The countdown updates twice a second and is the only live figure here. */
 #statNext {
   color: var(--accent);
+}
+
+/* -------------------------------------------------------------- ratenudge */
+
+/* Same card-block spacing as .banner and .stats above it — this is another
+   block of that kind, not a row appended to either of their lists, so it
+   does not need the wider gap that separates an action from a list. */
+/* Column, not the single row this was before adding a second ask (coffee,
+   alongside Rate) — three items on one line either wrapped ugly or squeezed
+   the message down to nothing at popup width. */
+.ratenudge {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: 14px;
+  padding: 11px 13px;
+  margin-bottom: 11px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  background: var(--card);
+  color: var(--text);
+}
+
+.ratenudge .ratebtns {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ratenudge a.ghost {
+  display: inline-block;
+  text-decoration: none;
 }
 
 /* ------------------------------------------------------------------ banner */
