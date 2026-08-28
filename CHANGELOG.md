@@ -15,7 +15,12 @@ Added
   Firefox has no equivalent to `chrome.debugger` or `chrome.offscreen`, so
   that build's popup hides Auto-click and Sound alerts with an explanation
   rather than shipping a degraded synthetic-click fallback; Reload, Watch,
-  notifications, on-page highlighting and webhooks are unaffected.
+  notifications, on-page highlighting and webhooks are unaffected. Also
+  covers `gecko_android` (Firefox for Android — no permission here is
+  desktop-only) and the `data_collection_permissions` declaration AMO has
+  required since November 2025: `none` required, `browsingActivity`
+  optional, for the webhook feature specifically and only while it's turned
+  on.
 
 ## 5.1.5
 

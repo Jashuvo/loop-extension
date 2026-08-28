@@ -273,8 +273,30 @@ and the Chrome-only permissions Firefox's manifest schema doesn't have
 (`key`, `browser_specific_settings`, `background.scripts`); `pack-firefox.sh`
 strips the reverse (`background.service_worker`, and the `debugger` /
 `offscreen` / `power` permissions — declaring a permission for an API you
-never call is exactly what an AMO review flags). `offscreen.html`/`offscreen.js` ship in
-the Chrome build only, since nothing on Firefox ever loads them.
+never call is exactly what an AMO review flags). It also swaps in a Firefox-
+only `name`/`description` that drop "Click", since that build can't do it;
+`offscreen.html`/`offscreen.js` ship in the Chrome build only, since nothing
+on Firefox ever loads them. `gecko_android` in `manifest.json` targets Firefox
+for Android with the same package — nothing in the permission set is
+desktop-only, so one upload covers both, though the popup's own layout at
+phone width is unverified (no device or emulator in this toolchain to check
+it on).
+
+### `data_collection_permissions` is mandatory, and has to be true
+
+AMO rejects a submission without `browser_specific_settings.gecko
+.data_collection_permissions` (enforced since November 2025) — it is not
+optional boilerplate, it is what Firefox shows the user at install and in
+`about:addons` afterward, so it has to actually describe what the code does.
+Reload, click and watch touch nothing outside the browser. The one exception
+is the webhook feature: `fireAlert`'s webhook `fetch()` posts `url`, `title`
+and `host` — deliberately never the page's own content — to an endpoint the
+user supplies and has to explicitly enable first. That is `browsingActivity`,
+and it belongs under `optional`, not `required`: nothing is sent unless the
+user turns webhooks on and gives it somewhere to send to, which is exactly
+what `optional` means here. `required` stays `["none"]`. Adding a webhook
+payload field beyond metadata, or a new feature that reaches the network at
+all, means revisiting this — it is very easy for it to go quietly stale.
 
 ## Conventions
 
