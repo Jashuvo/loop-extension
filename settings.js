@@ -723,32 +723,71 @@ $('reset').addEventListener('click', async () => {
   $('dataNote').textContent = 'Everything reset.';
 });
 
-$('support').addEventListener('click', (e) => {
-  e.preventDefault();
+// Support stays a real <a href="mailto:">, set once up front — it's the
+// user's own personal inbox, not something Loop can send through Web3Forms.
+function mailtoHref(address, subject) {
   const m = chrome.runtime.getManifest();
-  chrome.tabs.create({
-    url: 'mailto:jubayedsr@gmail.com'
-      + `?subject=${encodeURIComponent(`Loop ${m.version} — support`)}`,
-  });
-});
-
-/** Same idea as Support, above, but to a dedicated inbox and pre-filled with
- * the prompt a report actually needs — see popup.js's identical `mailto`. */
-function mailto(subject, body) {
-  const m = chrome.runtime.getManifest();
-  chrome.tabs.create({
-    url: `mailto:jshuvo94@gmail.com?subject=${encodeURIComponent(`Loop ${m.version} — ${subject}`)}`
-      + `&body=${encodeURIComponent(`${body}\n\n—\nLoop ${m.version} · ${navigator.userAgent}`)}`,
-  });
+  return `mailto:${address}?subject=${encodeURIComponent(`Loop ${m.version} — ${subject}`)}`;
 }
 
-$('reportBugSettings').addEventListener('click', (e) => {
-  e.preventDefault();
-  mailto('bug report', 'What happened:\n\n\nWhat you expected instead:\n\n');
+// Report a bug / Request a feature used to be mailto: links too, dropped for
+// the same reason as popup.js's identical flow: they depend on the reporter
+// having a default mail app configured, which fails silently often enough
+// that it isn't reliable. This posts straight through background.js's
+// reportIssue instead, so a failure is something the reporter is actually
+// told about.
+let reportKind = null;
+
+function openReport(kind, prompt) {
+  reportKind = kind;
+  $('reportTitle').textContent = kind === 'bug' ? 'Report a bug' : 'Request a feature';
+  $('reportBody').value = prompt;
+  $('reportStatus').textContent = '';
+  $('reportStatus').className = 'reportstatus';
+  $('reportSend').disabled = false;
+  $('reportSend').textContent = 'Send';
+  $('reportOverlay').classList.remove('hidden');
+  $('reportBody').focus();
+  $('reportBody').setSelectionRange(prompt.length, prompt.length);
+}
+
+$('reportBugSettings').addEventListener('click', () => openReport('bug',
+  'What happened:\n\n\nWhat you expected instead:\n\n'));
+$('requestFeatureSettings').addEventListener('click', () => openReport('feature',
+  'What should Loop do:\n\n'));
+
+$('reportCancel').addEventListener('click', () => $('reportOverlay').classList.add('hidden'));
+$('reportOverlay').addEventListener('click', (e) => {
+  if (e.target === $('reportOverlay')) $('reportOverlay').classList.add('hidden');
 });
-$('requestFeatureSettings').addEventListener('click', (e) => {
-  e.preventDefault();
-  mailto('feature request', 'What should Loop do:\n\n');
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('reportOverlay').classList.contains('hidden')) {
+    $('reportOverlay').classList.add('hidden');
+  }
+});
+
+$('reportSend').addEventListener('click', async () => {
+  const body = $('reportBody').value.trim();
+  if (!body) {
+    $('reportStatus').textContent = 'Write something first.';
+    $('reportStatus').className = 'reportstatus err';
+    return;
+  }
+  $('reportSend').disabled = true;
+  $('reportSend').textContent = 'Sending…';
+  $('reportStatus').textContent = '';
+  $('reportStatus').className = 'reportstatus';
+  const res = await send({ type: 'reportIssue', kind: reportKind, body });
+  if (res?.ok) {
+    $('reportStatus').textContent = 'Sent — thank you!';
+    $('reportStatus').className = 'reportstatus good';
+    setTimeout(() => $('reportOverlay').classList.add('hidden'), 1100);
+  } else {
+    $('reportStatus').textContent = res?.error || 'Could not send — try again.';
+    $('reportStatus').className = 'reportstatus err';
+    $('reportSend').disabled = false;
+    $('reportSend').textContent = 'Send';
+  }
 });
 
 // --------------------------------------------------------------------- init
@@ -758,6 +797,7 @@ $('requestFeatureSettings').addEventListener('click', (e) => {
   $('ver').textContent = m.version;
   $('aboutName').textContent = m.short_name || 'Loop';
   $('aboutVer').textContent = `${m.name} · version ${m.version}`;
+  $('support').href = mailtoHref('jubayedsr@gmail.com', 'support');
 
   const got = await chrome.storage.local.get('settings');
   prefs = { ...DEFAULTS, ...(got.settings || {}) };

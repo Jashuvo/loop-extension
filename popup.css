@@ -452,6 +452,69 @@ button.mitem:hover {
   color: var(--accent);
 }
 
+/* Covers the whole popup regardless of scroll position — fixed, not part of
+   #scroll's flow, since the compose box has to sit above every panel. */
+.reportoverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 40;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.reportcard {
+  width: 100%;
+  max-width: 380px;
+  background: var(--elev);
+  border-radius: 16px;
+  padding: 14px;
+  box-shadow: 0 12px 32px var(--shadow), 0 0 0 1px var(--sheen);
+}
+
+.reporttitle {
+  font: 700 13px/1.2 'Manrope', sans-serif;
+  margin-bottom: 8px;
+}
+
+.reporttext {
+  width: 100%;
+  min-height: 120px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--recessed);
+  color: var(--text);
+  padding: 10px 12px;
+  font: 400 12.5px/1.5 'Manrope', sans-serif;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.reportfoot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.reportstatus {
+  flex: 1;
+  font-size: 11px;
+  color: var(--muted);
+  min-width: 0;
+}
+
+.reportstatus.err {
+  color: var(--error);
+}
+
+.reportstatus.good {
+  color: var(--accent);
+}
+
 /* The menu is tight, so its switches and segments run smaller than the panels'. */
 .sw.sm {
   flex: 0 0 36px;

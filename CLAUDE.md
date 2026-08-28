@@ -306,6 +306,23 @@ on submission before this was caught. `gecko.strict_min_version` is `140.0`
 and `gecko_android.strict_min_version` is `142.0` because of this, not an
 arbitrary choice of "recent enough."
 
+### Report a bug / Request a feature is not a `mailto:` link
+
+It was, and the failure mode was silent: a `mailto:` link only works if the
+reporter's OS has a default mail app configured, and when it doesn't, nothing
+happens — no error, nothing to see, the popup just closes. `reportIssue()` in
+background.js POSTs straight to Web3Forms instead (`fetch`, no extra
+permission needed — `host_permissions` is already `<all_urls>`), so sending
+doesn't depend on anything installed on the reporter's machine, and a failure
+is a message the compose box actually shows them. The access key
+(`REPORT_KEY`) is Web3Forms's own "public key, safe in client-side code" —
+not a secret, just an inbox routing id. The popup and Settings both have
+their own identical compose overlay (`#reportOverlay`) rather than sharing
+one across pages, since extension pages don't share a JS module system;
+keep both in sync by hand if this changes. Support in Settings stays a plain
+`mailto:` on purpose — it goes to the user's own personal inbox, not
+somewhere Loop should be routing other people's messages through.
+
 ## Conventions
 
 - No frameworks, no bundler. Plain ES2022, `'use strict'`.

@@ -505,9 +505,9 @@
           </div>
           <div class="orow">
             <div class="otxt"><b>Found a problem, or missing something?</b>
-              <span>Both open your mail app, addressed straight to us.</span></div>
-            <a class="ghost" id="reportBugSettings" href="#">Report a bug</a>
-            <a class="ghost" id="requestFeatureSettings" href="#">Request a feature</a>
+              <span>Sent straight to us — no mail app required.</span></div>
+            <button type="button" class="ghost" id="reportBugSettings">Report a bug</button>
+            <button type="button" class="ghost" id="requestFeatureSettings">Request a feature</button>
           </div>
           <p class="note">
             Clicking uses Chrome's debugger API — that is what makes the input
@@ -521,6 +521,18 @@
           </p>
         </section>
       </main>
+    </div>
+
+    <div id="reportOverlay" class="reportoverlay hidden">
+      <div class="reportcard">
+        <div class="reporttitle" id="reportTitle">Report a bug</div>
+        <textarea id="reportBody" class="reporttext" rows="6"></textarea>
+        <div class="reportfoot">
+          <span class="reportstatus" id="reportStatus"></span>
+          <button type="button" id="reportCancel" class="ghost">Cancel</button>
+          <button type="button" id="reportSend" class="ghost accentbtn">Send</button>
+        </div>
+      </div>
     </div>
 
     <script src="settings.js"></script>

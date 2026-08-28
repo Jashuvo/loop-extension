@@ -3,6 +3,19 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 5.1.7
+
+Fixed
+- **Report a bug / Request a feature did nothing for some people.** Both
+  were `mailto:` links, which depend on the reporter having a default mail
+  app configured at the OS level — when they don't, nothing visibly happens
+  at all, not even an error. Both now open a small compose box right in the
+  popup (or Settings → About) and send straight through Web3Forms, so
+  sending doesn't depend on anything installed on the reporter's machine,
+  and a failure is something they're actually told about instead of silence.
+  Support in Settings stays a `mailto:` — it's the user's own personal
+  inbox, not something routed through a third party.
+
 ## 5.1.6
 
 Added

@@ -21,6 +21,37 @@ const CDP_VERSION = '1.3';
 /** How long a matched word stays lit, and the reload is held off for. */
 const HIGHLIGHT_MS = 8000;
 
+/**
+ * Web3Forms's own docs call this "a public key, safe in client-side code" —
+ * it identifies which inbox a submission is forwarded to, nothing more, and
+ * carries no ability to read anything back. `mailto:` was tried first and
+ * dropped: it depends on the reporter having a default mail app configured
+ * at the OS level, which fails silently (no error, nothing visibly wrong)
+ * often enough that it isn't a reliable way to hear from anyone. This POSTs
+ * straight from the extension instead, so "did it send" is something Loop
+ * can actually observe and report back on.
+ */
+const REPORT_KEY = '218981bb-6164-48c5-80c4-ff45898bf13b';
+
+async function reportIssue(kind, body) {
+  const m = chrome.runtime.getManifest();
+  const label = kind === 'bug' ? 'bug report' : 'feature request';
+  const res = await fetch('https://api.web3forms.com/submit', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      access_key: REPORT_KEY,
+      from_name: 'Loop',
+      subject: `Loop ${m.version} — ${label}`,
+      message: `${body}\n\n—\nLoop ${m.version} · ${navigator.userAgent}`,
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.success !== true) {
+    throw new Error(data.message || `Web3Forms returned HTTP ${res.status}`);
+  }
+}
+
 const DEFAULTS = {
   // reloading
   reloadEnabled: true,
@@ -2648,6 +2679,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
         case 'testAlert':
           await playAlert(normalise(msg.cfg));
+          sendResponse({ ok: true });
+          break;
+
+        case 'reportIssue':
+          await reportIssue(msg.kind, msg.body);
           sendResponse({ ok: true });
           break;
 

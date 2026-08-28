@@ -580,22 +580,68 @@ $('killAlarm').addEventListener('click', async () => {
 $('openOptions').addEventListener('click', () => chrome.runtime.openOptionsPage());
 
 /**
- * A `mailto:` link, not a form post — Loop has no server to post to, and this
- * needs nothing signed up for or maintained. Opens in a new tab so a reply the
- * reporter later needs is in their own mail client, not lost in the popup.
+ * Report a bug / Request a feature used to be `mailto:` links. Dropped
+ * because they depend on the reporter having a default mail app configured
+ * at the OS level, which fails silently — no error, the popup just closes
+ * and nothing else happens — often enough that it isn't a reliable way to
+ * actually hear from anyone. This sends the message itself (via background.js,
+ * which does the fetch — see `reportIssue` there), so "did it send" is
+ * something Loop can observe and tell the reporter, not a black box.
  */
-function mailto(subject, body) {
-  const m = chrome.runtime.getManifest();
-  chrome.tabs.create({
-    url: `mailto:jshuvo94@gmail.com?subject=${encodeURIComponent(`Loop ${m.version} — ${subject}`)}`
-      + `&body=${encodeURIComponent(`${body}\n\n—\nLoop ${m.version} · ${navigator.userAgent}`)}`,
-  });
+let reportKind = null;
+
+function openReport(kind, prompt) {
+  reportKind = kind;
+  $('reportTitle').textContent = kind === 'bug' ? 'Report a bug' : 'Request a feature';
+  $('reportBody').value = prompt;
+  $('reportStatus').textContent = '';
+  $('reportStatus').className = 'reportstatus';
+  $('reportSend').disabled = false;
+  $('reportSend').textContent = 'Send';
+  $('reportOverlay').classList.remove('hidden');
+  $('reportBody').focus();
+  $('reportBody').setSelectionRange(prompt.length, prompt.length);
 }
 
-$('reportBug').addEventListener('click', () => mailto('bug report',
+$('reportBug').addEventListener('click', () => openReport('bug',
   'What happened:\n\n\nWhat you expected instead:\n\n'));
-$('requestFeature').addEventListener('click', () => mailto('feature request',
+$('requestFeature').addEventListener('click', () => openReport('feature',
   'What should Loop do:\n\n'));
+
+$('reportCancel').addEventListener('click', () => $('reportOverlay').classList.add('hidden'));
+// Clicking the dimmed backdrop is the same as Cancel; clicking the card itself must not be.
+$('reportOverlay').addEventListener('click', (e) => {
+  if (e.target === $('reportOverlay')) $('reportOverlay').classList.add('hidden');
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('reportOverlay').classList.contains('hidden')) {
+    $('reportOverlay').classList.add('hidden');
+  }
+});
+
+$('reportSend').addEventListener('click', async () => {
+  const body = $('reportBody').value.trim();
+  if (!body) {
+    $('reportStatus').textContent = 'Write something first.';
+    $('reportStatus').className = 'reportstatus err';
+    return;
+  }
+  $('reportSend').disabled = true;
+  $('reportSend').textContent = 'Sending…';
+  $('reportStatus').textContent = '';
+  $('reportStatus').className = 'reportstatus';
+  const res = await send({ type: 'reportIssue', kind: reportKind, body });
+  if (res?.ok) {
+    $('reportStatus').textContent = 'Sent — thank you!';
+    $('reportStatus').className = 'reportstatus good';
+    setTimeout(() => $('reportOverlay').classList.add('hidden'), 1100);
+  } else {
+    $('reportStatus').textContent = res?.error || 'Could not send — try again.';
+    $('reportStatus').className = 'reportstatus err';
+    $('reportSend').disabled = false;
+    $('reportSend').textContent = 'Send';
+  }
+});
 
 const COFFEE_URL = 'https://www.supportkori.com/jashuvo';
 // Always reachable from the menu, not gated behind the nudge's usage

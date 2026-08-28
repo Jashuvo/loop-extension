@@ -2469,19 +2469,39 @@ if check(pop is not None, "popup available to send from"):
     text = pop.evaluate("document.querySelector('.jobdetail').innerText")
     check("91s" in text, f"expanding shows this job's own interval ({text!r})")
 
-    pop.evaluate("""(() => {
-      window.__mailto = [];
-      const real = chrome.tabs.create.bind(chrome.tabs);
-      chrome.tabs.create = (o) => {
-        if (o && o.url && o.url.startsWith('mailto:')) { window.__mailto.push(o.url); return Promise.resolve({}); }
-        return real(o);
+    # mailto: was tried first and dropped — it depends on the reporter having
+    # a default mail app configured, which fails silently. Report a bug now
+    # opens a compose box in the popup and posts through background.js's
+    # reportIssue (a real fetch to Web3Forms); stub fetch in the service
+    # worker, where that call actually happens, not the popup.
+    sw.evaluate("""(() => {
+      self.__reports = [];
+      const real = fetch;
+      self.fetch = (url, opts) => {
+        if (String(url).includes('web3forms.com')) {
+          self.__reports.push(JSON.parse(opts.body));
+          return Promise.resolve(new Response(JSON.stringify({ success: true }),
+            { status: 200 }));
+        }
+        return real(url, opts);
       };
     })()""")
     pop.evaluate("document.getElementById('openMenu').click()")
     pop.evaluate("document.getElementById('reportBug').click()")
-    calls = json.loads(pop.evaluate("JSON.stringify(window.__mailto)"))
-    check(len(calls) == 1 and "jshuvo94" in calls[0] and "bug" in calls[0],
-          f"Report a bug opens a mailto to the right address ({calls})")
+    time.sleep(0.2)
+    check(pop.evaluate("document.getElementById('reportOverlay').classList.contains('hidden')") is False,
+          "Report a bug opens the compose box")
+    check(pop.evaluate("document.getElementById('reportTitle').textContent") == "Report a bug",
+          "titled correctly")
+    pop.evaluate("document.getElementById('reportBody').value = 'The countdown froze at 3s.'")
+    pop.evaluate("document.getElementById('reportSend').click()")
+    time.sleep(0.5)
+    reports = json.loads(sw.evaluate("JSON.stringify(self.__reports)"))
+    check(len(reports) == 1 and "bug report" in reports[0].get("subject", "")
+          and "froze at 3s" in reports[0].get("message", ""),
+          f"the actual message reaches Web3Forms ({reports})")
+    check(pop.evaluate("document.getElementById('reportStatus').textContent") == "Sent — thank you!",
+          "and the reporter is told it sent, not left guessing")
 close_popup()
 stop()
 
@@ -3133,6 +3153,35 @@ if check(st_t is not None, "settings page opened"):
     time.sleep(0.3)
     href = sp.evaluate("document.getElementById('coffeeSettings').getAttribute('href')")
     check(href == COFFEE_URL, f"Settings -> About links to the same page ({href})")
+    # Support is the user's own personal inbox, not something Loop can send
+    # through Web3Forms — it stays a real mailto: href, set once at init.
+    support_href = sp.evaluate("document.getElementById('support').getAttribute('href')")
+    check(support_href.startswith("mailto:jubayedsr@gmail.com"),
+          f"Support is a real mailto: link ({support_href})")
+    # Report a bug / Request a feature open the same compose box as the
+    # popup's, and post through the same background.js reportIssue.
+    sw.evaluate("""(() => {
+      self.__reports = [];
+      const real = fetch;
+      self.fetch = (url, opts) => {
+        if (String(url).includes('web3forms.com')) {
+          self.__reports.push(JSON.parse(opts.body));
+          return Promise.resolve(new Response(JSON.stringify({ success: true }), { status: 200 }));
+        }
+        return real(url, opts);
+      };
+    })()""")
+    sp.evaluate("document.getElementById('requestFeatureSettings').click()")
+    time.sleep(0.2)
+    check(sp.evaluate("document.getElementById('reportTitle').textContent") == "Request a feature",
+          "Request a feature opens the same compose box, correctly titled")
+    sp.evaluate("document.getElementById('reportBody').value = 'A dark mode toggle in the toolbar.'")
+    sp.evaluate("document.getElementById('reportSend').click()")
+    time.sleep(0.5)
+    reports = json.loads(sw.evaluate("JSON.stringify(self.__reports)"))
+    check(len(reports) == 1 and "feature request" in reports[0].get("subject", "")
+          and "dark mode toggle" in reports[0].get("message", ""),
+          f"and posts the real message ({reports})")
 sw.evaluate(f"chrome.tabs.remove({settings_href}).catch(()=>0)")
 
 sw.evaluate("chrome.storage.local.remove('reviewPrompt')")
