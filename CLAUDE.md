@@ -298,6 +298,14 @@ what `optional` means here. `required` stays `["none"]`. Adding a webhook
 payload field beyond metadata, or a new feature that reaches the network at
 all, means revisiting this — it is very easy for it to go quietly stale.
 
+The key itself only exists from Firefox 140 (142 on Android) — declaring it
+while `strict_min_version` claims support for anything earlier is a real
+inconsistency, not a formality: AMO's validator flags it, and it appears to
+be why the "Firefox for Android" compatibility checkbox came back unselectable
+on submission before this was caught. `gecko.strict_min_version` is `140.0`
+and `gecko_android.strict_min_version` is `142.0` because of this, not an
+arbitrary choice of "recent enough."
+
 ## Conventions
 
 - No frameworks, no bundler. Plain ES2022, `'use strict'`.
