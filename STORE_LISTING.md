@@ -1,4 +1,4 @@
-# Chrome Web Store listing — Loop 5.1.0
+# Chrome Web Store listing — Loop 5.2.0
 
 Store item id: `ainlihomgljcihhkphdidkmnimmlgcfd` — issued by the store, and
 deliberately different from the local dev id `ocdgenlcgjdclhjngnbiifnfehcdcakd`,
@@ -8,8 +8,18 @@ Privacy policy: <https://jashuvo.github.io/loop-extension/privacy.html>
 (source at `privacy.html`, served by GitHub Pages from `main`).
 
 Everything below is ready to paste into the Developer Dashboard. Upload
-`dist/loop-5.1.0.zip` (the signing key is stripped from that build on purpose —
+`dist/loop-5.2.0.zip` (the signing key is stripped from that build on purpose —
 the store issues its own extension id).
+
+**What's new in 5.2.0** — paste into the dashboard's release notes field:
+```
+- Delay the first reload without changing the interval that follows it
+- XPath joins text, regex and CSS selector as a fourth way to match
+- Click on match can now click the element the keyword was found in, not just a fixed point
+- Instant detection (experimental): react to a page changing itself, without waiting for the next reload
+- Settings can now sync across your signed-in Chrome devices — off by default, no Loop account
+- The Tabs panel shows time to next reload per job
+```
 
 Screenshots are in `store-assets/`, all 1280×800 PNG, which is what the store
 wants. Five is the maximum; four are supplied.
@@ -48,6 +58,7 @@ Loop reloads a tab on a schedule, clicks inside it with genuine mouse input, and
 
 RELOAD
 • Fixed, random or custom h:m:s intervals, with optional jitter so the timing is not machine-perfect
+• Delay the first reload without changing the interval every reload after it uses
 • Hard refresh that bypasses the cache
 • Stop after a number of reloads, after a duration, or at a set date and time
 • Keep your scroll position across reloads instead of being thrown back to the top
@@ -56,12 +67,14 @@ RELOAD
 
 WATCH
 • Alert when text appears, when it disappears, or on any change at all
-• Match plain text, a regular expression, or a CSS selector
+• Match plain text, a regular expression, a CSS selector, or XPath
 • Search all page text, only what is visibly rendered, or the raw HTML
 • Restrict the search to one region of the page
 • The check runs immediately before each reload, so the alert and the highlight arrive while the page they refer to is still on screen — not after it has been replaced
+• Instant detection (experimental) can react the moment the page changes on its own, instead of waiting for the next reload
 • Matches are highlighted in the page and scrolled into view if they are off screen
 • Alerts are edge-triggered: one alert per change, not one per scan
+• Click on match can target the element the keyword was actually found in, not just a fixed point
 
 TELL ME
 • Desktop notification, tone, tab focus, and a mark drawn on the match
@@ -87,9 +100,12 @@ cannot be suppressed, and it appears only when clicking is switched on.
 PRIVACY
 Loop sends no analytics and has no account. Page contents are never transmitted
 anywhere. If you configure a webhook, only metadata is posted: the matched
-keyword, the match type, the page URL and title, and a timestamp. Everything
-else — your settings, per-site profiles and any audio you add — stays on your
-own machine in local extension storage.
+keyword, the match type, the page URL and title, and a timestamp. Everything —
+your settings, per-site profiles and any audio you add — stays on your own
+machine in local extension storage, unless you turn on the optional "Sync
+settings across devices" switch in Settings, which uses your browser's own
+sign-in sync to carry your global settings (not page contents, not per-site
+profiles) to your other signed-in devices.
 ```
 
 ---
@@ -105,7 +121,7 @@ for user-specified text, notifying the user when that text appears or changes.
 
 **Permission justifications**
 
-These are the seven in `manifest.json` plus host permissions — no more, no less.
+These are the eight in `manifest.json` plus host permissions — no more, no less.
 
 `debugger`
 ```
@@ -133,7 +149,20 @@ crosshair used to pick a click target. Results stay on the device.
 `storage`
 ```
 Stores the user's settings, per-site profiles and any custom alert sounds
-locally. Nothing is synced or transmitted.
+locally. Nothing is synced or transmitted unless the user explicitly turns on
+"Sync settings across devices" in Settings — off by default — which uses
+chrome.storage.sync (the browser's own sign-in sync, not a Loop server or
+account) to carry only the global settings object between the user's own
+signed-in devices. Per-site profiles, alert history and any custom sounds are
+never synced.
+```
+
+`power`
+```
+Keeps the system from sleeping while a job the user opted into "Keep system
+awake" for is running and unpaused, so a scheduled reload or watch is not
+interrupted by the machine going to sleep. Released the instant no such job
+is running.
 ```
 
 `alarms`
@@ -170,7 +199,7 @@ act on any other tab.
 
 ## Before you submit
 
-- [ ] Upload `dist/loop-5.1.0.zip`
+- [ ] Upload `dist/loop-5.2.0.zip`
 - [ ] Add the four screenshots from `store-assets/`
 - [ ] 128×128 store icon — `icons/icon128.png`
 - [ ] Privacy policy URL: `https://jashuvo.github.io/loop-extension/privacy.html`
@@ -178,3 +207,6 @@ act on any other tab.
       from the root.
 - [ ] Expect the `debugger` permission to draw review attention. The
       justification above is the honest one; do not soften it.
+- [ ] If this is the first submission carrying `power`, expect it to draw a
+      question too — same rule: the justification above is accurate, keep it.
+- [ ] Paste the "What's new in 5.2.0" block above into the release notes field.

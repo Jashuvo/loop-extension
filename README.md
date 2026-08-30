@@ -161,7 +161,7 @@ than showing a blank string.
 pip install websocket-client && python3 test/run_tests.py
 ```
 
-478 checks against a real Chrome. The suite launches a throwaway browser
+529 checks against a real Chrome. The suite launches a throwaway browser
 profile, side-loads the extension, and asserts on what the page and the HTTP
 server actually observed — not on internal state alone. Your normal Chrome
 profile is never touched, and the test browser is killed on exit.

@@ -73,6 +73,18 @@ Don't re-derive these. They cost real debugging time to establish.
   measures — ask the *element* via `checkVisibility()` plus a non-zero rect. The
   mark is our own overlay on `documentElement`: styling the page's element loses
   it to the next React render, measured at under 600ms of a 5s lifetime.
+- **`locateMatchPoint()` duplicates `highlightMatch()`'s locator instead of
+  sharing it, on purpose.** `chrome.scripting.executeScript`'s `func` is
+  serialized to a string and re-run standalone in the page — it cannot close
+  over or call another background.js function, injected or not. Two injected
+  functions that need the same "prefer the on-screen occurrence" rule keep two
+  copies of it; changing the rule means changing it in both.
+- **`startDelay` only ever governs the call to `scheduleReload()` made
+  directly from `startJob()`.** It is not a property of the schedule itself —
+  every reload after the first is scheduled from inside `scheduleReload`'s own
+  `setTimeout` with no explicit delay, which is what makes it fall through to
+  the normal `reloadDelay(cfg)` on its own. Do not thread `startDelay` through
+  `applyConfig()` or a resume path; those are not "the first reload."
 - **`onDetect` must halt the job before `fireAlert` does its work,** not after.
   The notification, the sound (which may have to create the offscreen document)
   and the webhooks all take real time, and the countdown keeps running through
@@ -99,6 +111,26 @@ Don't re-derive these. They cost real debugging time to establish.
 - **The cycle you start in is the baseline.** Re-arm only once `job.reloads > 0`,
   or a keyword already present alerts on the first pass and defeats
   `alertOnFirstScan: false`.
+- **`instantDetection`'s `MutationObserver` is not the polling bug reborn, but
+  only because of two specific guards.** A raw observer has the identical
+  blind spot polling did — it cannot tell the user's own click from the page
+  changing itself — so `watchDom()` drops any mutation within `SUPPRESS_MS` of
+  a click/keydown/wheel/input, and ignores mutations under Loop's own
+  `__mcr_*` overlays outright. That second guard is not optional: the visual
+  timer repaints every 250ms and the match highlight re-measures on the same
+  cadence, and without excluding them "instant detection" is a quarter-second
+  poll of nothing. Both guards live in the page-side injected function, not in
+  background.js, because the decision has to be made before a message is even
+  sent.
+- **Every `runMonitor()` call site shares one mutex (`beginScan`/`endScan`),
+  not just the cycle scan.** `instantDetection` can land at genuinely
+  arbitrary times — including mid-flight of the cycle scan, which clears
+  `job.lastCondition` synchronously before its own `await` specifically so a
+  second scan can't land in that gap (see the note above this one). Once
+  `instantDetection` existed, that second scan became a real possibility
+  instead of a hypothetical. A scan that loses the mutex race is simply
+  skipped, not queued or retried — the next trigger (reload, sweep, or another
+  mutation) catches up.
 - **`chrome.tabs.onUpdated` cannot see a `pushState` to the same URL.** The
   history patch in `watchRoutes()` can. It must go in `world: 'MAIN'` — a
   `<script>` tag appended from the isolated world is blocked by any page CSP,
@@ -170,7 +202,7 @@ Don't re-derive these. They cost real debugging time to establish.
 | `picker.js` | Injected crosshair for picking coordinates or a selector |
 | `offscreen.*` | Alert tone synthesis |
 | `settings.*` | Settings page — global prefs, autostart list, webhooks, hotkeys |
-| `test/run_tests.py` | 478 checks against a real Chrome over CDP |
+| `test/run_tests.py` | 529 checks against a real Chrome over CDP |
 | `test/gap_sweep.py` | Flags boundaries between different kinds of block |
 | `test/run_tntdash.py` | 32 live checks against tntdash.one (needs network) |
 
@@ -179,7 +211,25 @@ The header menu writes **prefs**; everything in the panels writes the **profile*
 seg/input wiring for exactly that reason — mixing them saved UI cosmetics into
 every site profile.
 
-Two layers of state: **prefs** (global, `storage.local.settings`, mirrored as `PREF_DEFAULTS` in background.js and `DEFAULTS` in options.js — keep them in step) and **profiles** (per origin, seeded from prefs only when a site has none).
+Two layers of state: **prefs** (global, `storage.local.settings`, mirrored as `PREF_DEFAULTS` in background.js and `DEFAULTS` in settings.js — keep them in step) and **profiles** (per origin, seeded from prefs only when a site has none).
+
+**`syncSettings` only ever syncs prefs, never profiles.** Sync pushes are
+debounced 800ms so a burst of popup edits — applied on every keystroke —
+coalesces into one `chrome.storage.sync.set()` instead of one per keystroke,
+and so the write's own echo (see next point) lands after `prefs` has already
+settled rather than racing a change made in between. Threading profiles
+through the same mechanism was considered and rejected: they are numerous,
+can individually be large, and `chrome.storage.sync` caps a single item at
+8KB and the whole store at ~100KB — real limits `settings` alone can already
+brush up against for a user with a long `autoStartUrls`/`webhooks` list.
+**A `chrome.storage.sync.set()` echoes back through `chrome.storage.onChanged`
+on the same device that wrote it.** Without the identity check in the `area
+=== 'sync'` branch, that echo re-triggers the local write, which re-triggers
+another sync push, forever. The check works because `prefs` has already been
+updated to the exact value being echoed by the time it arrives — a *stale*
+echo (a rapid edit landing in between) would legitimately differ and is
+allowed through, which is what stops the debounce above from being redundant
+with this guard rather than complementary to it.
 
 One job per tab, keyed by `tabId` in the `jobs` Map. Config is normalised
 through `normalise()` — add new settings to `DEFAULTS` and clamp them there.
