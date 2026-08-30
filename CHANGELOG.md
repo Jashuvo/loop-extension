@@ -3,6 +3,21 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 5.1.9
+
+Fixed
+- **The Tabs panel froze its reload/click/match counts and paused state the
+  moment you opened it.** Its 500ms auto-refresh checked
+  `.navb.on` for the active panel — a class that does not exist anywhere in
+  the markup (`.tab.on` is the real one) — so the refresh silently matched
+  nothing and the list only ever updated on the next manual action (pause,
+  stop) or by leaving the panel and coming back. Fixing that selector then
+  surfaced a second bug it had been masking: the panel rebuilds its whole job
+  list from scratch on every tick, which snapped a job's expanded detail row
+  shut again about half a second after opening it. Expanded rows are now
+  tracked separately from the DOM so a rebuild restores them instead of
+  discarding them.
+
 ## 5.1.8
 
 Added

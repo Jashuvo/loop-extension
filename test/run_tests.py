@@ -2549,6 +2549,27 @@ if check(pop is not None, "popup available to send from"):
     text = pop.evaluate("document.querySelector('.jobdetail').innerText")
     check("91s" in text, f"expanding shows this job's own interval ({text!r})")
 
+    # loadTabs() rebuilds the whole list from scratch on every 500ms refresh
+    # tick while this panel is open — a stale '.navb.on' selector once made
+    # that tick a no-op, which silently froze reload/click/match counts, and
+    # fixing that then exposed loadTabs() snapping every expanded detail row
+    # shut on its very next rebuild. Both need one check that actually spans
+    # a tick, not one taken right after the click.
+    time.sleep(0.8)
+    hidden_after_tick = pop.evaluate("document.querySelector('.jobdetail').classList.contains('hidden')")
+    check(hidden_after_tick is False,
+          "expanded detail survives the panel's next auto-refresh tick")
+
+    # Bump the counter directly rather than waiting out the 91s interval —
+    # this suite only cares whether the panel's own 500ms tick picks up a
+    # change without the user leaving and re-entering it.
+    before = job_status()["reloads"]
+    sw.evaluate(f"jobs.get({tab_id}).reloads += 5; 'ok'")
+    time.sleep(0.8)
+    live_text = pop.evaluate("document.querySelector('.jobwrap .t2').textContent")
+    check(f"{before + 5} reload" in live_text,
+          f"Tabs panel counts update live, not just on re-entry ({live_text!r})")
+
     # mailto: was tried first and dropped — it depends on the reporter having
     # a default mail app configured, which fails silently. Report a bug now
     # opens a compose box in the popup and posts through background.js's

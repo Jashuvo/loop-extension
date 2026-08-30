@@ -371,7 +371,7 @@ function paint(st) {
 async function refresh() {
   const res = await send({ type: 'status' });
   if (res?.ok) paint(res.data);
-  const panel = document.querySelector('.navb.on')?.dataset.panel;
+  const panel = document.querySelector('.tab.on')?.dataset.panel;
   if (panel === 'tabs') loadTabs();
 }
 
@@ -454,6 +454,13 @@ function row(t1, t2, mono) {
   return d;
 }
 
+// loadTabs() rebuilds the whole list from scratch every 500ms while the Tabs
+// panel is open (see refresh()), so a job's expanded detail row has to be
+// remembered here rather than on the element itself — the element is thrown
+// away and recreated before the next tick, which silently snapped every
+// expanded row shut half a second after opening it.
+const expandedJobs = new Set();
+
 async function loadTabs() {
   const jr = await send({ type: 'listJobs' });
   const box = $('jobList');
@@ -465,14 +472,18 @@ async function loadTabs() {
       `${plural(j.reloads, 'reload')} · ${plural(j.clicks, 'click')} · `
       + `${plural(j.matches, 'match')}${j.paused ? ` · ${t('popupPausedLower', 'paused')}` : ''}`);
     const detail = jobDetail(j);
+    const isOpen = expandedJobs.has(j.tabId);
+    detail.classList.toggle('hidden', !isOpen);
     // Declared before mini() so the handler can update its own label — mini()
     // wires the click listener at creation time, before this exists otherwise.
     let chevBtn;
-    chevBtn = mini('▾', t('popupShowSettings', 'Show settings'), '', () => {
-      const open = detail.classList.toggle('hidden') === false;
-      chevBtn.textContent = open ? '▴' : '▾';
-      chevBtn.title = open ? t('popupHideSettings', 'Hide settings') : t('popupShowSettings', 'Show settings');
-    });
+    chevBtn = mini(isOpen ? '▴' : '▾',
+      isOpen ? t('popupHideSettings', 'Hide settings') : t('popupShowSettings', 'Show settings'), '', () => {
+        const open = detail.classList.toggle('hidden') === false;
+        if (open) expandedJobs.add(j.tabId); else expandedJobs.delete(j.tabId);
+        chevBtn.textContent = open ? '▴' : '▾';
+        chevBtn.title = open ? t('popupHideSettings', 'Hide settings') : t('popupShowSettings', 'Show settings');
+      });
     d.appendChild(chevBtn);
     d.appendChild(mini(j.paused ? '▶' : '❙❙', j.paused ? t('commonResume', 'Resume') : t('commonPause', 'Pause'), '', async () => {
       await chrome.runtime.sendMessage({ type: j.paused ? 'resume' : 'pause', tabId: j.tabId });
