@@ -17,11 +17,13 @@ submits the login form.
 """
 import json, os, shutil, sys, tempfile, time
 
+sys.dont_write_bytecode = True  # see run_tests.py: __pycache__ breaks loadUnpacked
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cdp import Browser, WsTarget, find_target  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXT = os.path.dirname(HERE)
+shutil.rmtree(os.path.join(EXT, "__pycache__"), ignore_errors=True)
 PORT = 9344
 SITE = "https://tntdash.one/"
 LOGIN = "https://tntdash.one/login"

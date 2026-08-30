@@ -11,14 +11,22 @@ worker, and asserts against what the page and the HTTP server actually saw.
 
 Nothing here touches your normal Chrome profile.
 """
-import base64, json, os, re, shutil, sys, tempfile, time, urllib.request
+import base64, atexit, json, os, re, shutil, sys, tempfile, time, urllib.request
 
+sys.dont_write_bytecode = True  # __pycache__ in the extension root makes
+                                # Extensions.loadUnpacked fail: filenames
+                                # starting with "_" are reserved by Chrome.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cdp import Browser, WsTarget, find_target, targets  # noqa: E402
 import server as fixture_server  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXT = os.path.dirname(HERE)
+
+# A previous run (or run_tntdash / gap_sweep, which import these modules
+# without the guard) may have left one behind — Chrome refuses to load the
+# extension while it exists.
+shutil.rmtree(os.path.join(EXT, "__pycache__"), ignore_errors=True)
 PORT = 9333
 HTTP_PORT = 8765
 SITE = f"http://127.0.0.1:{HTTP_PORT}/"
@@ -60,22 +68,73 @@ suite("bootstrap")
 br = Browser([
     f"--user-data-dir={PROFILE}",
     "--enable-unsafe-extension-debugging",
+    # An occluded test window gets backgrounded by Chrome like any other:
+    # renderers throttle, input events stall, and suites 3-4 fail for reasons
+    # that have nothing to do with the extension.
+    "--disable-backgrounding-occluded-windows",
+    "--disable-renderer-backgrounding",
+    "--disable-background-timer-throttling",
     "--no-first-run", "--no-default-browser-check", "--disable-sync",
     "--window-size=1200,900",
     SITE,
 ], PORT)
+atexit.register(br.kill)  # a crash mid-suite must not strand the browser
 info(br.send("Browser.getVersion")["product"])
 
 ext_id = br.send("Extensions.loadUnpacked", {"path": EXT})["id"]
 check(bool(ext_id), f"extension side-loaded ({ext_id})")
 
-sw_t = find_target(PORT, lambda t: t["type"] == "service_worker" and ext_id in t["url"], 20)
-if not check(bool(sw_t), "service worker started"):
-    br.kill(); sys.exit(1)
+# `sw` is reassigned by reacquire_worker() when Chrome evicts the worker and a
+# fresh one takes its place — the extension restores its jobs from session
+# storage (suite 12 proves it), so a dead socket here means "re-find and carry
+# on", not "the extension broke".
+sw = None
 
-sw = WsTarget(sw_t["webSocketDebuggerUrl"])
-sw.send("Runtime.enable")
-sw.send("Log.enable")
+
+def reacquire_worker(label="service worker"):
+    global sw
+    t = find_target(PORT, lambda t: t["type"] == "service_worker"
+                    and ext_id in t["url"], 30)
+    if not t:
+        raise RuntimeError(f"{label} did not come back after eviction")
+    old = sw
+    sw = WsTarget(t["webSocketDebuggerUrl"])
+    sw.send("Runtime.enable")
+    sw.send("Log.enable")
+    sw._orig_evaluate = sw.evaluate  # the plain WsTarget.evaluate
+    sw.evaluate = _reconnecting_evaluate
+    if old is not None:
+        try:
+            old.close()
+        except Exception:
+            pass
+    info(f"attached to {label} ({t['url']})")
+
+
+def _reconnecting_evaluate(expr, await_promise=True):
+    """WsTarget.evaluate that survives the worker being evicted mid-suite.
+
+    A dead socket is that eviction, and the replacement worker restores running
+    jobs from session storage — so retry on the fresh target rather than fail.
+    Only socket-level failures reconnect; a CDP error response is a real bug
+    and re-raises."""
+    global sw
+    for attempt in range(3):
+        try:
+            return sw._orig_evaluate(expr, await_promise)
+        except Exception as e:
+            msg = f"{type(e).__name__}: {e}".lower()
+            dead = ("closed" in msg or "reset" in msg or "refused" in msg
+                    or "unavailable" in msg or "timed out" in msg
+                    or "timeout" in msg)
+            if not dead or attempt >= 2:
+                raise
+            time.sleep(1 + attempt)
+            reacquire_worker()
+    raise RuntimeError("service worker unreachable after several reconnections")
+
+
+reacquire_worker()
 sw.drain(0.5)
 
 
@@ -528,6 +587,9 @@ s = stats()
 stop()
 info(f"clicks={s['clicks']} hovers={s['hovers']} last={s['last']}")
 check(s["clicks"] >= 3, f"fired on schedule ({s['clicks']} clicks in 5s at 1s)")
+if not check(s["last"] is not None, "at least one click event reached the page"):
+    sys.exit(1)  # every assertion below reads s["last"]; without one they
+                 # crash the harness instead of reporting the real failure
 check(s["last"]["isTrusted"] is True, "events are trusted (isTrusted: true)")
 check(s["last"]["pointerType"] == "mouse", "events report pointerType 'mouse'")
 check(s["last"]["button"] == 0, "left button")
@@ -933,10 +995,12 @@ r = scan(keywords=["#status"], matchType="selector")
 check(r.get("hits") == ["#status"], "selector match type finds the element")
 
 r = scan(keywords=["("], matchType="regex")
-check("Invalid regex" in str(r.get("error")), f"bad regex reports cleanly: {r.get('error')}")
+# scanPage runs in the page and can only return stable codes; the worker's
+# scanErrorMessage() turns them into text, and suite 16 covers that path.
+check(r.get("error") == "invalid-regex", f"bad regex reports cleanly: {r.get('error')}")
 
 r = scan(keywords=["x"], scope="#nope")
-check("Monitor area not found" in str(r.get("error")),
+check(r.get("error") == "no-area",
       f"missing scope reports cleanly: {r.get('error')}")
 
 r = scan(keywords=["<span"], source="html")
@@ -1481,8 +1545,9 @@ time.sleep(2.5)
 
 
 def scroll_at():
-    """Read the offset, tolerating a reload swapping the frame underneath."""
-    for _ in range(8):
+    """Read the offset, tolerating a reload swapping the frame underneath and a
+    worker eviction cycling the CDP target; only None if both refuse to settle."""
+    for _ in range(12):
         try:
             return sw.evaluate(
                 "(async()=>{const [r]=await chrome.scripting.executeScript("
@@ -1722,6 +1787,10 @@ info(f"matches {before} -> {after['matches']} after navigating away")
 check(after["matches"] == before,
       f"going to a new page does not fire on text already there ({before} -> {after['matches']})")
 stop()
+# The CH5 profile must not outlive this suite: a later suite reloading the root
+# would otherwise find it (or not) depending on suite order, and 21e1's re-arm
+# assertion assumes a clean slate.
+sw.evaluate(f"chrome.storage.local.remove('profile:{CH5}')")
 sw.evaluate("chrome.storage.local.remove('settings')")
 time.sleep(0.5)
 reset_page()
@@ -1754,6 +1823,10 @@ check(after > before,
       f"navigating to the same URL restarts the countdown ({round(before/1000)}s -> {round(after/1000)}s)")
 check(after > 110000, f"from the top of that URL's interval ({round(after/1000)}s)")
 stop()
+# Remove the root profile this suite saved: if it survives into 21e1, the
+# route change back to "/" adopts it — its monitorEnabled is false, so the
+# watcher is switched off mid-job and the reload there can never re-arm.
+sw.evaluate(f"chrome.storage.local.remove('profile:{SITE.rstrip('/')}/')")
 sw.evaluate("chrome.storage.local.remove('settings')")
 time.sleep(0.5)
 reset_page()
@@ -1795,9 +1868,16 @@ sw.evaluate(f"chrome.tabs.reload({tab_id})")
 time.sleep(4)
 repage()
 set_status("BOOM")
-time.sleep(3)
-check(job_status()["matches"] > first,
-      f"but a real reload does re-arm it ({job_status()['matches']})")
+# Poll rather than check once: mid-suite the reload and the first poll can
+# both run slow, and a single 3s window reads that as a regression.
+deadline = time.time() + 12
+rearmed = False
+while time.time() < deadline:
+    time.sleep(1)
+    if job_status()["matches"] > first:
+        rearmed = True
+        break
+check(rearmed, f"but a real reload does re-arm it ({job_status()['matches']})")
 stop()
 reset_page()
 

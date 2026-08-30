@@ -3,8 +3,10 @@
 it with no separation."""
 import json, os, shutil, sys, tempfile, time
 EXT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.dont_write_bytecode = True  # see run_tests.py: __pycache__ breaks loadUnpacked
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cdp import Browser, WsTarget, find_target  # noqa
+shutil.rmtree(os.path.join(EXT, "__pycache__"), ignore_errors=True)
 PORT = 9466
 PROFILE = os.path.join(tempfile.gettempdir(), "mcr-gaps-profile")
 shutil.rmtree(PROFILE, ignore_errors=True)
