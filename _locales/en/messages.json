@@ -1,0 +1,34 @@
+{
+  "extName": {
+    "message": "Auto Refresh, Click & Page Monitor — Loop",
+    "description": "Extension name shown in the Chrome Web Store and chrome://extensions."
+  },
+  "extDescription": {
+    "message": "Auto-refresh tabs, click with real mouse input, and get alerted the moment a page shows the text you're waiting for.",
+    "description": "Extension description shown in the Chrome Web Store and chrome://extensions."
+  },
+  "extNameFirefox": {
+    "message": "Auto Refresh & Page Monitor — Loop",
+    "description": "Extension name for the Firefox build, which has no click automation."
+  },
+  "extDescriptionFirefox": {
+    "message": "Auto-refresh tabs and get alerted the moment a page shows the text you're waiting for.",
+    "description": "Extension description for the Firefox build, which has no click automation."
+  },
+  "extActionTitle": {
+    "message": "Mouse Clicker & Tab Reloader",
+    "description": "Tooltip shown when hovering the toolbar icon."
+  },
+  "cmdToggleJob": {
+    "message": "Start or stop on the current tab",
+    "description": "Keyboard shortcut description, shown in the browser's shortcut manager."
+  },
+  "cmdPauseJob": {
+    "message": "Pause or resume the current tab",
+    "description": "Keyboard shortcut description, shown in the browser's shortcut manager."
+  },
+  "cmdSilenceAlerts": {
+    "message": "Silence alerts",
+    "description": "Keyboard shortcut description, shown in the browser's shortcut manager."
+  }
+}

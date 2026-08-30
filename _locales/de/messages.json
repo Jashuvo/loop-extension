@@ -1,0 +1,1514 @@
+{
+  "bgAlertSoundError": {
+    "message": "Alarmton: {msg}"
+  },
+  "bgErrClickingDisabled": {
+    "message": "In dieser Version ist Klicken deaktiviert (keine Debugger-Berechtigung)."
+  },
+  "bgErrCouldNotAttachDebugger": {
+    "message": "Debugger konnte nicht verbunden werden: {msg}"
+  },
+  "bgErrCouldNotLocateElement": {
+    "message": "Element konnte nicht gefunden werden"
+  },
+  "bgErrCouldNotPlayAlert": {
+    "message": "Alarm konnte nicht abgespielt werden"
+  },
+  "bgErrCustomSoundGone": {
+    "message": "Dieser eigene Ton ist nicht mehr gespeichert"
+  },
+  "bgErrElementNoSize": {
+    "message": "Element hat keine Größe"
+  },
+  "bgErrEnableSomething": {
+    "message": "Aktiviere automatisches Neuladen, Auto-Klick oder die Seitenüberwachung."
+  },
+  "bgErrInternalPage": {
+    "message": "Chrome blockiert Automatisierung auf internen Seiten. Öffne eine normale http(s)-Seite."
+  },
+  "bgErrInvalidRegexKw": {
+    "message": "Ungültiger regulärer Ausdruck: {kw}"
+  },
+  "bgErrInvalidSelector": {
+    "message": "Ungültiger Selektor"
+  },
+  "bgErrInvalidSelectorKw": {
+    "message": "Ungültiger Selektor: {kw}"
+  },
+  "bgErrMonitorAreaNotFound": {
+    "message": "Überwachungsbereich nicht gefunden: {scope}"
+  },
+  "bgErrMonitorUnreadable": {
+    "message": "Die Überwachung konnte die Seite nicht lesen"
+  },
+  "bgErrNoAudioApi": {
+    "message": "Dieser Browser hat keine Audio-Wiedergabe-API für Alarmtöne."
+  },
+  "bgErrNoWebhookUrl": {
+    "message": "Keine Webhook-URL festgelegt"
+  },
+  "bgErrPickSoundUrl": {
+    "message": "Wähle zuerst eine URL für eine Sounddatei"
+  },
+  "bgErrSelectorNoMatch": {
+    "message": "Der Selektor hat nichts gefunden"
+  },
+  "bgErrUnknownMessage": {
+    "message": "Unbekannte Nachricht: {type}"
+  },
+  "bgErrWeb3FormsHttp": {
+    "message": "Web3Forms antwortete mit HTTP {status}"
+  },
+  "bgNotifyCaptchaDetected": {
+    "message": "Captcha erkannt"
+  },
+  "bgNotifyErrorPageDetected": {
+    "message": "Fehlerseite erkannt"
+  },
+  "bgNotifyMatch": {
+    "message": "Treffer: {list}"
+  },
+  "bgNotifyOnHost": {
+    "message": "auf {host}"
+  },
+  "bgNotifyPageChanged": {
+    "message": "Seite hat sich geändert"
+  },
+  "bgNotifyWatchedPageTriggered": {
+    "message": "Überwachte Seite hat ausgelöst"
+  },
+  "bgReasonCountdownFinished": {
+    "message": "Countdown abgelaufen"
+  },
+  "bgReasonDebuggerDetached": {
+    "message": "Debugger getrennt ({reason}) — Klicken gestoppt"
+  },
+  "bgReasonMatched": {
+    "message": "„{match}“ gefunden — gestoppt"
+  },
+  "bgReasonOutsideSchedule": {
+    "message": "Außerhalb des geplanten Zeitfensters"
+  },
+  "bgReasonStoppedAfterReloads": {
+    "message": "Gestoppt nach {n} Neuladevorgängen"
+  },
+  "bgReasonStoppedAll": {
+    "message": "Alle gestoppt"
+  },
+  "bgReasonStoppedByShortcut": {
+    "message": "Per Tastenkürzel gestoppt"
+  },
+  "bgReasonStoppedInteraction": {
+    "message": "Gestoppt — du hast begonnen, die Seite zu nutzen"
+  },
+  "bgReasonStoppedManually": {
+    "message": "Manuell gestoppt"
+  },
+  "bgReasonTabClosed": {
+    "message": "Tab geschlossen"
+  },
+  "bgWebhookFailed": {
+    "message": "Webhook „{name}“ fehlgeschlagen: {msg}"
+  },
+  "cmdPauseJob": {
+    "message": "Aktuellen Tab pausieren oder fortsetzen"
+  },
+  "cmdSilenceAlerts": {
+    "message": "Alarme stummschalten"
+  },
+  "cmdToggleJob": {
+    "message": "Auf dem aktuellen Tab starten oder stoppen"
+  },
+  "commonAdd": {
+    "message": "Hinzufügen"
+  },
+  "commonAllText": {
+    "message": "Gesamter Text"
+  },
+  "commonAnyChange": {
+    "message": "Jede Änderung"
+  },
+  "commonCancel": {
+    "message": "Abbrechen"
+  },
+  "commonClearAll": {
+    "message": "alle löschen"
+  },
+  "commonClearAll2": {
+    "message": "Alle löschen"
+  },
+  "commonCompact": {
+    "message": "Kompakt"
+  },
+  "commonDark": {
+    "message": "Dunkel"
+  },
+  "commonDismiss": {
+    "message": "Verwerfen"
+  },
+  "commonDuration": {
+    "message": "Dauer"
+  },
+  "commonFor": {
+    "message": "Für"
+  },
+  "commonFor2": {
+    "message": "Für"
+  },
+  "commonFound": {
+    "message": "Erscheint"
+  },
+  "commonHours": {
+    "message": "Stunden"
+  },
+  "commonHrs": {
+    "message": "Std"
+  },
+  "commonHtml": {
+    "message": "HTML"
+  },
+  "commonInterval": {
+    "message": "Intervall"
+  },
+  "commonLight": {
+    "message": "Hell"
+  },
+  "commonLost": {
+    "message": "Verschwindet"
+  },
+  "commonMin": {
+    "message": "Min"
+  },
+  "commonNothing": {
+    "message": "Nichts"
+  },
+  "commonOff": {
+    "message": "Aus"
+  },
+  "commonOn": {
+    "message": "aktiv"
+  },
+  "commonOnce": {
+    "message": "Einmal"
+  },
+  "commonPause": {
+    "message": "Pause"
+  },
+  "commonPick": {
+    "message": "Auswählen…"
+  },
+  "commonPick2": {
+    "message": "Auswählen…"
+  },
+  "commonPlay": {
+    "message": "Abspielen"
+  },
+  "commonRegex": {
+    "message": "Regex"
+  },
+  "commonRemove": {
+    "message": "Entfernen"
+  },
+  "commonReset": {
+    "message": "Zurücksetzen"
+  },
+  "commonRestart": {
+    "message": "Neu starten"
+  },
+  "commonResume": {
+    "message": "Fortsetzen"
+  },
+  "commonSec": {
+    "message": "s"
+  },
+  "commonSeconds": {
+    "message": "Sekunden"
+  },
+  "commonSeconds2": {
+    "message": "Sekunden"
+  },
+  "commonSelector": {
+    "message": "Selektor"
+  },
+  "commonSend": {
+    "message": "Senden"
+  },
+  "commonStop": {
+    "message": "Stopp"
+  },
+  "commonText": {
+    "message": "Text"
+  },
+  "commonUntilDismissed": {
+    "message": "Bis geschlossen"
+  },
+  "commonVisible": {
+    "message": "Sichtbar"
+  },
+  "extActionTitle": {
+    "message": "Maus-Klicker & Tab-Neulader"
+  },
+  "extDescription": {
+    "message": "Lädt Tabs automatisch neu, klickt mit echter Mauseingabe und benachrichtigt dich, sobald eine Seite den erwarteten Text zeigt."
+  },
+  "extDescriptionFirefox": {
+    "message": "Lädt Tabs automatisch neu und benachrichtigt dich, sobald eine Seite den erwarteten Text zeigt."
+  },
+  "extName": {
+    "message": "Automatisches Neuladen, Klicken & Seitenüberwachung — Loop"
+  },
+  "extNameFirefox": {
+    "message": "Automatisches Neuladen & Seitenüberwachung — Loop"
+  },
+  "popupActionOnDetection": {
+    "message": "Aktion bei Erkennung"
+  },
+  "popupAddAnother": {
+    "message": "Weiteren hinzufügen…"
+  },
+  "popupAddYourOwn": {
+    "message": "Eigenen hinzufügen…"
+  },
+  "popupAfterEachLoad": {
+    "message": "Nach jedem Laden"
+  },
+  "popupAlarmCaptcha": {
+    "message": "Alarm bei Captcha"
+  },
+  "popupAlarmCaptchaNote": {
+    "message": "Benachrichtigt bei einer Sicherheitsabfrage"
+  },
+  "popupAlarmError": {
+    "message": "Alarm bei Fehlerseite"
+  },
+  "popupAlarmErrorNote": {
+    "message": "Benachrichtigt bei 4xx/5xx oder nicht erreichbarer Seite"
+  },
+  "popupAlertOnFirstScan": {
+    "message": "Beim ersten Scan benachrichtigen"
+  },
+  "popupAlertOnFirstScanNote": {
+    "message": "Meldet ein bereits vorhandenes Stichwort, ohne auf ein Neuladen zu warten"
+  },
+  "popupAlertSettings": {
+    "message": "Alarmeinstellungen"
+  },
+  "popupAlerts": {
+    "message": "Alarme"
+  },
+  "popupAlertsSilenced": {
+    "message": "Alarme stummgeschaltet."
+  },
+  "popupAlreadyOnPage": {
+    "message": "Dein Stichwort steht bereits auf dieser Seite, es gibt also nichts Neues zu melden. Du wirst benachrichtigt, sobald es nach einem Neuladen erneut auftaucht."
+  },
+  "popupAppearance": {
+    "message": "Erscheinungsbild"
+  },
+  "popupArea": {
+    "message": "Bereich"
+  },
+  "popupAutoClickTargets": {
+    "message": "Auto-Klick-Ziele"
+  },
+  "popupAutoClickTargetsNote": {
+    "message": "Echte, vertrauenswürdige Mauseingabe"
+  },
+  "popupAutoReload": {
+    "message": "Automatisches Neuladen"
+  },
+  "popupAutoReloadNote": {
+    "message": "Lädt diesen Tab im festgelegten Intervall neu"
+  },
+  "popupAutoStartNoteX": {
+    "message": "Startet von selbst, sobald {path} geöffnet wird"
+  },
+  "popupAutostartOnRunning": {
+    "message": "Autostart aktiviert — läuft jetzt."
+  },
+  "popupAutostartRemoved": {
+    "message": "Autostart für diese Seite entfernt."
+  },
+  "popupAutostartSavedNotStarted": {
+    "message": "Autostart gespeichert, aber dieser Tab konnte nicht starten."
+  },
+  "popupAutostartThisPage": {
+    "message": "Diese Seite automatisch starten"
+  },
+  "popupBottomLeft": {
+    "message": "Unten links"
+  },
+  "popupBottomRight": {
+    "message": "Unten rechts"
+  },
+  "popupBuyCoffee": {
+    "message": "☕ Spendier mir einen Kaffee"
+  },
+  "popupCaseSensitive": {
+    "message": "Groß-/Kleinschreibung beachten"
+  },
+  "popupCaseSensitiveNote": {
+    "message": "Groß- und Kleinschreibung müssen genau übereinstimmen"
+  },
+  "popupCentre": {
+    "message": "Mitte"
+  },
+  "popupCheckBeforeReload": {
+    "message": "Vor jedem Neuladen prüfen"
+  },
+  "popupCheckBeforeReloadNote": {
+    "message": "Benachrichtigt, solange die Seite noch offen ist, und lädt dann neu"
+  },
+  "popupClickAutomation": {
+    "message": "Klick-Automatisierung"
+  },
+  "popupClickFailed": {
+    "message": "Klick fehlgeschlagen"
+  },
+  "popupClickOnMatch": {
+    "message": "Bei Stichwort-Treffer klicken"
+  },
+  "popupClickOnMatchNote": {
+    "message": "Löst auch aus, wenn die Überwachung anschlägt"
+  },
+  "popupClickSent": {
+    "message": "Klick gesendet."
+  },
+  "popupClickUnavailable": {
+    "message": "Auto-Klick benötigt eine API, die Erweiterungen nur in Chrome (und anderen Chromium-Browsern) zur Verfügung steht — hier nicht verfügbar. Neuladen und Überwachung sind davon nicht betroffen."
+  },
+  "popupClicksLabel": {
+    "message": "Klicks"
+  },
+  "popupCoffee": {
+    "message": "Kaffee"
+  },
+  "popupCoordinates": {
+    "message": "Koordinaten"
+  },
+  "popupCouldNotOpenPicker": {
+    "message": "Auswahlwerkzeug konnte nicht geöffnet werden"
+  },
+  "popupCouldNotPlaySound": {
+    "message": "Ton konnte nicht abgespielt werden"
+  },
+  "popupCouldNotSend": {
+    "message": "Senden fehlgeschlagen — bitte erneut versuchen."
+  },
+  "popupCouldNotStart": {
+    "message": "Start fehlgeschlagen"
+  },
+  "popupCountdownDuration": {
+    "message": "Countdown-Dauer"
+  },
+  "popupCountdownTimer": {
+    "message": "Countdown-Timer"
+  },
+  "popupCountsDownNote": {
+    "message": "Zählt herunter, sobald dieser Tab läuft."
+  },
+  "popupCustom": {
+    "message": "Eigene"
+  },
+  "popupCustomDuration": {
+    "message": "Eigene Dauer"
+  },
+  "popupDateTime": {
+    "message": "Datum & Uhrzeit"
+  },
+  "popupDecrease": {
+    "message": "Verringern"
+  },
+  "popupDensity": {
+    "message": "Dichte"
+  },
+  "popupDensityRoomy": {
+    "message": "Geräumig"
+  },
+  "popupDesktopNotification": {
+    "message": "Desktop-Benachrichtigung"
+  },
+  "popupDesktopNotificationNote": {
+    "message": "Klicken, um zum Tab zu springen"
+  },
+  "popupDetailAfterDur": {
+    "message": "nach {dur}"
+  },
+  "popupDetailAfterEachLoad": {
+    "message": "nach jedem Laden"
+  },
+  "popupDetailAfterReloads": {
+    "message": "nach {n} Neuladevorgängen"
+  },
+  "popupDetailAlertAnyChange": {
+    "message": "bei jeder Änderung benachrichtigen"
+  },
+  "popupDetailAlertIfFound": {
+    "message": "benachrichtigen, wenn gefunden"
+  },
+  "popupDetailAlertIfLost": {
+    "message": "benachrichtigen, wenn verschwunden"
+  },
+  "popupDetailAtSetTime": {
+    "message": "zu einer festen Zeit"
+  },
+  "popupDetailClick": {
+    "message": "Klick"
+  },
+  "popupDetailEveryDur": {
+    "message": "alle {dur}"
+  },
+  "popupDetailEveryRandom": {
+    "message": "alle {min}–{max}s, zufällig"
+  },
+  "popupDetailEverySecs": {
+    "message": "alle {sec}s"
+  },
+  "popupDetailNever": {
+    "message": "nie"
+  },
+  "popupDetailOnlyOnMatch": {
+    "message": "nur bei Treffer"
+  },
+  "popupDetailPage": {
+    "message": "Seite"
+  },
+  "popupDetailReload": {
+    "message": "Neuladen"
+  },
+  "popupDetailStops": {
+    "message": "Stoppt"
+  },
+  "popupDetailWatch": {
+    "message": "Überwachung"
+  },
+  "popupDetectionBehaviour": {
+    "message": "Verhalten bei Erkennung"
+  },
+  "popupEvery": {
+    "message": "Alle"
+  },
+  "popupExtensionSettings": {
+    "message": "Erweiterungseinstellungen"
+  },
+  "popupFeature": {
+    "message": "Funktion"
+  },
+  "popupFixed": {
+    "message": "Fest"
+  },
+  "popupFocusMode": {
+    "message": "Fokusmodus"
+  },
+  "popupFocusTheTab": {
+    "message": "Tab fokussieren"
+  },
+  "popupFocusTheTabNote": {
+    "message": "Holt ihn in den Vordergrund"
+  },
+  "popupFollowIt": {
+    "message": "Ihr folgen"
+  },
+  "popupGlidePointer": {
+    "message": "Zeiger gleiten lassen"
+  },
+  "popupGlidePointerNote": {
+    "message": "Löst Hover-Zustände unterwegs aus"
+  },
+  "popupGoBackFirstUrl": {
+    "message": "Zur ersten URL zurückkehren"
+  },
+  "popupGoToTab": {
+    "message": "Zum Tab springen"
+  },
+  "popupHardRefresh": {
+    "message": "Hartes Neuladen"
+  },
+  "popupHardRefreshNote": {
+    "message": "Umgeht den Cache bei jedem Neuladen"
+  },
+  "popupHideSettings": {
+    "message": "Einstellungen ausblenden"
+  },
+  "popupHowLong": {
+    "message": "Wie lange"
+  },
+  "popupIgnoreTyping": {
+    "message": "Tippen in Feldern ignorieren"
+  },
+  "popupIgnoreTypingNote": {
+    "message": "Die Nutzung eines Eingabefelds zählt nicht als Interaktion"
+  },
+  "popupImmediately": {
+    "message": "sofort"
+  },
+  "popupIncrease": {
+    "message": "Erhöhen"
+  },
+  "popupInteractNotePause": {
+    "message": "Ein Klick oder Tastendruck pausiert den Job, bis du ihn fortsetzt."
+  },
+  "popupInteractNoteRestart": {
+    "message": "Ein Klick oder Tastendruck setzt den Countdown auf ein volles Intervall zurück."
+  },
+  "popupInteractNoteStop": {
+    "message": "Ein Klick oder Tastendruck stoppt den Job vollständig."
+  },
+  "popupJitter": {
+    "message": "Schwankung"
+  },
+  "popupJitterNote": {
+    "message": "Variiert jedes Intervall um ±%"
+  },
+  "popupKeepAwake": {
+    "message": "System wachhalten"
+  },
+  "popupKeepAwakeNote": {
+    "message": "Verhindert den Ruhezustand, solange dieser Job läuft"
+  },
+  "popupKeepGoing": {
+    "message": "Weitermachen"
+  },
+  "popupKeywordPlaceholder": {
+    "message": "Stichwort, Regex oder Selektor"
+  },
+  "popupLastCheckedNotStarted": {
+    "message": "Zuletzt geprüft {when}: nicht gestartet — {detail}"
+  },
+  "popupLastCheckedStarted": {
+    "message": "Zuletzt geprüft {when}: gestartet."
+  },
+  "popupLengthNoteOnce": {
+    "message": "Spielt den Ton einmal ab und stoppt."
+  },
+  "popupLengthNoteSeconds": {
+    "message": "Wiederholt sich für die oben angegebene Anzahl Sekunden."
+  },
+  "popupLengthNoteUntil": {
+    "message": "Wiederholt sich, bis du klickst oder die Benachrichtigung schließt."
+  },
+  "popupMatchSystem": {
+    "message": "Systemeinstellung folgen"
+  },
+  "popupMatchedX": {
+    "message": "Treffer: {match}"
+  },
+  "popupMaxReloads": {
+    "message": "Anzahl Neuladevorgänge festlegen"
+  },
+  "popupMaxReloadsNote": {
+    "message": "Stoppt nach einer festen Anzahl"
+  },
+  "popupModeNoteChanged": {
+    "message": "Benachrichtigt bei jeder Änderung im überwachten Bereich — keine Stichwörter nötig."
+  },
+  "popupModeNoteFound": {
+    "message": "Benachrichtigt, sobald ein Stichwort auftaucht."
+  },
+  "popupModeNoteLost": {
+    "message": "Benachrichtigt, wenn ein vorhandenes Stichwort verschwindet."
+  },
+  "popupMonitoredArea": {
+    "message": "Überwachter Bereich"
+  },
+  "popupMonitoringMode": {
+    "message": "Überwachungsmodus"
+  },
+  "popupNext": {
+    "message": "nächste"
+  },
+  "popupNextClick": {
+    "message": "nächster Klick"
+  },
+  "popupNextReload": {
+    "message": "nächstes Neuladen"
+  },
+  "popupNextScan": {
+    "message": "nächster Scan"
+  },
+  "popupNoAlertsYet": {
+    "message": "Noch keine Alarme"
+  },
+  "popupNoAlertsYetNote": {
+    "message": "Treffer aus jedem überwachten Tab sammeln sich hier."
+  },
+  "popupNoEndpointsYet": {
+    "message": "Noch keine Endpunkte — richte einen in den Einstellungen ein"
+  },
+  "popupNoKeywordsPresent": {
+    "message": "Gerade ist kein Stichwort vorhanden"
+  },
+  "popupNoKeywordsYet": {
+    "message": "Noch keine Stichwörter — füge mindestens eines hinzu, um die Überwachung zu starten."
+  },
+  "popupNoStopCondition": {
+    "message": "Für den laufenden Job ist keine Stoppbedingung festgelegt."
+  },
+  "popupNoTabsRefreshing": {
+    "message": "Kein Tab wird gerade neu geladen"
+  },
+  "popupNoTabsRefreshingNote": {
+    "message": "Drücke Start auf einem beliebigen Tab, und er erscheint hier."
+  },
+  "popupNotNow": {
+    "message": "Nicht jetzt"
+  },
+  "popupOnATimer": {
+    "message": "Per Timer"
+  },
+  "popupOpenSchedules": {
+    "message": "Zeitpläne öffnen"
+  },
+  "popupOptions": {
+    "message": "Optionen"
+  },
+  "popupOutlineMatch": {
+    "message": "Treffer umranden"
+  },
+  "popupOutlineMatchNote": {
+    "message": "Umrandet das Element für 8 s"
+  },
+  "popupPauseTitle": {
+    "message": "Pause"
+  },
+  "popupPaused": {
+    "message": "Pausiert"
+  },
+  "popupPausedLower": {
+    "message": "pausiert"
+  },
+  "popupPerFire": {
+    "message": "pro Auslösung"
+  },
+  "popupPickDateTime": {
+    "message": "Wähle Datum und Uhrzeit."
+  },
+  "popupPosition": {
+    "message": "Position"
+  },
+  "popupPresentNow": {
+    "message": "Aktuell vorhanden: {list}"
+  },
+  "popupRandom": {
+    "message": "Zufällig"
+  },
+  "popupRandomRange": {
+    "message": "Zufallsbereich"
+  },
+  "popupRateLoop": {
+    "message": "Loop bewerten"
+  },
+  "popupRateNudge": {
+    "message": "Macht dir Loop das Leben leichter? Eine Bewertung hilft anderen, es zu finden — und wenn es dir schon Klicks erspart hat, freut mich ein Kaffee immer."
+  },
+  "popupRecheck": {
+    "message": "Erneut prüfen"
+  },
+  "popupRecheckOffNote": {
+    "message": "Wird nicht verwendet: „Vor jedem Neuladen prüfen“ scannt stattdessen einmal pro Zyklus."
+  },
+  "popupRecheckUnit": {
+    "message": "s (0 = bei jedem Laden)"
+  },
+  "popupRefreshing": {
+    "message": "Wird neu geladen"
+  },
+  "popupReloadsBetween": {
+    "message": "Lädt irgendwann zwischen {lo}s und {hi}s neu."
+  },
+  "popupReloadsEvery": {
+    "message": "Lädt alle {dur} neu."
+  },
+  "popupRemaining": {
+    "message": "Verbleibend"
+  },
+  "popupReportBug": {
+    "message": "Fehler melden"
+  },
+  "popupReportBugPrompt": {
+    "message": "Was ist passiert:\n\n\nWas hast du erwartet:\n\n"
+  },
+  "popupReportBugTitle": {
+    "message": "Einen Fehler melden"
+  },
+  "popupRequestFeaturePrompt": {
+    "message": "Was Loop tun sollte:\n\n"
+  },
+  "popupRunsUntilStopped": {
+    "message": "Läuft, bis du es stoppst."
+  },
+  "popupScanFailed": {
+    "message": "Scan fehlgeschlagen"
+  },
+  "popupScanMethod": {
+    "message": "Scan-Methode"
+  },
+  "popupScanNoteHtml": {
+    "message": "Rohes Markup, daher zählen auch Attribute und versteckte Knoten. Langsamer."
+  },
+  "popupScanNoteText": {
+    "message": "Liest jeden Textknoten der Seite, einschließlich versteckter, eingeklappter und weggescrollter Inhalte sowie gleichrangiger Frames."
+  },
+  "popupScanNoteVisible": {
+    "message": "Nur das, was tatsächlich auf dem Bildschirm angezeigt wird."
+  },
+  "popupSchedules": {
+    "message": "Zeitpläne"
+  },
+  "popupSchedulesNote": {
+    "message": "Läuft automatisch zu gewählten Zeiten an ausgewählten Tagen. Zeitpläne hängen an Autostart-Regeln — verwalte sie in den Einstellungen."
+  },
+  "popupScopeOnNote": {
+    "message": "Aktiv: Jede Seite dieser Website teilt sich diese Einstellungen"
+  },
+  "popupScrollRestore": {
+    "message": "Meine Scroll-Position beibehalten"
+  },
+  "popupScrollRestoreNote": {
+    "message": "Kehrt nach jedem Neuladen zur vorherigen Position zurück"
+  },
+  "popupSecAfterLoad": {
+    "message": "s nach dem Laden"
+  },
+  "popupSecondsOfQuiet": {
+    "message": "Sekunden Ruhe vorher"
+  },
+  "popupSelectorPlaceholder": {
+    "message": "#refresh-btn"
+  },
+  "popupSendWebhooks": {
+    "message": "Webhook-Alarme senden"
+  },
+  "popupSendingEllipsis": {
+    "message": "Wird gesendet…"
+  },
+  "popupSentThankYou": {
+    "message": "Gesendet — danke!"
+  },
+  "popupSetDurationAboveZero": {
+    "message": "Lege eine Dauer über null fest."
+  },
+  "popupSettingsTitle": {
+    "message": "Einstellungen"
+  },
+  "popupShowSettings": {
+    "message": "Einstellungen anzeigen"
+  },
+  "popupSilenceAlertsTitle": {
+    "message": "Alarme stummschalten"
+  },
+  "popupSkipRepeated": {
+    "message": "Wiederholtes Stichwort überspringen"
+  },
+  "popupSkipRepeatedNote": {
+    "message": "Ignoriert ein bereits gemeldetes Stichwort"
+  },
+  "popupSound": {
+    "message": "Ton"
+  },
+  "popupSoundNote": {
+    "message": "Spielt bei einem Treffer einen Ton ab"
+  },
+  "popupSoundUnavailable": {
+    "message": "Dieser Browser unterstützt die für den Alarmton nötige Audio-Wiedergabe-API nicht. Benachrichtigungen, Hervorhebung und Webhooks funktionieren weiterhin."
+  },
+  "popupSoundUrlPlaceholder": {
+    "message": "https://beispiel.de/alarm.mp3"
+  },
+  "popupStart": {
+    "message": "Start"
+  },
+  "popupStatClicks": {
+    "message": "Klicks"
+  },
+  "popupStatMatches": {
+    "message": "Treffer"
+  },
+  "popupStatReloads": {
+    "message": "Neuladevorgänge"
+  },
+  "popupStopAll": {
+    "message": "alle stoppen"
+  },
+  "popupStopAt": {
+    "message": "Stoppen um"
+  },
+  "popupStopsAfter": {
+    "message": "Stoppt nach {dur}."
+  },
+  "popupStopsAt": {
+    "message": "Stoppt um {when}."
+  },
+  "popupTabInterval": {
+    "message": "Intervall"
+  },
+  "popupTabMonitor": {
+    "message": "Überwachung"
+  },
+  "popupTabN": {
+    "message": "Tab {id}"
+  },
+  "popupTabTabs": {
+    "message": "Tabs"
+  },
+  "popupTabTimer": {
+    "message": "Timer"
+  },
+  "popupTestClickOnce": {
+    "message": "Einen Klick testen"
+  },
+  "popupTestMatchNow": {
+    "message": "Treffer jetzt testen"
+  },
+  "popupTimerPosition": {
+    "message": "Timer-Position"
+  },
+  "popupTo": {
+    "message": "bis"
+  },
+  "popupToneAlarm": {
+    "message": "Alarm"
+  },
+  "popupToneBuzz": {
+    "message": "Summen"
+  },
+  "popupToneChime": {
+    "message": "Klingel"
+  },
+  "popupToneFromUrl": {
+    "message": "Von einer URL…"
+  },
+  "popupTonePing": {
+    "message": "Ping"
+  },
+  "popupTopLeft": {
+    "message": "Oben links"
+  },
+  "popupTopRight": {
+    "message": "Oben rechts"
+  },
+  "popupTurnOnNotification": {
+    "message": "Schalte die Desktop-Benachrichtigung ein, sonst gibt es nichts zu schließen."
+  },
+  "popupUiCosmetics": {
+    "message": "Oberflächenoptik"
+  },
+  "popupUnsupportedPage": {
+    "message": "nicht unterstützte Seite"
+  },
+  "popupUrlChanges": {
+    "message": "Wenn sich die URL ändert"
+  },
+  "popupUrlModeFollow": {
+    "message": "Lädt weiter neu, wohin die Seite auch führt"
+  },
+  "popupUrlModeOriginal": {
+    "message": "Kehrt zur ursprünglichen URL zurück"
+  },
+  "popupVisualTimer": {
+    "message": "Visuellen Timer anzeigen"
+  },
+  "popupVisualTimerNote": {
+    "message": "Legt einen Countdown über die Seite"
+  },
+  "popupWait": {
+    "message": "Warten"
+  },
+  "popupWaitFor": {
+    "message": "Warten"
+  },
+  "popupWebhooksLink": {
+    "message": "Webhooks"
+  },
+  "popupWhenYouUsePage": {
+    "message": "Wenn du die Seite nutzt"
+  },
+  "popupWhenYouUsePageNote": {
+    "message": "Nicht mitten beim Lesen unter dir wegladen"
+  },
+  "popupWholePage": {
+    "message": "gesamte Seite"
+  },
+  "popupWholeSite": {
+    "message": "Für die ganze Website verwenden"
+  },
+  "popupWholeSiteNote": {
+    "message": "Aus: Diese Einstellungen gelten nur für diese Seite"
+  },
+  "popupWriteSomethingFirst": {
+    "message": "Schreib zuerst etwas."
+  },
+  "popupXY": {
+    "message": "X / Y"
+  },
+  "settingsAddSound": {
+    "message": "Ton hinzufügen…"
+  },
+  "settingsAddWebhook": {
+    "message": "Webhook hinzufügen"
+  },
+  "settingsAlertOnFirstScanNote": {
+    "message": "Meldet ein Stichwort, das beim Start eines Jobs bereits auf der Seite steht, statt es als Ausgangspunkt zu nehmen und auf ein Neuladen zu warten"
+  },
+  "settingsAtTime": {
+    "message": "Zu einer Zeit"
+  },
+  "settingsAutoFailed": {
+    "message": "Konnte nicht starten"
+  },
+  "settingsAutoLogEmpty": {
+    "message": "Noch nichts überprüft. Öffne eine Seite, die automatisch starten soll."
+  },
+  "settingsAutoNoMatch": {
+    "message": "Keine Übereinstimmung"
+  },
+  "settingsAutoOff": {
+    "message": "Ausgeschaltet"
+  },
+  "settingsAutoScrollRestore": {
+    "message": "Automatische Scroll-Wiederherstellung"
+  },
+  "settingsAutoScrollRestoreNote": {
+    "message": "Kehrt nach jedem Neuladen zur vorherigen Position zurück, statt nach oben"
+  },
+  "settingsAutoSkipped": {
+    "message": "Nicht gestartet"
+  },
+  "settingsAutoStartUrls": {
+    "message": "Autostart-URLs"
+  },
+  "settingsAutoStartUrlsNote": {
+    "message": "Eine pro Zeile. Muster passen an beliebiger Stelle der URL, und <code>*</code> ist ein Platzhalter, sodass <code>beispiel.de/warteschlange</code> reicht. Jede startet mit der zuletzt gespeicherten Konfiguration dieser Website. Nur platzhalterfreie Einträge können beim Neustart wieder geöffnet werden — für ein Muster gibt es keine einzelne Seite."
+  },
+  "settingsAutoStartUrlsPlaceholder": {
+    "message": "beispiel.de/warteschlange\nhttps://status.beispiel.de/vorfaelle"
+  },
+  "settingsAutoStarted": {
+    "message": "Gestartet"
+  },
+  "settingsAutostartLead": {
+    "message": "Welche URLs beim Öffnen oder beim Start von Chrome von selbst zu laden beginnen."
+  },
+  "settingsBugPrompt": {
+    "message": "Was ist passiert:\n\n\nWas hast du stattdessen erwartet:\n\n"
+  },
+  "settingsChangeShortcuts": {
+    "message": "Tastenkürzel in Chrome ändern"
+  },
+  "settingsCheckJustBeforeReload": {
+    "message": "Kurz vor jedem Neuladen prüfen"
+  },
+  "settingsCheckJustBeforeReloadNote": {
+    "message": "Benachrichtigt, solange die Seite noch angezeigt wird, und lädt dann neu — statt abzufragen, was sowohl auf eigene Klicks als auch auf Seitenänderungen reagiert"
+  },
+  "settingsClickingUsesDebugger": {
+    "message": "Klicken nutzt Chromes Debugger-API — dadurch wird die Eingabe echt statt synthetisch, und deshalb zeigt Chrome ein Banner „wird debuggt“, solange Auto-Klick läuft. Neuladen und Überwachung aktivieren ihn nie."
+  },
+  "settingsCmdPauseNote": {
+    "message": "Hält den Countdown an, ohne die Einstellungen zu verlieren"
+  },
+  "settingsCmdSilenceNote": {
+    "message": "Beendet einen Ton, der bis zum Verwerfen abgespielt wird"
+  },
+  "settingsCmdToggleNote": {
+    "message": "Wirkt auf den aktuell aktiven Tab"
+  },
+  "settingsCoffeeAppreciated": {
+    "message": "Ein Kaffee wird immer geschätzt, aber nie erwartet."
+  },
+  "settingsComfortable": {
+    "message": "Komfortabel"
+  },
+  "settingsCouldNotPlay": {
+    "message": "Konnte nicht abgespielt werden."
+  },
+  "settingsCouldNotPlaySound": {
+    "message": "Dieser Ton konnte nicht abgespielt werden"
+  },
+  "settingsCouldNotSave": {
+    "message": "Konnte nicht gespeichert werden: {msg}"
+  },
+  "settingsCount": {
+    "message": "Anzahl"
+  },
+  "settingsCountdownLead": {
+    "message": "Wie ein Job endet, sofern eine Website nichts anderes vorgibt."
+  },
+  "settingsCountdownOnIcon": {
+    "message": "Countdown auf dem Symbol"
+  },
+  "settingsCountdownOnIconNote": {
+    "message": "Zeigt die Zeit bis zur nächsten Aktion im Symbol der Symbolleiste"
+  },
+  "settingsCustomSounds": {
+    "message": "Eigene Töne"
+  },
+  "settingsCustomSoundsNote": {
+    "message": "Füge eigenes Audio hinzu — es erscheint in der Tonliste hier und im Loop-Fenster. Wird auf diesem Gerät gespeichert, bis zu <b id=\"soundLimit\">1 MB</b> pro Datei und <b id=\"soundMax\">5</b> insgesamt — Chrome begrenzt, wie viel eine Erweiterung lokal speichern darf."
+  },
+  "settingsDataLead": {
+    "message": "Alles bleibt auf diesem Gerät. Es wird nichts hochgeladen, und es gibt kein Konto."
+  },
+  "settingsDefaultNotValue": {
+    "message": "Dies legt den Standardwert fest, nicht den eigentlichen Wert."
+  },
+  "settingsDefaultNotValueNote": {
+    "message": "Die genaue Anzahl, Dauer oder Uhrzeit gehört zu jeder Website — lege sie im Panel <b>Timer</b> des Loop-Fensters fest, wo sie für die gerade angezeigte Seite gilt. Ein von null verschiedenes Neulade-Limit gilt immer zusätzlich; sind zwei Grenzen gesetzt, gewinnt die zuerst erreichte."
+  },
+  "settingsDensityNote": {
+    "message": "Komfortabel, oder kompakt, um mehr unterzubringen"
+  },
+  "settingsEndpointUrl": {
+    "message": "Endpunkt-URL"
+  },
+  "settingsEverythingReset": {
+    "message": "Alles zurückgesetzt."
+  },
+  "settingsExactDomain": {
+    "message": "exakte Domain"
+  },
+  "settingsExactSubdomain": {
+    "message": "exakte Subdomain"
+  },
+  "settingsExportSettings": {
+    "message": "Einstellungen exportieren"
+  },
+  "settingsExportUrls": {
+    "message": "URLs exportieren"
+  },
+  "settingsExported": {
+    "message": "Exportiert."
+  },
+  "settingsFeaturePrompt": {
+    "message": "Was soll Loop tun:\n\n"
+  },
+  "settingsFocusModeNote": {
+    "message": "Blendet die erweiterten Panels aus: Timer, Tabs, Regeln"
+  },
+  "settingsFocusTheTabNote": {
+    "message": "Holt ihn bei einem Treffer in den Vordergrund"
+  },
+  "settingsFollow": {
+    "message": "Folgen"
+  },
+  "settingsFontLicense": {
+    "message": "Manrope und Chakra Petch sind unter der SIL Open Font License beigefügt."
+  },
+  "settingsFoundProblem": {
+    "message": "Ein Problem gefunden, oder fehlt etwas?"
+  },
+  "settingsFoundProblemNote": {
+    "message": "Kommt direkt bei uns an — keine E-Mail-App nötig."
+  },
+  "settingsGroupApplication": {
+    "message": "Anwendung"
+  },
+  "settingsGroupExtension": {
+    "message": "Erweiterungseinstellungen"
+  },
+  "settingsHardRefreshNote": {
+    "message": "Umgeht den Cache bei jedem Neuladen"
+  },
+  "settingsHookCustomUrl": {
+    "message": "Benutzerdefinierte URL"
+  },
+  "settingsHookEndpointReplied": {
+    "message": "{name}: Endpunkt antwortete mit {status}"
+  },
+  "settingsHookEnterUrl": {
+    "message": "Gib eine vollständige http(s)-URL ein."
+  },
+  "settingsHookFailed": {
+    "message": "{name}: {msg}"
+  },
+  "settingsHookFailedGeneric": {
+    "message": "fehlgeschlagen"
+  },
+  "settingsHookNamePlaceholder": {
+    "message": "Telegram, Discord, ntfy…"
+  },
+  "settingsHookSaveChanges": {
+    "message": "Änderungen speichern"
+  },
+  "settingsHookSaved": {
+    "message": "Gespeichert."
+  },
+  "settingsHookTest": {
+    "message": "Testen"
+  },
+  "settingsHookTesting": {
+    "message": "…"
+  },
+  "settingsHotkeyUnassigned": {
+    "message": "nicht zugewiesen"
+  },
+  "settingsHotkeysLead": {
+    "message": "Chrome verwaltet die Tastenkürzel; die Kombinationen selbst werden auf der Tastenkürzel-Seite von Chrome geändert."
+  },
+  "settingsHowLongNote": {
+    "message": "Einmal, für eine festgelegte Anzahl Sekunden, oder bis du es schließt"
+  },
+  "settingsIgnoreTypingNote": {
+    "message": "Lässt den Countdown weiterlaufen, während du ein Eingabefeld benutzt"
+  },
+  "settingsImportEllipsis": {
+    "message": "Importieren…"
+  },
+  "settingsImportFailed": {
+    "message": "Import fehlgeschlagen: {msg}"
+  },
+  "settingsImportUrls": {
+    "message": "URLs importieren"
+  },
+  "settingsImported": {
+    "message": "Importiert."
+  },
+  "settingsIntervalLead": {
+    "message": "Standardwerte für eine noch nicht konfigurierte Website. Bereits eingerichtete Websites behalten ihre eigenen Einstellungen."
+  },
+  "settingsJitterNote": {
+    "message": "Variiert jedes Intervall um ±%"
+  },
+  "settingsKeepAwakeNote": {
+    "message": "Verhindert den Ruhezustand, solange ein Job läuft"
+  },
+  "settingsLanguage": {
+    "message": "Sprache"
+  },
+  "settingsLanguageAuto": {
+    "message": "Wie im Browser"
+  },
+  "settingsLanguageNote": {
+    "message": "Übersetzter Text weicht auf Englisch aus, wo eine Zeichenkette fehlt"
+  },
+  "settingsLengthNoteOnce": {
+    "message": "Der Ton spielt einmal und stoppt."
+  },
+  "settingsLengthNoteSeconds": {
+    "message": "Der Ton wiederholt sich für die oben angegebene Anzahl Sekunden."
+  },
+  "settingsLengthNoteUntil": {
+    "message": "Der Ton wiederholt sich, bis die Desktop-Benachrichtigung angeklickt oder geschlossen wird — lass Benachrichtigungen also eingeschaltet."
+  },
+  "settingsLoopSavingClicking": {
+    "message": "Erspart dir Loop Klicks?"
+  },
+  "settingsMatchType": {
+    "message": "Vergleichstyp"
+  },
+  "settingsMatchTypeNote": {
+    "message": "Wie Stichwörter interpretiert werden"
+  },
+  "settingsMode": {
+    "message": "Modus"
+  },
+  "settingsModeNote": {
+    "message": "Wann eine Überwachung auslösen soll"
+  },
+  "settingsMonitorLead": {
+    "message": "Standardwerte für die Überwachung einer noch nicht eingerichteten Seite."
+  },
+  "settingsName": {
+    "message": "Name"
+  },
+  "settingsNameVersion": {
+    "message": "{name} · Version {v}"
+  },
+  "settingsNavAbout": {
+    "message": "Über"
+  },
+  "settingsNavAppearance": {
+    "message": "Erscheinungsbild"
+  },
+  "settingsNavAutostart": {
+    "message": "Autostart"
+  },
+  "settingsNavCountdown": {
+    "message": "Countdown"
+  },
+  "settingsNavData": {
+    "message": "Daten"
+  },
+  "settingsNavHotkeys": {
+    "message": "Tastenkürzel"
+  },
+  "settingsNavInterval": {
+    "message": "Zeitintervall"
+  },
+  "settingsNavMonitor": {
+    "message": "Seitenüberwachung"
+  },
+  "settingsNavNotify": {
+    "message": "Benachrichtigungen"
+  },
+  "settingsNavSites": {
+    "message": "Gespeicherte Websites"
+  },
+  "settingsNever": {
+    "message": "Nie"
+  },
+  "settingsNoSitesSaved": {
+    "message": "Noch keine Websites gespeichert"
+  },
+  "settingsNoSitesSavedNote": {
+    "message": "Ändere eine Einstellung im Loop-Fenster, und diese Website wird hier gemerkt."
+  },
+  "settingsNoUrlRules": {
+    "message": "Keine URL-Regeln"
+  },
+  "settingsNoUrlRulesNote": {
+    "message": "Regeln kommen mit einer importierten Einstellungsdatei. Für alles andere reicht ein Muster oben bei Autostart-URLs."
+  },
+  "settingsNoWebhooksYet": {
+    "message": "Noch keine Webhooks. Füge unten einen hinzu, um bei jedem Treffer einen POST-Request zu erhalten."
+  },
+  "settingsNotAnExport": {
+    "message": "Diese Datei ist kein Einstellungs-Export"
+  },
+  "settingsNotifyLead": {
+    "message": "Was passiert, wenn eine überwachte Seite einen Treffer meldet."
+  },
+  "settingsOutlineMatchNote": {
+    "message": "Umrandet das Element für acht Sekunden"
+  },
+  "settingsPlayFor": {
+    "message": "Abspielen für"
+  },
+  "settingsPlayForNote": {
+    "message": "Sekunden, in denen der Ton wiederholt wird"
+  },
+  "settingsPresetButtons": {
+    "message": "Voreinstellungsschaltflächen"
+  },
+  "settingsPresetButtonsNote": {
+    "message": "Die Schnellauswahl-Chips unter dem Intervallregler, in Sekunden. Kommagetrennt."
+  },
+  "settingsPresetsPlaceholder": {
+    "message": "5, 10, 30, 60, 300"
+  },
+  "settingsRefresh": {
+    "message": "Aktualisieren"
+  },
+  "settingsRefreshOnRestart": {
+    "message": "Beim Browserneustart neu laden"
+  },
+  "settingsRefreshOnRestartNote": {
+    "message": "Öffnet diese URLs erneut und startet sie, wenn Chrome startet"
+  },
+  "settingsRefreshOnUrlOpen": {
+    "message": "Beim Öffnen der URL neu laden"
+  },
+  "settingsRefreshOnUrlOpenNote": {
+    "message": "Startet automatisch, wenn eine dieser URLs geöffnet wird"
+  },
+  "settingsReloadBehaviour": {
+    "message": "Neuladeverhalten"
+  },
+  "settingsReloadBehaviourNote": {
+    "message": "Wie ein Neuladen mit der bereits angezeigten Seite umgeht."
+  },
+  "settingsReportBug": {
+    "message": "Fehler melden"
+  },
+  "settingsReportCouldNotSend": {
+    "message": "Konnte nicht gesendet werden — bitte erneut versuchen."
+  },
+  "settingsReportSend": {
+    "message": "Senden"
+  },
+  "settingsReportSending": {
+    "message": "Wird gesendet…"
+  },
+  "settingsReportSent": {
+    "message": "Gesendet — vielen Dank!"
+  },
+  "settingsReportWriteFirst": {
+    "message": "Schreibe zuerst etwas."
+  },
+  "settingsRequestFeature": {
+    "message": "Funktion vorschlagen"
+  },
+  "settingsResetConfirm": {
+    "message": "Alle gespeicherten Seiten, Regeln und Einstellungen löschen? Dies kann nicht rückgängig gemacht werden."
+  },
+  "settingsResetEverything": {
+    "message": "Alles zurücksetzen"
+  },
+  "settingsRuleClick": {
+    "message": "Klick"
+  },
+  "settingsRuleEveryDay": {
+    "message": "jeden Tag"
+  },
+  "settingsRuleNothing": {
+    "message": "nichts"
+  },
+  "settingsRuleReload": {
+    "message": "Neuladen"
+  },
+  "settingsRuleSelectedDays": {
+    "message": "ausgewählte Tage"
+  },
+  "settingsRuleWatch": {
+    "message": "Überwachen"
+  },
+  "settingsSaved": {
+    "message": "Gespeichert"
+  },
+  "settingsScanMethodNote": {
+    "message": "Gesamter Text erfasst die ganze Seite inklusive versteckter und weggescrollter Knoten; Sichtbar ist nur das Gerenderte"
+  },
+  "settingsSecondsBetweenReloads": {
+    "message": "Sekunden zwischen Neuladevorgängen"
+  },
+  "settingsSiteNoActions": {
+    "message": "keine Aktionen aktiviert"
+  },
+  "settingsSiteReload": {
+    "message": "Neuladen alle {sec}s"
+  },
+  "settingsSiteWatch": {
+    "message": "{n} Schlüsselwort(e) überwachen"
+  },
+  "settingsSitesLead": {
+    "message": "Eine gespeicherte Konfiguration pro Ursprung."
+  },
+  "settingsSkipRepeats": {
+    "message": "Wiederholungen überspringen"
+  },
+  "settingsSkipRepeatsNote": {
+    "message": "Schaltet ein Stichwort nach der ersten Meldung stumm"
+  },
+  "settingsSoundAdded": {
+    "message": "{name} hinzugefügt."
+  },
+  "settingsSoundFileUrl": {
+    "message": "URL der Sounddatei"
+  },
+  "settingsSoundFileUrlNote": {
+    "message": "Jede Audiodatei, die Chrome abspielen kann, wird beim ersten Mal geladen und zwischengespeichert"
+  },
+  "settingsSoundLength": {
+    "message": "Tondauer"
+  },
+  "settingsSoundLimitReached": {
+    "message": "Bereits {n} Töne gespeichert — lösche zuerst einen."
+  },
+  "settingsSoundTooLarge": {
+    "message": "Zu groß: {size} KB, Limit ist 1 MB."
+  },
+  "settingsStayFirstUrl": {
+    "message": "Auf der ersten URL bleiben"
+  },
+  "settingsStopAfterMatching": {
+    "message": "Nach Treffer stoppen"
+  },
+  "settingsStopAfterMatchingNote": {
+    "message": "Beendet den Job, sobald er auslöst"
+  },
+  "settingsStopCondition": {
+    "message": "Stoppbedingung"
+  },
+  "settingsStopConditionNote": {
+    "message": "Gilt für neu eingerichtete Websites"
+  },
+  "settingsSupport": {
+    "message": "Support"
+  },
+  "settingsSupportedFormats": {
+    "message": "Unterstützte Formate"
+  },
+  "settingsSystemTitle": {
+    "message": "System"
+  },
+  "settingsTheme": {
+    "message": "Design"
+  },
+  "settingsThemeNote": {
+    "message": "Hell, dunkel oder wie das System"
+  },
+  "settingsTone": {
+    "message": "Ton"
+  },
+  "settingsToneFromUrl": {
+    "message": "Von einer URL"
+  },
+  "settingsToneNote": {
+    "message": "Synthetisiert, ohne beteiligte Audiodateien"
+  },
+  "settingsUrlChanges": {
+    "message": "URL-Änderungen und Weiterleitungen"
+  },
+  "settingsUrlChangesNote": {
+    "message": "Was zu tun ist, wenn die Seite mitten im Job woanders hin navigiert"
+  },
+  "settingsUrlRules": {
+    "message": "URL-Regeln"
+  },
+  "settingsUrlRulesNote": {
+    "message": "Regeln bringen eigene gespeicherte Einstellungen und optionale Tages-/Uhrzeitfenster mit und können so etwas, das ein einfaches Muster im Feld oben nicht kann: eine URL nur zu bestimmten Uhrzeiten, an bestimmten Tagen ausführen."
+  },
+  "settingsUrlsImported": {
+    "message": "{count} importiert, {total} insgesamt."
+  },
+  "settingsVisualTimer": {
+    "message": "Visueller Timer"
+  },
+  "settingsVisualTimerNote": {
+    "message": "Legt einen Countdown über die Seite selbst"
+  },
+  "settingsVolume": {
+    "message": "Lautstärke"
+  },
+  "settingsWaitBeforeRestarting": {
+    "message": "Vor dem Neustart warten"
+  },
+  "settingsWaitBeforeRestartingNote": {
+    "message": "Sekunden Ruhe, bevor der Countdown erneut beginnt."
+  },
+  "settingsWebhookDefault": {
+    "message": "Webhook"
+  },
+  "settingsWebhooksNote": {
+    "message": "Jeder aktivierte Webhook erhält bei Auslösung einer Überwachung ein POST mit <code>keyword</code>, <code>type</code> und <code>url</code> — den Feldnamen, die die meisten Vorlagen erwarten. Seiteninhalte werden nie gesendet."
+  },
+  "settingsWhenYouUsePageNote": {
+    "message": "Ein Neuladen sollte dir die Seite nicht mitten beim Lesen wegziehen"
+  },
+  "settingsWhyAutostart": {
+    "message": "Warum Autostart ausgelöst hat oder nicht"
+  },
+  "settingsWhyAutostartNote": {
+    "message": "Die zuletzt geprüften Seiten, neueste zuerst. Wenn Autostart nicht wie erwartet funktioniert, steht der Grund hier."
+  },
+  "settingsWildcardPath": {
+    "message": "Pfad mit Platzhalter"
+  },
+  "settingsWildcardSubdomainPath": {
+    "message": "Subdomain und Pfad mit Platzhalter"
+  },
+  "unitClick": {
+    "message": "Klick"
+  },
+  "unitClicks": {
+    "message": "Klicks"
+  },
+  "unitEndpoint": {
+    "message": "Endpunkt"
+  },
+  "unitEndpoints": {
+    "message": "Endpunkte"
+  },
+  "unitMatch": {
+    "message": "Treffer"
+  },
+  "unitMatches": {
+    "message": "Treffer"
+  },
+  "unitReload": {
+    "message": "Neuladen"
+  },
+  "unitReloads": {
+    "message": "Neuladevorgänge"
+  }
+}

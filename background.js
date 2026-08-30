@@ -1,5 +1,10 @@
 'use strict';
 
+// Defines i18nInit/i18nApplyDom/t as plain globals in this worker's scope —
+// same file popup.html/settings.html load via <script src>, just pulled in
+// with importScripts() instead since a service worker has no DOM to tag.
+importScripts('i18n.js');
+
 /**
  * Service worker: owns all running jobs.
  *
@@ -48,7 +53,9 @@ async function reportIssue(kind, body) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.success !== true) {
-    throw new Error(data.message || `Web3Forms returned HTTP ${res.status}`);
+    // data.message, when present, is Web3Forms's own English API response —
+    // not ours to translate. The fallback is.
+    throw new Error(data.message || t('bgErrWeb3FormsHttp', 'Web3Forms returned HTTP {status}', { status: res.status }));
   }
 }
 
@@ -152,6 +159,7 @@ const PREF_DEFAULTS = {
   theme: 'system',
   density: 'comfortable',
   focusMode: false,
+  uiLanguage: 'auto',
   badgeCountdown: true,
   defaultTone: 'chime',
   defaultVolume: 100,
@@ -203,6 +211,7 @@ async function loadPrefs() {
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes.settings) {
     prefs = { ...PREF_DEFAULTS, ...(changes.settings.newValue || {}) };
+    i18nInit(prefs.uiLanguage); // async; a notification mid-fetch just uses the outgoing locale
     paintBadges();
   }
 });
@@ -383,6 +392,8 @@ function snapshot() {
     .filter((j) => j.running)
     .map((j) => ({
       tabId: j.tabId,
+      url: j.url || j.startUrl || '',
+      docUrl: j.docUrl || '',
       cfg: j.cfg,
       paused: j.paused,
       reloads: j.reloads,
@@ -518,7 +529,7 @@ function updateKeepalive() {
 async function ensureAttached(job) {
   if (job.attached) return;
   if (!chrome.debugger) {
-    throw new Error('This build has clicking disabled (no debugger permission).');
+    throw new Error(t('bgErrClickingDisabled', 'This build has clicking disabled (no debugger permission).'));
   }
   try {
     await chrome.debugger.attach({ tabId: job.tabId }, CDP_VERSION);
@@ -594,6 +605,9 @@ async function resolvePoint(job, overrideSelector) {
     ?? (job.cfg.clickMode === 'selector' ? job.cfg.selector : '')).trim();
   if (!sel) return { x: job.cfg.x, y: job.cfg.y };
 
+  // Runs inside the page's own world, not this worker's — importScripts('i18n.js')
+  // never reaches it, so it can only hand back a stable code. The message that
+  // code means is looked up back here, where t() is actually in scope.
   const [hit] = await chrome.scripting.executeScript({
     target: { tabId: job.tabId },
     func: (s) => {
@@ -601,19 +615,26 @@ async function resolvePoint(job, overrideSelector) {
       try {
         el = document.querySelector(s);
       } catch {
-        return { error: 'Invalid selector' };
+        return { error: 'invalid-selector' };
       }
-      if (!el) return { error: 'Selector matched nothing' };
+      if (!el) return { error: 'no-match' };
       el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
       const r = el.getBoundingClientRect();
-      if (r.width === 0 && r.height === 0) return { error: 'Element has no size' };
+      if (r.width === 0 && r.height === 0) return { error: 'no-size' };
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     },
     args: [sel],
   });
 
   const res = hit?.result;
-  if (!res || res.error) throw new Error(res?.error || 'Could not locate element');
+  if (!res || res.error) {
+    const messages = {
+      'invalid-selector': t('bgErrInvalidSelector', 'Invalid selector'),
+      'no-match': t('bgErrSelectorNoMatch', 'Selector matched nothing'),
+      'no-size': t('bgErrElementNoSize', 'Element has no size'),
+    };
+    throw new Error(messages[res?.error] || t('bgErrCouldNotLocateElement', 'Could not locate element'));
+  }
   return { x: Math.round(res.x), y: Math.round(res.y) };
 }
 
@@ -808,7 +829,7 @@ function pushOverlay(job, remove = false) {
  */
 function scanPage(opts) {
   const root = opts.scope ? document.querySelector(opts.scope) : document.body;
-  if (!root) return { error: `Monitor area not found: ${opts.scope}` };
+  if (!root) return { error: 'no-area', scope: opts.scope };
 
   // 'text' reads every text node in the DOM — including nodes that are
   // scrolled away, collapsed or display:none — but *not* the contents of
@@ -841,13 +862,13 @@ function scanPage(opts) {
       try {
         hit = !!root.querySelector(kw);
       } catch {
-        return { error: `Invalid selector: ${kw}` };
+        return { error: 'invalid-selector', kw };
       }
     } else if (opts.matchType === 'regex') {
       try {
         hit = new RegExp(kw, opts.caseSensitive ? '' : 'i').test(raw);
       } catch {
-        return { error: `Invalid regex: ${kw}` };
+        return { error: 'invalid-regex', kw };
       }
     } else {
       hit = hay.includes(opts.caseSensitive ? kw : kw.toLowerCase());
@@ -876,6 +897,17 @@ function scanPage(opts) {
   }
 
   return { hits, fingerprint: `${fp}:${raw.length}`, captcha, errored };
+}
+
+/** scanPage() runs inside the page and can't reach t() — translate its error code here instead. */
+function scanErrorMessage(out) {
+  if (!out?.error) return null;
+  switch (out.error) {
+    case 'no-area': return t('bgErrMonitorAreaNotFound', 'Monitor area not found: {scope}', { scope: out.scope });
+    case 'invalid-selector': return t('bgErrInvalidSelectorKw', 'Invalid selector: {kw}', { kw: out.kw });
+    case 'invalid-regex': return t('bgErrInvalidRegexKw', 'Invalid regex: {kw}', { kw: out.kw });
+    default: return out.error;
+  }
 }
 
 /** Runs inside the page: ring the matched element so it is findable by eye. */
@@ -1063,7 +1095,7 @@ async function playAlert(cfg) {
   // this API can't be made to have it, so fail cleanly rather than throw
   // "chrome.offscreen is undefined" from three calls deep.
   if (!chrome.offscreen) {
-    throw new Error('This browser has no audio-playback API for alert sounds.');
+    throw new Error(t('bgErrNoAudioApi', 'This browser has no audio-playback API for alert sounds.'));
   }
   await ensureOffscreen();
   const base = {
@@ -1077,7 +1109,7 @@ async function playAlert(cfg) {
   };
 
   if (cfg.alertTone === 'url' && !cfg.soundUrl) {
-    throw new Error('Pick a sound file URL first');
+    throw new Error(t('bgErrPickSoundUrl', 'Pick a sound file URL first'));
   }
 
   let res = await sendToOffscreen(base);
@@ -1087,11 +1119,11 @@ async function playAlert(cfg) {
   if (res?.need === 'data') {
     const { sounds = [] } = await chrome.storage.local.get('sounds');
     const found = sounds.find((s) => s.id === res.id);
-    if (!found) throw new Error('That custom sound is no longer saved');
+    if (!found) throw new Error(t('bgErrCustomSoundGone', 'That custom sound is no longer saved'));
     res = await sendToOffscreen({ ...base, data: found.data });
   }
 
-  if (res && res.ok === false) throw new Error(res.error || 'Could not play the alert');
+  if (res && res.ok === false) throw new Error(res.error || t('bgErrCouldNotPlayAlert', 'Could not play the alert'));
   return res;
 }
 
@@ -1165,7 +1197,7 @@ async function fireAlert(job, hits, why) {
     // user pressing Stop themselves. Without this an Autostart-listed tab
     // gets its match-and-stop undone by the next minute's sweep.
     suppress(job.tabId);
-    await stopJob(job.tabId, `Matched "${job.lastMatch}" — stopped`);
+    await stopJob(job.tabId, t('bgReasonMatched', 'Matched "{match}" — stopped', { match: job.lastMatch }));
   } else if (cfg.onDetect === 'pause') {
     pauseJob(job.tabId);
   }
@@ -1196,7 +1228,7 @@ async function fireAlert(job, hits, why) {
 
   if (cfg.alertSound) {
     playAlert(cfg).catch((e) => {
-      job.lastError = `Alert sound: ${e.message}`;
+      job.lastError = t('bgAlertSoundError', 'Alert sound: {msg}', { msg: e.message });
       job.lastErrorSource = 'sound';
     });
   }
@@ -1207,11 +1239,11 @@ async function fireAlert(job, hits, why) {
     chrome.notifications.create(id, {
       type: 'basic',
       iconUrl: 'icons/icon128.png',
-      title: why === 'changed' ? 'Page changed'
-        : why === 'captcha' ? 'Captcha detected'
-          : why === 'error' ? 'Error page detected'
-            : `Match: ${hits.join(', ')}`,
-      message: host ? `on ${host}` : 'Watched page triggered',
+      title: why === 'changed' ? t('bgNotifyPageChanged', 'Page changed')
+        : why === 'captcha' ? t('bgNotifyCaptchaDetected', 'Captcha detected')
+          : why === 'error' ? t('bgNotifyErrorPageDetected', 'Error page detected')
+            : t('bgNotifyMatch', 'Match: {list}', { list: hits.join(', ') }),
+      message: host ? t('bgNotifyOnHost', 'on {host}', { host }) : t('bgNotifyWatchedPageTriggered', 'Watched page triggered'),
       priority: 2,
       requireInteraction: true,
     }, () => void chrome.runtime.lastError);
@@ -1241,7 +1273,7 @@ async function fireAlert(job, hits, why) {
         matched: hits,
       }),
     }).catch((e) => {
-      job.lastError = `Webhook "${hook.name}" failed: ${e.message}`;
+      job.lastError = t('bgWebhookFailed', 'Webhook "{name}" failed: {msg}', { name: hook.name, msg: e.message });
       job.lastErrorSource = 'webhook';
     });
   }
@@ -1303,8 +1335,8 @@ async function runMonitor(job, { baseline = false } = {}) {
 
   const good = frames.map((f) => f?.result).filter((r) => r && !r.error);
   if (!good.length) {
-    const firstErr = frames.map((f) => f?.result?.error).find(Boolean);
-    throw new Error(firstErr || 'Monitor could not read the page');
+    const firstOut = frames.map((f) => f?.result).find((r) => r?.error);
+    throw new Error(scanErrorMessage(firstOut) || t('bgErrMonitorUnreadable', 'Monitor could not read the page'));
   }
   // A scan that gets this far actually read the page. Without this, one
   // transient failure — the scope selector not rendered yet on a single slow
@@ -1458,7 +1490,7 @@ function scheduleReload(job, explicitDelay) {
       await chrome.tabs.reload(job.tabId, { bypassCache: job.cfg.bypassCache });
       job.reloads++;
     } catch {
-      return stopJob(job.tabId, 'Tab closed');
+      return stopJob(job.tabId, t('bgReasonTabClosed', 'Tab closed'));
     }
     // A non-zero cap always applies, whichever stop condition is showing in the
     // UI — if two limits are set, the first one reached wins.
@@ -1466,7 +1498,7 @@ function scheduleReload(job, explicitDelay) {
       // Reaching the configured cap is the job finishing, not an interruption —
       // the sweep must not treat this tab as merely idle and start it over.
       suppress(job.tabId);
-      return stopJob(job.tabId, `Stopped after ${job.reloads} reloads`);
+      return stopJob(job.tabId, t('bgReasonStoppedAfterReloads', 'Stopped after {n} reloads', { n: job.reloads }));
     }
     scheduleReload(job, nextDelay(due, () => reloadDelay(job.cfg)));
     save();
@@ -1545,7 +1577,7 @@ function scheduleDeadline(job, explicitAt) {
       // A deadline is a deliberate end, exactly like Stop — it must not be
       // undone by the next sweep just because the tab is still open.
       suppress(job.tabId);
-      stopJob(job.tabId, 'Countdown finished');
+      stopJob(job.tabId, t('bgReasonCountdownFinished', 'Countdown finished'));
     }
   }, wait);
 }
@@ -1557,12 +1589,12 @@ async function startJob(tabId, rawCfg, { auto = false } = {}) {
 
   const cfg = normalise(rawCfg);
   if (!cfg.reloadEnabled && !cfg.clickEnabled && !cfg.monitorEnabled) {
-    throw new Error('Enable auto-reload, auto-click, or the page monitor.');
+    throw new Error(t('bgErrEnableSomething', 'Enable auto-reload, auto-click, or the page monitor.'));
   }
 
   const tab = await chrome.tabs.get(tabId);
   if (/^(chrome|edge|about|devtools|chrome-extension|view-source):/i.test(tab.url || '')) {
-    throw new Error('Chrome blocks automation on internal pages. Open a normal http(s) page.');
+    throw new Error(t('bgErrInternalPage', 'Chrome blocks automation on internal pages. Open a normal http(s) page.'));
   }
 
   const job = {
@@ -1588,6 +1620,14 @@ async function startJob(tabId, rawCfg, { auto = false } = {}) {
     mouse: null,
     scrollAt: null,
     startUrl: tab.url || '',
+    // The URL of the last genuinely new document the job saw, as opposed to
+    // `job.url`, which the route-change handler updates too. A reload of the
+    // page the job is already on must re-arm the watcher; a navigation that
+    // *lands* on a URL with its own settings must re-baseline instead. Only a
+    // document boundary moves docUrl, so a same-URL reload is never mistaken
+    // for "arriving somewhere new" even when a route change and the reload
+    // race (routeChanged may land after the reload's complete event).
+    docUrl: tab.url || '',
     fingerprint: undefined,
     lastCondition: undefined,
     seen: new Set(),
@@ -1616,7 +1656,8 @@ async function startJob(tabId, rawCfg, { auto = false } = {}) {
       await ensureAttached(job);
     } catch (e) {
       jobs.delete(tabId);
-      throw new Error(`Could not attach debugger: ${e.message}`);
+      // e.message is Chrome's own native debugger-attach error — not ours to translate.
+      throw new Error(t('bgErrCouldNotAttachDebugger', 'Could not attach debugger: {msg}', { msg: e.message }));
     }
   }
 
@@ -2224,7 +2265,7 @@ async function sweepSchedules() {
     }
     const rule = rules.find((r) => ruleMatches(r, url));
     if (rule?.schedule?.enabled && !scheduleOpen(rule.schedule)) {
-      await stopJob(job.tabId, 'Outside the scheduled window');
+      await stopJob(job.tabId, t('bgReasonOutsideSchedule', 'Outside the scheduled window'));
     }
   }
 
@@ -2273,6 +2314,8 @@ async function restore() {
       lastErrorSource: null,
       attached: false,
       mouse: null,
+      url: s.url || '',
+      docUrl: s.docUrl || s.url || '',
       fingerprint: undefined,
       lastCondition: undefined,
       seen: new Set(),
@@ -2321,6 +2364,7 @@ let booted = null;
 function boot() {
   booted ||= (async () => {
     await loadPrefs();
+    await i18nInit(prefs.uiLanguage);
     const got = await chrome.storage.session.get([SUPPRESS_KEY, 'autoStartLog']);
     for (const e of got[SUPPRESS_KEY] || []) {
       if (Array.isArray(e)) suppressed.set(e[0], e[1]);
@@ -2359,7 +2403,7 @@ chrome.commands.onCommand.addListener(async (command) => {
   if (command === 'toggle-job') {
     if (jobs.has(tab.id)) {
       suppress(tab.id);
-      await stopJob(tab.id, 'Stopped by shortcut');
+      await stopJob(tab.id, t('bgReasonStoppedByShortcut', 'Stopped by shortcut'));
     } else {
       try {
         await startJob(tab.id, await loadProfile(tab.url));
@@ -2384,7 +2428,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => {
-  if (jobs.has(tabId)) stopJob(tabId, 'Tab closed', { silent: true });
+  if (jobs.has(tabId)) stopJob(tabId, t('bgReasonTabClosed', 'Tab closed'), { silent: true });
   lastStopped.delete(tabId);
   unsuppress(tabId);
 });
@@ -2432,10 +2476,15 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   // had a profile saved — the reload timer resetting to a number nobody set.
   // NOTE: `changeInfo.url` and `changeInfo.status: 'complete'` arrive in
   // *separate* onUpdated events, so testing `info.url` here never sees it.
-  // Compare against the URL the job was last configured for instead.
-  const movedTo = tab.url && tab.url !== job.url ? tab.url : null;
+  // Compare against the URL the job was last configured for instead. That must
+  // be the last *document* URL — a route change updates `job.url` without a
+  // document boundary, and if the message races a reload the stale route URL
+  // would turn a plain same-URL reload into a "navigation" below.
+  const docBefore = job.docUrl || job.url || '';
+  const movedTo = tab.url && tab.url !== docBefore ? tab.url : null;
   if (movedTo) {
     job.url = tab.url;
+    job.docUrl = tab.url;
     const rules = await getRules();
     const rule = rules.find((r) => ruleMatches(r, movedTo) && scheduleOpen(r.schedule));
 
@@ -2483,6 +2532,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   watchRoutes(tabId);  // it died with the old document
   job.mouse = null; // pointer position is meaningless on a fresh document
   pushOverlay(job); // the overlay died with the old document
+  job.docUrl = tab.url; // this IS the document the job is now on
 
   // With the cycle scan on, the scan before the *next* reload is the only one.
   // Resetting here as well would alert twice per cycle: once on the way in and
@@ -2523,7 +2573,7 @@ function handleDebuggerDetach(source, reason) {
   if (!job) return;
   job.attached = false; // it's already gone; don't try to detach it again
   if (job.cfg.clickEnabled || job.cfg.clickOnMatch) {
-    stopJob(job.tabId, `Debugger detached (${reason}) — clicking stopped`);
+    stopJob(job.tabId, t('bgReasonDebuggerDetached', 'Debugger detached ({reason}) — clicking stopped', { reason }));
   }
 }
 
@@ -2587,7 +2637,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
         case 'stop':
           suppress(msg.tabId);
-          await stopJob(msg.tabId, 'Stopped manually');
+          await stopJob(msg.tabId, t('bgReasonStoppedManually', 'Stopped manually'));
           sendResponse({ ok: true, data: status(msg.tabId) });
           break;
 
@@ -2610,7 +2660,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         case 'stopAll':
           for (const id of [...jobs.keys()]) {
             suppress(id);
-            await stopJob(id, 'Stopped all');
+            await stopJob(id, t('bgReasonStoppedAll', 'Stopped all'));
           }
           sendResponse({ ok: true });
           break;
@@ -2672,7 +2722,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             }],
           });
           const out = res?.result || {};
-          if (out.error) throw new Error(out.error);
+          if (out.error) throw new Error(scanErrorMessage(out));
           sendResponse({ ok: true, data: { hits: out.hits || [] } });
           break;
         }
@@ -2689,7 +2739,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
         case 'testWebhook': {
           const url = String(msg.url || '').trim();
-          if (!url) throw new Error('No webhook URL set');
+          if (!url) throw new Error(t('bgErrNoWebhookUrl', 'No webhook URL set'));
           const r = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -2766,7 +2816,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           const act = job.cfg.interactionAction;
           if (act === 'stop') {
             suppress(tabId);
-            await stopJob(tabId, 'Stopped — you started using the page');
+            await stopJob(tabId, t('bgReasonStoppedInteraction', 'Stopped — you started using the page'));
           } else if (act === 'pause') {
             pauseJob(tabId);
           } else if (act === 'restart') {
@@ -2848,6 +2898,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           // profile is, and only those should reset the running countdown.
           if (rule || await hasSavedProfile(url)) {
             job.url = url;
+            // docUrl deliberately stays put: a route change is not a document
+            // boundary, and the next real load must still be classifiable.
             await applyConfig(tabId, rule?.cfg || await loadProfile(url), { restart: true });
             const live = jobs.get(tabId);
             if (live) {
@@ -2905,7 +2957,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         }
 
         default:
-          sendResponse({ ok: false, error: `Unknown message: ${msg?.type}` });
+          sendResponse({ ok: false, error: t('bgErrUnknownMessage', 'Unknown message: {type}', { type: msg?.type }) });
       }
     } catch (e) {
       sendResponse({ ok: false, error: String(e?.message || e) });

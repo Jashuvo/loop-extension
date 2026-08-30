@@ -11,9 +11,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 VERSION=$(python3 -c "import json;print(json.load(open('manifest.json'))['version'])")
-FILES=(manifest.json background.js popup.html popup.css popup.js
+FILES=(manifest.json background.js popup.html popup.css popup.js i18n.js
        picker.js settings.html settings.css settings.js
-       icons fonts)
+       icons fonts _locales)
 
 mkdir -p dist
 
@@ -40,9 +40,10 @@ m["permissions"] = [x for x in m["permissions"] if x not in ("debugger", "offscr
 # The Chrome copy's name and description both lead with "Click" — this build
 # can't do that (see the CAN_CLICK note in CLAUDE.md), so both need their own
 # wording rather than a listing that oversells what's actually in the package.
-m["name"] = "Auto Refresh & Page Monitor — Loop"
-m["description"] = ("Auto-refresh tabs and get alerted the moment a page shows "
-                     "the text you're waiting for.")
+# These are their own __MSG_ keys (see _locales/*/messages.json) rather than
+# reusing extName/extDescription, so this build's listing stays localized too.
+m["name"] = "__MSG_extNameFirefox__"
+m["description"] = "__MSG_extDescriptionFirefox__"
 json.dump(m, open(p, "w"), indent=2)
 open(p, "a").write("\n")
 PY

@@ -1,0 +1,1514 @@
+{
+  "bgAlertSoundError": {
+    "message": "Suono di avviso: {msg}"
+  },
+  "bgErrClickingDisabled": {
+    "message": "In questa versione il clic è disattivato (permesso di debug mancante)."
+  },
+  "bgErrCouldNotAttachDebugger": {
+    "message": "Impossibile collegare il debugger: {msg}"
+  },
+  "bgErrCouldNotLocateElement": {
+    "message": "Impossibile individuare l'elemento"
+  },
+  "bgErrCouldNotPlayAlert": {
+    "message": "Impossibile riprodurre l'avviso"
+  },
+  "bgErrCustomSoundGone": {
+    "message": "Quel suono personalizzato non è più salvato"
+  },
+  "bgErrElementNoSize": {
+    "message": "L'elemento non ha dimensioni"
+  },
+  "bgErrEnableSomething": {
+    "message": "Attiva il ricaricamento automatico, il clic automatico o il monitoraggio della pagina."
+  },
+  "bgErrInternalPage": {
+    "message": "Chrome blocca l'automazione sulle pagine interne. Apri una normale pagina http(s)."
+  },
+  "bgErrInvalidRegexKw": {
+    "message": "Espressione regolare non valida: {kw}"
+  },
+  "bgErrInvalidSelector": {
+    "message": "Selettore non valido"
+  },
+  "bgErrInvalidSelectorKw": {
+    "message": "Selettore non valido: {kw}"
+  },
+  "bgErrMonitorAreaNotFound": {
+    "message": "Area da monitorare non trovata: {scope}"
+  },
+  "bgErrMonitorUnreadable": {
+    "message": "Il monitor non è riuscito a leggere la pagina"
+  },
+  "bgErrNoAudioApi": {
+    "message": "Questo browser non dispone di un'API audio per i suoni di avviso."
+  },
+  "bgErrNoWebhookUrl": {
+    "message": "Nessun URL webhook impostato"
+  },
+  "bgErrPickSoundUrl": {
+    "message": "Scegli prima l'URL di un file audio"
+  },
+  "bgErrSelectorNoMatch": {
+    "message": "Il selettore non ha trovato nulla"
+  },
+  "bgErrUnknownMessage": {
+    "message": "Messaggio sconosciuto: {type}"
+  },
+  "bgErrWeb3FormsHttp": {
+    "message": "Web3Forms ha restituito HTTP {status}"
+  },
+  "bgNotifyCaptchaDetected": {
+    "message": "Captcha rilevato"
+  },
+  "bgNotifyErrorPageDetected": {
+    "message": "Pagina di errore rilevata"
+  },
+  "bgNotifyMatch": {
+    "message": "Corrispondenza: {list}"
+  },
+  "bgNotifyOnHost": {
+    "message": "su {host}"
+  },
+  "bgNotifyPageChanged": {
+    "message": "La pagina è cambiata"
+  },
+  "bgNotifyWatchedPageTriggered": {
+    "message": "La pagina monitorata ha attivato un avviso"
+  },
+  "bgReasonCountdownFinished": {
+    "message": "Conto alla rovescia terminato"
+  },
+  "bgReasonDebuggerDetached": {
+    "message": "Debugger scollegato ({reason}) — clic interrotto"
+  },
+  "bgReasonMatched": {
+    "message": "Trovato «{match}» — fermato"
+  },
+  "bgReasonOutsideSchedule": {
+    "message": "Fuori dalla finestra programmata"
+  },
+  "bgReasonStoppedAfterReloads": {
+    "message": "Fermato dopo {n} ricaricamenti"
+  },
+  "bgReasonStoppedAll": {
+    "message": "Tutto fermato"
+  },
+  "bgReasonStoppedByShortcut": {
+    "message": "Fermato tramite scorciatoia"
+  },
+  "bgReasonStoppedInteraction": {
+    "message": "Fermato — hai iniziato a usare la pagina"
+  },
+  "bgReasonStoppedManually": {
+    "message": "Fermato manualmente"
+  },
+  "bgReasonTabClosed": {
+    "message": "Scheda chiusa"
+  },
+  "bgWebhookFailed": {
+    "message": "Il webhook «{name}» non è riuscito: {msg}"
+  },
+  "cmdPauseJob": {
+    "message": "Metti in pausa o riprendi la scheda attuale"
+  },
+  "cmdSilenceAlerts": {
+    "message": "Silenzia gli avvisi"
+  },
+  "cmdToggleJob": {
+    "message": "Avvia o ferma sulla scheda attuale"
+  },
+  "commonAdd": {
+    "message": "Aggiungi"
+  },
+  "commonAllText": {
+    "message": "Tutto il testo"
+  },
+  "commonAnyChange": {
+    "message": "Qualsiasi modifica"
+  },
+  "commonCancel": {
+    "message": "Annulla"
+  },
+  "commonClearAll": {
+    "message": "cancella tutto"
+  },
+  "commonClearAll2": {
+    "message": "Cancella tutto"
+  },
+  "commonCompact": {
+    "message": "Compatta"
+  },
+  "commonDark": {
+    "message": "Scuro"
+  },
+  "commonDismiss": {
+    "message": "Ignora"
+  },
+  "commonDuration": {
+    "message": "Durata"
+  },
+  "commonFor": {
+    "message": "Per"
+  },
+  "commonFor2": {
+    "message": "Per"
+  },
+  "commonFound": {
+    "message": "Compare"
+  },
+  "commonHours": {
+    "message": "ore"
+  },
+  "commonHrs": {
+    "message": "h"
+  },
+  "commonHtml": {
+    "message": "HTML"
+  },
+  "commonInterval": {
+    "message": "Intervallo"
+  },
+  "commonLight": {
+    "message": "Chiaro"
+  },
+  "commonLost": {
+    "message": "Scompare"
+  },
+  "commonMin": {
+    "message": "min"
+  },
+  "commonNothing": {
+    "message": "Niente"
+  },
+  "commonOff": {
+    "message": "Disattivato"
+  },
+  "commonOn": {
+    "message": "attivi"
+  },
+  "commonOnce": {
+    "message": "Una volta"
+  },
+  "commonPause": {
+    "message": "Pausa"
+  },
+  "commonPick": {
+    "message": "Scegli…"
+  },
+  "commonPick2": {
+    "message": "Scegli…"
+  },
+  "commonPlay": {
+    "message": "Riproduci"
+  },
+  "commonRegex": {
+    "message": "Regex"
+  },
+  "commonRemove": {
+    "message": "Rimuovi"
+  },
+  "commonReset": {
+    "message": "Ripristina"
+  },
+  "commonRestart": {
+    "message": "Riavvia"
+  },
+  "commonResume": {
+    "message": "Riprendi"
+  },
+  "commonSec": {
+    "message": "s"
+  },
+  "commonSeconds": {
+    "message": "secondi"
+  },
+  "commonSeconds2": {
+    "message": "secondi"
+  },
+  "commonSelector": {
+    "message": "Selettore"
+  },
+  "commonSend": {
+    "message": "Invia"
+  },
+  "commonStop": {
+    "message": "Ferma"
+  },
+  "commonText": {
+    "message": "Testo"
+  },
+  "commonUntilDismissed": {
+    "message": "Finché non lo chiudi"
+  },
+  "commonVisible": {
+    "message": "Visibile"
+  },
+  "extActionTitle": {
+    "message": "Clic automatico e ricarica delle schede"
+  },
+  "extDescription": {
+    "message": "Ricarica le schede automaticamente, clicca con un vero input del mouse e ti avvisa non appena una pagina mostra il testo che aspetti."
+  },
+  "extDescriptionFirefox": {
+    "message": "Ricarica le schede automaticamente e ti avvisa non appena una pagina mostra il testo che aspetti."
+  },
+  "extName": {
+    "message": "Ricarica automatica, clic e monitoraggio pagine — Loop"
+  },
+  "extNameFirefox": {
+    "message": "Ricarica automatica e monitoraggio pagine — Loop"
+  },
+  "popupActionOnDetection": {
+    "message": "Azione al rilevamento"
+  },
+  "popupAddAnother": {
+    "message": "Aggiungine un altro…"
+  },
+  "popupAddYourOwn": {
+    "message": "Aggiungi il tuo…"
+  },
+  "popupAfterEachLoad": {
+    "message": "Dopo ogni caricamento"
+  },
+  "popupAlarmCaptcha": {
+    "message": "Allarme su captcha"
+  },
+  "popupAlarmCaptchaNote": {
+    "message": "Avvisa se compare una verifica"
+  },
+  "popupAlarmError": {
+    "message": "Allarme su pagina di errore"
+  },
+  "popupAlarmErrorNote": {
+    "message": "Avvisa su errori 4xx/5xx o pagina non raggiungibile"
+  },
+  "popupAlertOnFirstScan": {
+    "message": "Avvisare alla prima scansione"
+  },
+  "popupAlertOnFirstScanNote": {
+    "message": "Segnala una parola chiave già presente, senza attendere un ricaricamento"
+  },
+  "popupAlertSettings": {
+    "message": "Impostazioni avviso"
+  },
+  "popupAlerts": {
+    "message": "Avvisi"
+  },
+  "popupAlertsSilenced": {
+    "message": "Avvisi silenziati."
+  },
+  "popupAlreadyOnPage": {
+    "message": "La tua parola chiave è già presente in questa pagina, quindi non c'è nulla di nuovo da segnalare. Sarai avvisato quando ricomparirà dopo un ricaricamento."
+  },
+  "popupAppearance": {
+    "message": "Aspetto"
+  },
+  "popupArea": {
+    "message": "Area"
+  },
+  "popupAutoClickTargets": {
+    "message": "Obiettivi del clic automatico"
+  },
+  "popupAutoClickTargetsNote": {
+    "message": "Input del mouse realmente attendibile"
+  },
+  "popupAutoReload": {
+    "message": "Ricarica automatica"
+  },
+  "popupAutoReloadNote": {
+    "message": "Ricarica questa scheda in base all'intervallo"
+  },
+  "popupAutoStartNoteX": {
+    "message": "Si avvia da solo ogni volta che si apre {path}"
+  },
+  "popupAutostartOnRunning": {
+    "message": "Avvio automatico attivato — in esecuzione ora."
+  },
+  "popupAutostartRemoved": {
+    "message": "Avvio automatico rimosso per questa pagina."
+  },
+  "popupAutostartSavedNotStarted": {
+    "message": "Avvio automatico salvato, ma questa scheda non è riuscita ad avviarsi."
+  },
+  "popupAutostartThisPage": {
+    "message": "Avvia automaticamente questa pagina"
+  },
+  "popupBottomLeft": {
+    "message": "In basso a sinistra"
+  },
+  "popupBottomRight": {
+    "message": "In basso a destra"
+  },
+  "popupBuyCoffee": {
+    "message": "☕ Offrimi un caffè"
+  },
+  "popupCaseSensitive": {
+    "message": "Distingui maiuscole/minuscole"
+  },
+  "popupCaseSensitiveNote": {
+    "message": "Corrisponde esattamente a maiuscole e minuscole"
+  },
+  "popupCentre": {
+    "message": "Centro"
+  },
+  "popupCheckBeforeReload": {
+    "message": "Controlla prima di ogni ricaricamento"
+  },
+  "popupCheckBeforeReloadNote": {
+    "message": "Avvisa mentre la pagina è ancora aperta, poi ricarica"
+  },
+  "popupClickAutomation": {
+    "message": "Automazione del clic"
+  },
+  "popupClickFailed": {
+    "message": "Clic non riuscito"
+  },
+  "popupClickOnMatch": {
+    "message": "Clic alla corrispondenza di una parola chiave"
+  },
+  "popupClickOnMatchNote": {
+    "message": "Si attiva anche quando scatta il monitoraggio"
+  },
+  "popupClickSent": {
+    "message": "Clic inviato."
+  },
+  "popupClickUnavailable": {
+    "message": "Il clic automatico richiede un'API che solo Chrome (e altri browser basati su Chromium) offre alle estensioni — non disponibile qui. Ricarica e monitoraggio non sono interessati."
+  },
+  "popupClicksLabel": {
+    "message": "Clic"
+  },
+  "popupCoffee": {
+    "message": "Caffè"
+  },
+  "popupCoordinates": {
+    "message": "Coordinate"
+  },
+  "popupCouldNotOpenPicker": {
+    "message": "Impossibile aprire il selettore"
+  },
+  "popupCouldNotPlaySound": {
+    "message": "Impossibile riprodurre il suono"
+  },
+  "popupCouldNotSend": {
+    "message": "Invio non riuscito, riprova."
+  },
+  "popupCouldNotStart": {
+    "message": "Avvio non riuscito"
+  },
+  "popupCountdownDuration": {
+    "message": "Durata del conto alla rovescia"
+  },
+  "popupCountdownTimer": {
+    "message": "Timer con conto alla rovescia"
+  },
+  "popupCountsDownNote": {
+    "message": "Il conto alla rovescia parte non appena questa scheda è in esecuzione."
+  },
+  "popupCustom": {
+    "message": "Personalizzato"
+  },
+  "popupCustomDuration": {
+    "message": "Durata personalizzata"
+  },
+  "popupDateTime": {
+    "message": "Data e ora"
+  },
+  "popupDecrease": {
+    "message": "Diminuisci"
+  },
+  "popupDensity": {
+    "message": "Densità"
+  },
+  "popupDensityRoomy": {
+    "message": "Ampia"
+  },
+  "popupDesktopNotification": {
+    "message": "Notifica desktop"
+  },
+  "popupDesktopNotificationNote": {
+    "message": "Cliccaci per andare alla scheda"
+  },
+  "popupDetailAfterDur": {
+    "message": "dopo {dur}"
+  },
+  "popupDetailAfterEachLoad": {
+    "message": "dopo ogni caricamento"
+  },
+  "popupDetailAfterReloads": {
+    "message": "dopo {n} ricaricamenti"
+  },
+  "popupDetailAlertAnyChange": {
+    "message": "avvisa su qualsiasi modifica"
+  },
+  "popupDetailAlertIfFound": {
+    "message": "avvisa se compare"
+  },
+  "popupDetailAlertIfLost": {
+    "message": "avvisa se scompare"
+  },
+  "popupDetailAtSetTime": {
+    "message": "a un orario fissato"
+  },
+  "popupDetailClick": {
+    "message": "Clic"
+  },
+  "popupDetailEveryDur": {
+    "message": "ogni {dur}"
+  },
+  "popupDetailEveryRandom": {
+    "message": "ogni {min}–{max}s, casuale"
+  },
+  "popupDetailEverySecs": {
+    "message": "ogni {sec}s"
+  },
+  "popupDetailNever": {
+    "message": "mai"
+  },
+  "popupDetailOnlyOnMatch": {
+    "message": "solo alla corrispondenza"
+  },
+  "popupDetailPage": {
+    "message": "Pagina"
+  },
+  "popupDetailReload": {
+    "message": "Ricarica"
+  },
+  "popupDetailStops": {
+    "message": "Si ferma"
+  },
+  "popupDetailWatch": {
+    "message": "Monitoraggio"
+  },
+  "popupDetectionBehaviour": {
+    "message": "Comportamento al rilevamento"
+  },
+  "popupEvery": {
+    "message": "Ogni"
+  },
+  "popupExtensionSettings": {
+    "message": "Impostazioni dell'estensione"
+  },
+  "popupFeature": {
+    "message": "Funzione"
+  },
+  "popupFixed": {
+    "message": "Fisso"
+  },
+  "popupFocusMode": {
+    "message": "Modalità focus"
+  },
+  "popupFocusTheTab": {
+    "message": "Metti a fuoco la scheda"
+  },
+  "popupFocusTheTabNote": {
+    "message": "La porta in primo piano"
+  },
+  "popupFollowIt": {
+    "message": "Seguila"
+  },
+  "popupGlidePointer": {
+    "message": "Scorri il puntatore"
+  },
+  "popupGlidePointerNote": {
+    "message": "Attiva gli stati hover lungo il percorso"
+  },
+  "popupGoBackFirstUrl": {
+    "message": "Torna all'URL iniziale"
+  },
+  "popupGoToTab": {
+    "message": "Vai alla scheda"
+  },
+  "popupHardRefresh": {
+    "message": "Ricarica forzata"
+  },
+  "popupHardRefreshNote": {
+    "message": "Ignora la cache a ogni ricaricamento"
+  },
+  "popupHideSettings": {
+    "message": "Nascondi impostazioni"
+  },
+  "popupHowLong": {
+    "message": "Per quanto tempo"
+  },
+  "popupIgnoreTyping": {
+    "message": "Ignora la digitazione nei campi"
+  },
+  "popupIgnoreTypingNote": {
+    "message": "Usare un campo non conta come interazione"
+  },
+  "popupImmediately": {
+    "message": "immediatamente"
+  },
+  "popupIncrease": {
+    "message": "Aumenta"
+  },
+  "popupInteractNotePause": {
+    "message": "Un clic o un tasto mette in pausa il lavoro finché non lo riprendi."
+  },
+  "popupInteractNoteRestart": {
+    "message": "Un clic o un tasto riporta il conto alla rovescia a un intervallo completo."
+  },
+  "popupInteractNoteStop": {
+    "message": "Un clic o un tasto ferma completamente il lavoro."
+  },
+  "popupJitter": {
+    "message": "Variazione"
+  },
+  "popupJitterNote": {
+    "message": "Varia ogni intervallo del ±%"
+  },
+  "popupKeepAwake": {
+    "message": "Mantieni il sistema attivo"
+  },
+  "popupKeepAwakeNote": {
+    "message": "Evita la sospensione mentre questo lavoro è in esecuzione"
+  },
+  "popupKeepGoing": {
+    "message": "Continua"
+  },
+  "popupKeywordPlaceholder": {
+    "message": "parola chiave, regex o selettore"
+  },
+  "popupLastCheckedNotStarted": {
+    "message": "Ultimo controllo {when}: non avviato — {detail}"
+  },
+  "popupLastCheckedStarted": {
+    "message": "Ultimo controllo {when}: avviato."
+  },
+  "popupLengthNoteOnce": {
+    "message": "Riproduce il tono una volta e si ferma."
+  },
+  "popupLengthNoteSeconds": {
+    "message": "Si ripete per il numero di secondi indicato sopra."
+  },
+  "popupLengthNoteUntil": {
+    "message": "Si ripete finché non fai clic sulla notifica o la chiudi."
+  },
+  "popupMatchSystem": {
+    "message": "Segui il sistema"
+  },
+  "popupMatchedX": {
+    "message": "Corrispondenza: {match}"
+  },
+  "popupMaxReloads": {
+    "message": "Imposta numero di ricaricamenti"
+  },
+  "popupMaxReloadsNote": {
+    "message": "Si ferma dopo un numero fisso"
+  },
+  "popupModeNoteChanged": {
+    "message": "Avvisa su qualsiasi modifica nell'area monitorata — nessuna parola chiave necessaria."
+  },
+  "popupModeNoteFound": {
+    "message": "Avvisa non appena compare una parola chiave."
+  },
+  "popupModeNoteLost": {
+    "message": "Avvisa quando una parola chiave presente scompare."
+  },
+  "popupMonitoredArea": {
+    "message": "Area monitorata"
+  },
+  "popupMonitoringMode": {
+    "message": "Modalità di monitoraggio"
+  },
+  "popupNext": {
+    "message": "prossimo"
+  },
+  "popupNextClick": {
+    "message": "prossimo clic"
+  },
+  "popupNextReload": {
+    "message": "prossima ricarica"
+  },
+  "popupNextScan": {
+    "message": "prossima scansione"
+  },
+  "popupNoAlertsYet": {
+    "message": "Ancora nessun avviso"
+  },
+  "popupNoAlertsYetNote": {
+    "message": "Le corrispondenze di ogni scheda monitorata si raccolgono qui."
+  },
+  "popupNoEndpointsYet": {
+    "message": "Ancora nessun endpoint — impostane uno nelle Impostazioni"
+  },
+  "popupNoKeywordsPresent": {
+    "message": "Nessuna parola chiave presente al momento"
+  },
+  "popupNoKeywordsYet": {
+    "message": "Ancora nessuna parola chiave — aggiungine almeno una per iniziare a monitorare."
+  },
+  "popupNoStopCondition": {
+    "message": "Nessuna condizione di arresto sul lavoro in esecuzione."
+  },
+  "popupNoTabsRefreshing": {
+    "message": "Nessuna scheda in fase di ricaricamento"
+  },
+  "popupNoTabsRefreshingNote": {
+    "message": "Premi Avvia su una scheda qualsiasi e comparirà qui."
+  },
+  "popupNotNow": {
+    "message": "Non ora"
+  },
+  "popupOnATimer": {
+    "message": "A tempo"
+  },
+  "popupOpenSchedules": {
+    "message": "Apri le pianificazioni"
+  },
+  "popupOptions": {
+    "message": "Opzioni"
+  },
+  "popupOutlineMatch": {
+    "message": "Evidenzia la corrispondenza"
+  },
+  "popupOutlineMatchNote": {
+    "message": "Cerchia l'elemento per 8 s"
+  },
+  "popupPauseTitle": {
+    "message": "Pausa"
+  },
+  "popupPaused": {
+    "message": "In pausa"
+  },
+  "popupPausedLower": {
+    "message": "in pausa"
+  },
+  "popupPerFire": {
+    "message": "per attivazione"
+  },
+  "popupPickDateTime": {
+    "message": "Scegli una data e un'ora."
+  },
+  "popupPosition": {
+    "message": "Posizione"
+  },
+  "popupPresentNow": {
+    "message": "Presenti ora: {list}"
+  },
+  "popupRandom": {
+    "message": "Casuale"
+  },
+  "popupRandomRange": {
+    "message": "Intervallo casuale"
+  },
+  "popupRateLoop": {
+    "message": "Valuta Loop"
+  },
+  "popupRateNudge": {
+    "message": "Loop ti sta tornando utile? Una valutazione aiuta altri a trovarlo, e se ti ha già risparmiato qualche clic, un caffè mi rende sempre la giornata."
+  },
+  "popupRecheck": {
+    "message": "Ricontrolla"
+  },
+  "popupRecheckOffNote": {
+    "message": "Non utilizzato: «Controlla prima di ogni ricaricamento» esegue invece una scansione per ciclo."
+  },
+  "popupRecheckUnit": {
+    "message": "s (0 = a ogni caricamento)"
+  },
+  "popupRefreshing": {
+    "message": "In ricaricamento"
+  },
+  "popupReloadsBetween": {
+    "message": "Ricarica in un punto casuale tra {lo}s e {hi}s."
+  },
+  "popupReloadsEvery": {
+    "message": "Ricarica ogni {dur}."
+  },
+  "popupRemaining": {
+    "message": "Rimanente"
+  },
+  "popupReportBug": {
+    "message": "Segnala un problema"
+  },
+  "popupReportBugPrompt": {
+    "message": "Cos'è successo:\n\n\nCosa ti aspettavi:\n\n"
+  },
+  "popupReportBugTitle": {
+    "message": "Segnala un problema"
+  },
+  "popupRequestFeaturePrompt": {
+    "message": "Cosa dovrebbe fare Loop:\n\n"
+  },
+  "popupRunsUntilStopped": {
+    "message": "Rimane in esecuzione finché non lo fermi."
+  },
+  "popupScanFailed": {
+    "message": "Scansione non riuscita"
+  },
+  "popupScanMethod": {
+    "message": "Metodo di scansione"
+  },
+  "popupScanNoteHtml": {
+    "message": "Markup grezzo, quindi contano anche attributi e nodi nascosti. Più lento."
+  },
+  "popupScanNoteText": {
+    "message": "Legge ogni nodo di testo della pagina, incluso il contenuto nascosto, compresso o fuori vista, e i frame dello stesso dominio."
+  },
+  "popupScanNoteVisible": {
+    "message": "Solo ciò che viene effettivamente mostrato a schermo."
+  },
+  "popupSchedules": {
+    "message": "Pianificazioni"
+  },
+  "popupSchedulesNote": {
+    "message": "Si esegue automaticamente negli orari scelti nei giorni selezionati. Le pianificazioni si collegano alle regole di avvio automatico — gestiscile nelle Impostazioni."
+  },
+  "popupScopeOnNote": {
+    "message": "Attivo: ogni pagina di questo sito condivide queste impostazioni"
+  },
+  "popupScrollRestore": {
+    "message": "Mantieni la mia posizione di scorrimento"
+  },
+  "popupScrollRestoreNote": {
+    "message": "Torna dove eri dopo ogni ricaricamento"
+  },
+  "popupSecAfterLoad": {
+    "message": "s dopo il caricamento"
+  },
+  "popupSecondsOfQuiet": {
+    "message": "secondi di inattività prima"
+  },
+  "popupSelectorPlaceholder": {
+    "message": "#refresh-btn"
+  },
+  "popupSendWebhooks": {
+    "message": "Invia avvisi tramite webhook"
+  },
+  "popupSendingEllipsis": {
+    "message": "Invio…"
+  },
+  "popupSentThankYou": {
+    "message": "Inviato, grazie!"
+  },
+  "popupSetDurationAboveZero": {
+    "message": "Imposta una durata maggiore di zero."
+  },
+  "popupSettingsTitle": {
+    "message": "Impostazioni"
+  },
+  "popupShowSettings": {
+    "message": "Mostra impostazioni"
+  },
+  "popupSilenceAlertsTitle": {
+    "message": "Silenzia gli avvisi"
+  },
+  "popupSkipRepeated": {
+    "message": "Ignora parola chiave ripetuta"
+  },
+  "popupSkipRepeatedNote": {
+    "message": "Ignora una già segnalata"
+  },
+  "popupSound": {
+    "message": "Suono"
+  },
+  "popupSoundNote": {
+    "message": "Riproduce un tono alla corrispondenza"
+  },
+  "popupSoundUnavailable": {
+    "message": "Questo browser non supporta l'API audio richiesta dal suono di avviso. Notifiche, evidenziazione e webhook continuano a funzionare."
+  },
+  "popupSoundUrlPlaceholder": {
+    "message": "https://esempio.it/avviso.mp3"
+  },
+  "popupStart": {
+    "message": "Avvia"
+  },
+  "popupStatClicks": {
+    "message": "clic"
+  },
+  "popupStatMatches": {
+    "message": "corrispondenze"
+  },
+  "popupStatReloads": {
+    "message": "ricaricamenti"
+  },
+  "popupStopAll": {
+    "message": "ferma tutto"
+  },
+  "popupStopAt": {
+    "message": "Ferma alle"
+  },
+  "popupStopsAfter": {
+    "message": "Si ferma dopo {dur}."
+  },
+  "popupStopsAt": {
+    "message": "Si ferma alle {when}."
+  },
+  "popupTabInterval": {
+    "message": "Intervallo"
+  },
+  "popupTabMonitor": {
+    "message": "Monitoraggio"
+  },
+  "popupTabN": {
+    "message": "scheda {id}"
+  },
+  "popupTabTabs": {
+    "message": "Schede"
+  },
+  "popupTabTimer": {
+    "message": "Timer"
+  },
+  "popupTestClickOnce": {
+    "message": "Prova un clic"
+  },
+  "popupTestMatchNow": {
+    "message": "Prova corrispondenza ora"
+  },
+  "popupTimerPosition": {
+    "message": "Posizione del timer"
+  },
+  "popupTo": {
+    "message": "a"
+  },
+  "popupToneAlarm": {
+    "message": "Allarme"
+  },
+  "popupToneBuzz": {
+    "message": "Ronzio"
+  },
+  "popupToneChime": {
+    "message": "Campanello"
+  },
+  "popupToneFromUrl": {
+    "message": "Da un URL…"
+  },
+  "popupTonePing": {
+    "message": "Ping"
+  },
+  "popupTopLeft": {
+    "message": "In alto a sinistra"
+  },
+  "popupTopRight": {
+    "message": "In alto a destra"
+  },
+  "popupTurnOnNotification": {
+    "message": "Attiva la notifica desktop, altrimenti non c'è nulla da chiudere."
+  },
+  "popupUiCosmetics": {
+    "message": "Aspetto dell'interfaccia"
+  },
+  "popupUnsupportedPage": {
+    "message": "pagina non supportata"
+  },
+  "popupUrlChanges": {
+    "message": "Se l'URL cambia"
+  },
+  "popupUrlModeFollow": {
+    "message": "Continua a ricaricare dove finisce la pagina"
+  },
+  "popupUrlModeOriginal": {
+    "message": "Torna all'URL da cui sei partito"
+  },
+  "popupVisualTimer": {
+    "message": "Mostra timer visivo"
+  },
+  "popupVisualTimerNote": {
+    "message": "Sovrappone un conto alla rovescia sulla pagina"
+  },
+  "popupWait": {
+    "message": "Attendi"
+  },
+  "popupWaitFor": {
+    "message": "Attendi"
+  },
+  "popupWebhooksLink": {
+    "message": "Webhook"
+  },
+  "popupWhenYouUsePage": {
+    "message": "Quando usi la pagina"
+  },
+  "popupWhenYouUsePageNote": {
+    "message": "Non ricaricare togliendoti la pagina da sotto mentre leggi"
+  },
+  "popupWholePage": {
+    "message": "l'intera pagina"
+  },
+  "popupWholeSite": {
+    "message": "Usa per l'intero sito"
+  },
+  "popupWholeSiteNote": {
+    "message": "Disattivato: queste impostazioni si applicano solo a questa pagina"
+  },
+  "popupWriteSomethingFirst": {
+    "message": "Scrivi prima qualcosa."
+  },
+  "popupXY": {
+    "message": "X / Y"
+  },
+  "settingsAddSound": {
+    "message": "Aggiungi un suono…"
+  },
+  "settingsAddWebhook": {
+    "message": "Aggiungi webhook"
+  },
+  "settingsAlertOnFirstScanNote": {
+    "message": "Segnala una parola chiave già presente nella pagina all'avvio di un lavoro, invece di considerarla come punto di partenza e attendere un ricaricamento"
+  },
+  "settingsAtTime": {
+    "message": "A un orario"
+  },
+  "settingsAutoFailed": {
+    "message": "Impossibile avviare"
+  },
+  "settingsAutoLogEmpty": {
+    "message": "Nessun controllo effettuato. Apri una pagina che dovrebbe avviarsi automaticamente."
+  },
+  "settingsAutoNoMatch": {
+    "message": "Nessuna corrispondenza"
+  },
+  "settingsAutoOff": {
+    "message": "Disattivato"
+  },
+  "settingsAutoScrollRestore": {
+    "message": "Ripristino automatico dello scorrimento"
+  },
+  "settingsAutoScrollRestoreNote": {
+    "message": "Torna dove eri dopo ogni ricaricamento, invece che in cima"
+  },
+  "settingsAutoSkipped": {
+    "message": "Non avviato"
+  },
+  "settingsAutoStartUrls": {
+    "message": "URL di avvio automatico"
+  },
+  "settingsAutoStartUrlsNote": {
+    "message": "Uno per riga. I pattern corrispondono in qualsiasi punto dell'URL e <code>*</code> è un carattere jolly, quindi <code>esempio.it/coda</code> è sufficiente. Ciascuno si avvia con l'ultima configurazione salvata per quel sito. Solo le voci senza jolly possono essere riaperte al riavvio: per un pattern non esiste una pagina unica."
+  },
+  "settingsAutoStartUrlsPlaceholder": {
+    "message": "esempio.it/coda\nhttps://stato.esempio.it/incidenti"
+  },
+  "settingsAutoStarted": {
+    "message": "Avviato"
+  },
+  "settingsAutostartLead": {
+    "message": "Quali URL iniziano a ricaricarsi da soli all'apertura, o all'avvio di Chrome."
+  },
+  "settingsBugPrompt": {
+    "message": "Cosa è successo:\n\n\nCosa ti aspettavi invece:\n\n"
+  },
+  "settingsChangeShortcuts": {
+    "message": "Cambia le scorciatoie in Chrome"
+  },
+  "settingsCheckJustBeforeReload": {
+    "message": "Controlla appena prima di ogni ricaricamento"
+  },
+  "settingsCheckJustBeforeReloadNote": {
+    "message": "Avvisa mentre la pagina è ancora a schermo, poi ricarica — invece di interrogarla, cosa che reagisce sia ai tuoi clic sia ai cambiamenti della pagina"
+  },
+  "settingsClickingUsesDebugger": {
+    "message": "Il clic usa l'API di debug di Chrome — è ciò che rende l'input reale anziché sintetico, ed è per questo che Chrome mostra un banner «debug in corso» quando il clic automatico è attivo. Ricarica e monitoraggio non la attivano mai."
+  },
+  "settingsCmdPauseNote": {
+    "message": "Mette in pausa il conto alla rovescia senza perdere le impostazioni"
+  },
+  "settingsCmdSilenceNote": {
+    "message": "Interrompe un tono in riproduzione continua"
+  },
+  "settingsCmdToggleNote": {
+    "message": "Agisce sulla scheda in primo piano"
+  },
+  "settingsCoffeeAppreciated": {
+    "message": "Un caffè è sempre apprezzato, mai preteso."
+  },
+  "settingsComfortable": {
+    "message": "Comoda"
+  },
+  "settingsCouldNotPlay": {
+    "message": "Impossibile riprodurre."
+  },
+  "settingsCouldNotPlaySound": {
+    "message": "Impossibile riprodurre questo suono"
+  },
+  "settingsCouldNotSave": {
+    "message": "Impossibile salvare: {msg}"
+  },
+  "settingsCount": {
+    "message": "Conteggio"
+  },
+  "settingsCountdownLead": {
+    "message": "Come termina un lavoro, salvo diversa indicazione di un sito."
+  },
+  "settingsCountdownOnIcon": {
+    "message": "Conto alla rovescia sull'icona"
+  },
+  "settingsCountdownOnIconNote": {
+    "message": "Mostra il tempo alla prossima azione sull'icona della barra degli strumenti"
+  },
+  "settingsCustomSounds": {
+    "message": "Suoni personalizzati"
+  },
+  "settingsCustomSoundsNote": {
+    "message": "Aggiungi il tuo audio e comparirà nell'elenco dei toni qui e nella finestra di Loop. Salvato su questo computer, fino a <b id=\"soundLimit\">1 MB</b> ciascuno e <b id=\"soundMax\">5</b> in totale — Chrome limita quanto un'estensione può conservare localmente."
+  },
+  "settingsDataLead": {
+    "message": "Tutto resta su questo computer. Nulla viene caricato online, e non esiste alcun account."
+  },
+  "settingsDefaultNotValue": {
+    "message": "Questo imposta il valore predefinito, non il valore stesso."
+  },
+  "settingsDefaultNotValueNote": {
+    "message": "Il numero, la durata o l'orario esatti appartengono a ciascun sito — impostali nel pannello <b>Timer</b> della finestra di Loop, dove si applicano alla pagina che stai guardando. Un limite di ricaricamenti diverso da zero si applica sempre in aggiunta, quindi se sono impostati due limiti vince il primo raggiunto."
+  },
+  "settingsDensityNote": {
+    "message": "Comoda, o compatta per farne stare di più"
+  },
+  "settingsEndpointUrl": {
+    "message": "URL dell'endpoint"
+  },
+  "settingsEverythingReset": {
+    "message": "Tutto ripristinato."
+  },
+  "settingsExactDomain": {
+    "message": "dominio esatto"
+  },
+  "settingsExactSubdomain": {
+    "message": "sottodominio esatto"
+  },
+  "settingsExportSettings": {
+    "message": "Esporta impostazioni"
+  },
+  "settingsExportUrls": {
+    "message": "Esporta URL"
+  },
+  "settingsExported": {
+    "message": "Esportato."
+  },
+  "settingsFeaturePrompt": {
+    "message": "Cosa dovrebbe fare Loop:\n\n"
+  },
+  "settingsFocusModeNote": {
+    "message": "Nasconde i pannelli avanzati: Timer, Schede, Regole"
+  },
+  "settingsFocusTheTabNote": {
+    "message": "La porta in primo piano alla corrispondenza"
+  },
+  "settingsFollow": {
+    "message": "Segui"
+  },
+  "settingsFontLicense": {
+    "message": "Manrope e Chakra Petch sono incluse con licenza SIL Open Font License."
+  },
+  "settingsFoundProblem": {
+    "message": "Hai trovato un problema, o manca qualcosa?"
+  },
+  "settingsFoundProblemNote": {
+    "message": "Arriva direttamente a noi — nessuna app di posta necessaria."
+  },
+  "settingsGroupApplication": {
+    "message": "Applicazione"
+  },
+  "settingsGroupExtension": {
+    "message": "Impostazioni dell'estensione"
+  },
+  "settingsHardRefreshNote": {
+    "message": "Ignora la cache a ogni ricaricamento"
+  },
+  "settingsHookCustomUrl": {
+    "message": "URL personalizzato"
+  },
+  "settingsHookEndpointReplied": {
+    "message": "{name}: l'endpoint ha risposto {status}"
+  },
+  "settingsHookEnterUrl": {
+    "message": "Inserisci un URL http(s) completo."
+  },
+  "settingsHookFailed": {
+    "message": "{name}: {msg}"
+  },
+  "settingsHookFailedGeneric": {
+    "message": "non riuscito"
+  },
+  "settingsHookNamePlaceholder": {
+    "message": "Telegram, Discord, ntfy…"
+  },
+  "settingsHookSaveChanges": {
+    "message": "Salva modifiche"
+  },
+  "settingsHookSaved": {
+    "message": "Salvato."
+  },
+  "settingsHookTest": {
+    "message": "Testa"
+  },
+  "settingsHookTesting": {
+    "message": "…"
+  },
+  "settingsHotkeyUnassigned": {
+    "message": "non assegnato"
+  },
+  "settingsHotkeysLead": {
+    "message": "Chrome gestisce le scorciatoie da tastiera, quindi le combinazioni stesse si cambiano nella pagina delle scorciatoie di Chrome."
+  },
+  "settingsHowLongNote": {
+    "message": "Una volta, per un numero definito di secondi, o finché non lo chiudi"
+  },
+  "settingsIgnoreTypingNote": {
+    "message": "Mantiene attivo il conto alla rovescia mentre usi un campo di testo"
+  },
+  "settingsImportEllipsis": {
+    "message": "Importa…"
+  },
+  "settingsImportFailed": {
+    "message": "Importazione non riuscita: {msg}"
+  },
+  "settingsImportUrls": {
+    "message": "Importa URL"
+  },
+  "settingsImported": {
+    "message": "Importato."
+  },
+  "settingsIntervalLead": {
+    "message": "Valori predefiniti per un sito non ancora configurato. I siti già configurati mantengono le proprie impostazioni."
+  },
+  "settingsJitterNote": {
+    "message": "Varia ogni intervallo del ±%"
+  },
+  "settingsKeepAwakeNote": {
+    "message": "Evita la sospensione mentre un lavoro è in esecuzione"
+  },
+  "settingsLanguage": {
+    "message": "Lingua"
+  },
+  "settingsLanguageAuto": {
+    "message": "Come il browser"
+  },
+  "settingsLanguageNote": {
+    "message": "Il testo tradotto torna all'inglese ovunque manchi una stringa"
+  },
+  "settingsLengthNoteOnce": {
+    "message": "Il tono suona una volta e si ferma."
+  },
+  "settingsLengthNoteSeconds": {
+    "message": "Il tono si ripete per il numero di secondi indicato sopra."
+  },
+  "settingsLengthNoteUntil": {
+    "message": "Il tono si ripete finché la notifica desktop non viene cliccata o chiusa — lascia quindi attive le notifiche."
+  },
+  "settingsLoopSavingClicking": {
+    "message": "Loop ti sta risparmiando qualche clic?"
+  },
+  "settingsMatchType": {
+    "message": "Tipo di corrispondenza"
+  },
+  "settingsMatchTypeNote": {
+    "message": "Come vengono interpretate le parole chiave"
+  },
+  "settingsMode": {
+    "message": "Modalità"
+  },
+  "settingsModeNote": {
+    "message": "Quando un monitoraggio deve attivarsi"
+  },
+  "settingsMonitorLead": {
+    "message": "Valori predefiniti per monitorare una pagina non ancora configurata."
+  },
+  "settingsName": {
+    "message": "Nome"
+  },
+  "settingsNameVersion": {
+    "message": "{name} · versione {v}"
+  },
+  "settingsNavAbout": {
+    "message": "Informazioni"
+  },
+  "settingsNavAppearance": {
+    "message": "Aspetto"
+  },
+  "settingsNavAutostart": {
+    "message": "Avvio automatico"
+  },
+  "settingsNavCountdown": {
+    "message": "Conto alla rovescia"
+  },
+  "settingsNavData": {
+    "message": "Dati"
+  },
+  "settingsNavHotkeys": {
+    "message": "Scorciatoie"
+  },
+  "settingsNavInterval": {
+    "message": "Intervallo di tempo"
+  },
+  "settingsNavMonitor": {
+    "message": "Monitoraggio pagina"
+  },
+  "settingsNavNotify": {
+    "message": "Notifiche"
+  },
+  "settingsNavSites": {
+    "message": "Siti salvati"
+  },
+  "settingsNever": {
+    "message": "Mai"
+  },
+  "settingsNoSitesSaved": {
+    "message": "Ancora nessun sito salvato"
+  },
+  "settingsNoSitesSavedNote": {
+    "message": "Cambia un'impostazione qualsiasi nella finestra di Loop e questo sito verrà ricordato qui."
+  },
+  "settingsNoUrlRules": {
+    "message": "Nessuna regola URL"
+  },
+  "settingsNoUrlRulesNote": {
+    "message": "Le regole arrivano con un file di impostazioni importato. Per tutto il resto basta un pattern in URL di avvio automatico sopra."
+  },
+  "settingsNoWebhooksYet": {
+    "message": "Nessun webhook configurato. Aggiungine uno sotto per ricevere un POST a ogni corrispondenza."
+  },
+  "settingsNotAnExport": {
+    "message": "Quel file non è un'esportazione delle impostazioni"
+  },
+  "settingsNotifyLead": {
+    "message": "Cosa succede quando una pagina monitorata ottiene una corrispondenza."
+  },
+  "settingsOutlineMatchNote": {
+    "message": "Cerchia l'elemento per otto secondi"
+  },
+  "settingsPlayFor": {
+    "message": "Riproduci per"
+  },
+  "settingsPlayForNote": {
+    "message": "Secondi durante i quali ripetere il tono"
+  },
+  "settingsPresetButtons": {
+    "message": "Pulsanti preimpostati"
+  },
+  "settingsPresetButtonsNote": {
+    "message": "I chip di selezione rapida sotto la manopola dell'intervallo, in secondi. Separati da virgole."
+  },
+  "settingsPresetsPlaceholder": {
+    "message": "5, 10, 30, 60, 300"
+  },
+  "settingsRefresh": {
+    "message": "Aggiorna"
+  },
+  "settingsRefreshOnRestart": {
+    "message": "Ricarica al riavvio del browser"
+  },
+  "settingsRefreshOnRestartNote": {
+    "message": "Riapre questi URL e li avvia quando Chrome si avvia"
+  },
+  "settingsRefreshOnUrlOpen": {
+    "message": "Ricarica all'apertura dell'URL"
+  },
+  "settingsRefreshOnUrlOpenNote": {
+    "message": "Si avvia automaticamente quando uno di questi URL viene aperto"
+  },
+  "settingsReloadBehaviour": {
+    "message": "Comportamento di ricarica"
+  },
+  "settingsReloadBehaviourNote": {
+    "message": "Come un ricaricamento tratta la pagina che stai già guardando."
+  },
+  "settingsReportBug": {
+    "message": "Segnala un bug"
+  },
+  "settingsReportCouldNotSend": {
+    "message": "Impossibile inviare: riprova."
+  },
+  "settingsReportSend": {
+    "message": "Invia"
+  },
+  "settingsReportSending": {
+    "message": "Invio in corso…"
+  },
+  "settingsReportSent": {
+    "message": "Inviato — grazie!"
+  },
+  "settingsReportWriteFirst": {
+    "message": "Scrivi qualcosa prima."
+  },
+  "settingsRequestFeature": {
+    "message": "Richiedi una funzione"
+  },
+  "settingsResetConfirm": {
+    "message": "Eliminare tutti i siti salvati, le regole e le preferenze? L'operazione non può essere annullata."
+  },
+  "settingsResetEverything": {
+    "message": "Ripristina tutto"
+  },
+  "settingsRuleClick": {
+    "message": "clic"
+  },
+  "settingsRuleEveryDay": {
+    "message": "ogni giorno"
+  },
+  "settingsRuleNothing": {
+    "message": "niente"
+  },
+  "settingsRuleReload": {
+    "message": "ricarica"
+  },
+  "settingsRuleSelectedDays": {
+    "message": "giorni selezionati"
+  },
+  "settingsRuleWatch": {
+    "message": "monitora"
+  },
+  "settingsSaved": {
+    "message": "Salvato"
+  },
+  "settingsScanMethodNote": {
+    "message": "Tutto il testo copre l'intera pagina inclusi i nodi nascosti e fuori vista; Visibile è solo ciò che viene renderizzato"
+  },
+  "settingsSecondsBetweenReloads": {
+    "message": "Secondi tra i ricaricamenti"
+  },
+  "settingsSiteNoActions": {
+    "message": "nessuna azione abilitata"
+  },
+  "settingsSiteReload": {
+    "message": "ricarica ogni {sec}s"
+  },
+  "settingsSiteWatch": {
+    "message": "monitora {n} parola/e chiave"
+  },
+  "settingsSitesLead": {
+    "message": "Una configurazione salvata per ciascuna origine."
+  },
+  "settingsSkipRepeats": {
+    "message": "Ignora le ripetizioni"
+  },
+  "settingsSkipRepeatsNote": {
+    "message": "Silenzia una parola chiave dopo la prima segnalazione"
+  },
+  "settingsSoundAdded": {
+    "message": "Aggiunto {name}."
+  },
+  "settingsSoundFileUrl": {
+    "message": "URL del file audio"
+  },
+  "settingsSoundFileUrlNote": {
+    "message": "Qualsiasi file audio che Chrome può riprodurre, recuperato e messo in cache alla prima riproduzione"
+  },
+  "settingsSoundLength": {
+    "message": "Durata del suono"
+  },
+  "settingsSoundLimitReached": {
+    "message": "Contiene già {n} suoni — eliminane prima uno."
+  },
+  "settingsSoundTooLarge": {
+    "message": "Troppo grande: {size} KB, il limite è 1 MB."
+  },
+  "settingsStayFirstUrl": {
+    "message": "Resta sul primo URL"
+  },
+  "settingsStopAfterMatching": {
+    "message": "Ferma dopo la corrispondenza"
+  },
+  "settingsStopAfterMatchingNote": {
+    "message": "Termina il lavoro non appena si attiva"
+  },
+  "settingsStopCondition": {
+    "message": "Condizione di arresto"
+  },
+  "settingsStopConditionNote": {
+    "message": "Si applica ai siti appena configurati"
+  },
+  "settingsSupport": {
+    "message": "Assistenza"
+  },
+  "settingsSupportedFormats": {
+    "message": "Formati supportati"
+  },
+  "settingsSystemTitle": {
+    "message": "Sistema"
+  },
+  "settingsTheme": {
+    "message": "Tema"
+  },
+  "settingsThemeNote": {
+    "message": "Chiaro, scuro o come il sistema"
+  },
+  "settingsTone": {
+    "message": "Tono"
+  },
+  "settingsToneFromUrl": {
+    "message": "Da un URL"
+  },
+  "settingsToneNote": {
+    "message": "Sintetizzato, senza file audio coinvolti"
+  },
+  "settingsUrlChanges": {
+    "message": "Cambi di URL e reindirizzamenti"
+  },
+  "settingsUrlChangesNote": {
+    "message": "Cosa fare se la pagina naviga altrove a metà del lavoro"
+  },
+  "settingsUrlRules": {
+    "message": "Regole URL"
+  },
+  "settingsUrlRulesNote": {
+    "message": "Le regole portano con sé impostazioni salvate proprie e finestre opzionali di giorni e orari, quindi possono fare ciò che un semplice pattern nel campo sopra non può: eseguire un URL solo tra certi orari, in certi giorni."
+  },
+  "settingsUrlsImported": {
+    "message": "Importati {count}, {total} in totale."
+  },
+  "settingsVisualTimer": {
+    "message": "Timer visivo"
+  },
+  "settingsVisualTimerNote": {
+    "message": "Sovrappone un conto alla rovescia sulla pagina stessa"
+  },
+  "settingsVolume": {
+    "message": "Volume"
+  },
+  "settingsWaitBeforeRestarting": {
+    "message": "Attendi prima di riavviare"
+  },
+  "settingsWaitBeforeRestartingNote": {
+    "message": "Secondi di inattività prima che il conto alla rovescia ricominci."
+  },
+  "settingsWebhookDefault": {
+    "message": "Webhook"
+  },
+  "settingsWebhooksNote": {
+    "message": "Ogni webhook attivato riceve un POST quando un monitoraggio scatta, con <code>keyword</code>, <code>type</code> e <code>url</code> — i nomi di campo che la maggior parte dei modelli si aspetta. Il contenuto della pagina non viene mai inviato."
+  },
+  "settingsWhenYouUsePageNote": {
+    "message": "Un ricaricamento non dovrebbe toglierti la pagina da sotto mentre la leggi"
+  },
+  "settingsWhyAutostart": {
+    "message": "Perché l'avvio automatico è scattato oppure no"
+  },
+  "settingsWhyAutostartNote": {
+    "message": "Le ultime pagine controllate, le più recenti per prime. Se l'avvio automatico non fa ciò che ti aspetti, il motivo è qui."
+  },
+  "settingsWildcardPath": {
+    "message": "percorso con carattere jolly"
+  },
+  "settingsWildcardSubdomainPath": {
+    "message": "sottodominio e percorso con carattere jolly"
+  },
+  "unitClick": {
+    "message": "clic"
+  },
+  "unitClicks": {
+    "message": "clic"
+  },
+  "unitEndpoint": {
+    "message": "endpoint"
+  },
+  "unitEndpoints": {
+    "message": "endpoint"
+  },
+  "unitMatch": {
+    "message": "corrispondenza"
+  },
+  "unitMatches": {
+    "message": "corrispondenze"
+  },
+  "unitReload": {
+    "message": "ricaricamento"
+  },
+  "unitReloads": {
+    "message": "ricaricamenti"
+  }
+}

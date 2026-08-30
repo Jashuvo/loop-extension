@@ -1,0 +1,1514 @@
+{
+  "bgAlertSoundError": {
+    "message": "提示音错误：{msg}"
+  },
+  "bgErrClickingDisabled": {
+    "message": "此版本已禁用点击功能（缺少调试器权限）。"
+  },
+  "bgErrCouldNotAttachDebugger": {
+    "message": "无法连接调试器：{msg}"
+  },
+  "bgErrCouldNotLocateElement": {
+    "message": "无法定位目标元素"
+  },
+  "bgErrCouldNotPlayAlert": {
+    "message": "无法播放提示音"
+  },
+  "bgErrCustomSoundGone": {
+    "message": "该自定义提示音已不存在"
+  },
+  "bgErrElementNoSize": {
+    "message": "目标元素尺寸为零"
+  },
+  "bgErrEnableSomething": {
+    "message": "请至少启用自动刷新、自动点击或页面监控中的一项。"
+  },
+  "bgErrInternalPage": {
+    "message": "Chrome 禁止在内部页面上进行自动化操作。请打开普通的 http(s) 网页。"
+  },
+  "bgErrInvalidRegexKw": {
+    "message": "无效的正则表达式：{kw}"
+  },
+  "bgErrInvalidSelector": {
+    "message": "无效的 CSS 选择器"
+  },
+  "bgErrInvalidSelectorKw": {
+    "message": "无效的选择器：{kw}"
+  },
+  "bgErrMonitorAreaNotFound": {
+    "message": "未找到监控区域：{scope}"
+  },
+  "bgErrMonitorUnreadable": {
+    "message": "监控功能无法读取页面内容"
+  },
+  "bgErrNoAudioApi": {
+    "message": "当前浏览器缺少用于播放提示音的音频 API。"
+  },
+  "bgErrNoWebhookUrl": {
+    "message": "未设置 Webhook URL"
+  },
+  "bgErrPickSoundUrl": {
+    "message": "请先选择音频文件的 URL"
+  },
+  "bgErrSelectorNoMatch": {
+    "message": "选择器未匹配到任何元素"
+  },
+  "bgErrUnknownMessage": {
+    "message": "未知消息类型：{type}"
+  },
+  "bgErrWeb3FormsHttp": {
+    "message": "Web3Forms 返回 HTTP {status}"
+  },
+  "bgNotifyCaptchaDetected": {
+    "message": "检测到验证码 (Captcha)"
+  },
+  "bgNotifyErrorPageDetected": {
+    "message": "检测到错误页面"
+  },
+  "bgNotifyMatch": {
+    "message": "匹配成功：{list}"
+  },
+  "bgNotifyOnHost": {
+    "message": "位于 {host}"
+  },
+  "bgNotifyPageChanged": {
+    "message": "页面内容发生变化"
+  },
+  "bgNotifyWatchedPageTriggered": {
+    "message": "受监控的页面触发了警报"
+  },
+  "bgReasonCountdownFinished": {
+    "message": "倒计时结束"
+  },
+  "bgReasonDebuggerDetached": {
+    "message": "调试器已断开（{reason}）— 点击已停止"
+  },
+  "bgReasonMatched": {
+    "message": "找到「{match}」— 已停止"
+  },
+  "bgReasonOutsideSchedule": {
+    "message": "不在设定的运行时间段内"
+  },
+  "bgReasonStoppedAfterReloads": {
+    "message": "在完成 {n} 次刷新后停止"
+  },
+  "bgReasonStoppedAll": {
+    "message": "已全部停止"
+  },
+  "bgReasonStoppedByShortcut": {
+    "message": "通过快捷键停止"
+  },
+  "bgReasonStoppedInteraction": {
+    "message": "已停止：检测到您正在操作页面"
+  },
+  "bgReasonStoppedManually": {
+    "message": "手动停止"
+  },
+  "bgReasonTabClosed": {
+    "message": "标签页已关闭"
+  },
+  "bgWebhookFailed": {
+    "message": "Webhook「{name}」发送失败：{msg}"
+  },
+  "cmdPauseJob": {
+    "message": "暂停或恢复当前标签页任务"
+  },
+  "cmdSilenceAlerts": {
+    "message": "静音提示音"
+  },
+  "cmdToggleJob": {
+    "message": "在当前标签页启动或停止任务"
+  },
+  "commonAdd": {
+    "message": "添加"
+  },
+  "commonAllText": {
+    "message": "全部文本"
+  },
+  "commonAnyChange": {
+    "message": "任何变动"
+  },
+  "commonCancel": {
+    "message": "取消"
+  },
+  "commonClearAll": {
+    "message": "全部清除"
+  },
+  "commonClearAll2": {
+    "message": "全部清除"
+  },
+  "commonCompact": {
+    "message": "紧凑"
+  },
+  "commonDark": {
+    "message": "深色"
+  },
+  "commonDismiss": {
+    "message": "关闭"
+  },
+  "commonDuration": {
+    "message": "时长"
+  },
+  "commonFor": {
+    "message": "持续"
+  },
+  "commonFor2": {
+    "message": "适用于"
+  },
+  "commonFound": {
+    "message": "已找到"
+  },
+  "commonHours": {
+    "message": "小时"
+  },
+  "commonHrs": {
+    "message": "小时"
+  },
+  "commonHtml": {
+    "message": "HTML"
+  },
+  "commonInterval": {
+    "message": "刷新间隔"
+  },
+  "commonLight": {
+    "message": "浅色"
+  },
+  "commonLost": {
+    "message": "消失"
+  },
+  "commonMin": {
+    "message": "分"
+  },
+  "commonNothing": {
+    "message": "无操作"
+  },
+  "commonOff": {
+    "message": "关闭"
+  },
+  "commonOn": {
+    "message": "开启"
+  },
+  "commonOnce": {
+    "message": "仅一次"
+  },
+  "commonPause": {
+    "message": "暂停"
+  },
+  "commonPick": {
+    "message": "选取…"
+  },
+  "commonPick2": {
+    "message": "选取…"
+  },
+  "commonPlay": {
+    "message": "播放"
+  },
+  "commonRegex": {
+    "message": "正则表达式"
+  },
+  "commonRemove": {
+    "message": "移除"
+  },
+  "commonReset": {
+    "message": "重置"
+  },
+  "commonRestart": {
+    "message": "重新开始"
+  },
+  "commonResume": {
+    "message": "继续"
+  },
+  "commonSec": {
+    "message": "秒"
+  },
+  "commonSeconds": {
+    "message": "秒"
+  },
+  "commonSeconds2": {
+    "message": "秒"
+  },
+  "commonSelector": {
+    "message": "选择器"
+  },
+  "commonSend": {
+    "message": "发送"
+  },
+  "commonStop": {
+    "message": "停止"
+  },
+  "commonText": {
+    "message": "文本"
+  },
+  "commonUntilDismissed": {
+    "message": "直到关闭"
+  },
+  "commonVisible": {
+    "message": "可见"
+  },
+  "extActionTitle": {
+    "message": "自动刷新与鼠标点击器"
+  },
+  "extDescription": {
+    "message": "自动刷新标签页、使用真实鼠标事件自动点击，并在页面出现目标文字时立即发出提醒。"
+  },
+  "extDescriptionFirefox": {
+    "message": "自动刷新标签页并在页面出现目标文字时立即发出提醒。"
+  },
+  "extName": {
+    "message": "自动刷新、点击与网页监控 — Loop"
+  },
+  "extNameFirefox": {
+    "message": "自动刷新与网页监控 — Loop"
+  },
+  "popupActionOnDetection": {
+    "message": "检测到目标时的动作"
+  },
+  "popupAddAnother": {
+    "message": "添加另一个…"
+  },
+  "popupAddYourOwn": {
+    "message": "添加自定义…"
+  },
+  "popupAfterEachLoad": {
+    "message": "每次加载后"
+  },
+  "popupAlarmCaptcha": {
+    "message": "验证码报警"
+  },
+  "popupAlarmCaptchaNote": {
+    "message": "检测到人机验证时发出提醒"
+  },
+  "popupAlarmError": {
+    "message": "错误页面报警"
+  },
+  "popupAlarmErrorNote": {
+    "message": "遇到 4xx/5xx 错误或无法访问时报警"
+  },
+  "popupAlertOnFirstScan": {
+    "message": "首次扫描即报警"
+  },
+  "popupAlertOnFirstScanNote": {
+    "message": "若页面已包含关键词直接提醒，无需等待刷新"
+  },
+  "popupAlertSettings": {
+    "message": "警报设置"
+  },
+  "popupAlerts": {
+    "message": "警报"
+  },
+  "popupAlertsSilenced": {
+    "message": "警报已静音。"
+  },
+  "popupAlreadyOnPage": {
+    "message": "目标关键词已存在于页面中，无需重复提醒。页面重新加载并再次出现时将发出警报。"
+  },
+  "popupAppearance": {
+    "message": "外观"
+  },
+  "popupArea": {
+    "message": "区域"
+  },
+  "popupAutoClickTargets": {
+    "message": "自动点击目标"
+  },
+  "popupAutoClickTargetsNote": {
+    "message": "真实可信的鼠标点击"
+  },
+  "popupAutoReload": {
+    "message": "自动刷新"
+  },
+  "popupAutoReloadNote": {
+    "message": "按照设定的间隔自动刷新当前标签页"
+  },
+  "popupAutoStartNoteX": {
+    "message": "打开 {path} 时自动启动"
+  },
+  "popupAutostartOnRunning": {
+    "message": "自动启动已开启 — 正在运行。"
+  },
+  "popupAutostartRemoved": {
+    "message": "已移除该页面的自动启动。"
+  },
+  "popupAutostartSavedNotStarted": {
+    "message": "已保存自动启动，但此标签页无法启动。"
+  },
+  "popupAutostartThisPage": {
+    "message": "此页面自动启动"
+  },
+  "popupBottomLeft": {
+    "message": "左下角"
+  },
+  "popupBottomRight": {
+    "message": "右下角"
+  },
+  "popupBuyCoffee": {
+    "message": "☕ 请作者喝杯咖啡"
+  },
+  "popupCaseSensitive": {
+    "message": "区分大小写"
+  },
+  "popupCaseSensitiveNote": {
+    "message": "严格区分英文大小写"
+  },
+  "popupCentre": {
+    "message": "居中"
+  },
+  "popupCheckBeforeReload": {
+    "message": "每次刷新前先检查"
+  },
+  "popupCheckBeforeReloadNote": {
+    "message": "在当前页面有效时先报警，随后刷新"
+  },
+  "popupClickAutomation": {
+    "message": "点击自动化"
+  },
+  "popupClickFailed": {
+    "message": "点击失败"
+  },
+  "popupClickOnMatch": {
+    "message": "仅匹配时点击"
+  },
+  "popupClickOnMatchNote": {
+    "message": "仅在关键词匹配成功时触发点击"
+  },
+  "popupClickSent": {
+    "message": "已发送点击。"
+  },
+  "popupClickUnavailable": {
+    "message": "Firefox 不支持自动点击（需要 Chrome 调试器 API）。"
+  },
+  "popupClicksLabel": {
+    "message": "点击次数"
+  },
+  "popupCoffee": {
+    "message": "赞助支持"
+  },
+  "popupCoordinates": {
+    "message": "坐标"
+  },
+  "popupCouldNotOpenPicker": {
+    "message": "无法打开元素选取器"
+  },
+  "popupCouldNotPlaySound": {
+    "message": "无法播放声音"
+  },
+  "popupCouldNotSend": {
+    "message": "无法发送 — 请重试。"
+  },
+  "popupCouldNotStart": {
+    "message": "无法启动"
+  },
+  "popupCountdownDuration": {
+    "message": "倒计时时长"
+  },
+  "popupCountdownTimer": {
+    "message": "倒计时定时器"
+  },
+  "popupCountsDownNote": {
+    "message": "当前标签页任务启动后将开始倒计时。"
+  },
+  "popupCustom": {
+    "message": "自定义"
+  },
+  "popupCustomDuration": {
+    "message": "自定义时长"
+  },
+  "popupDateTime": {
+    "message": "日期与时间"
+  },
+  "popupDecrease": {
+    "message": "减少"
+  },
+  "popupDensity": {
+    "message": "界面密度"
+  },
+  "popupDensityRoomy": {
+    "message": "宽松"
+  },
+  "popupDesktopNotification": {
+    "message": "桌面通知"
+  },
+  "popupDesktopNotificationNote": {
+    "message": "点击通知直达对应标签页"
+  },
+  "popupDetailAfterDur": {
+    "message": "{dur} 后"
+  },
+  "popupDetailAfterEachLoad": {
+    "message": "每次加载后"
+  },
+  "popupDetailAfterReloads": {
+    "message": "刷新 {n} 次后"
+  },
+  "popupDetailAlertAnyChange": {
+    "message": "内容变动时提醒"
+  },
+  "popupDetailAlertIfFound": {
+    "message": "找到时提醒"
+  },
+  "popupDetailAlertIfLost": {
+    "message": "消失时提醒"
+  },
+  "popupDetailAtSetTime": {
+    "message": "在指定时间"
+  },
+  "popupDetailClick": {
+    "message": "点击"
+  },
+  "popupDetailEveryDur": {
+    "message": "每隔 {dur}"
+  },
+  "popupDetailEveryRandom": {
+    "message": "每隔 {min}–{max} 秒（随机）"
+  },
+  "popupDetailEverySecs": {
+    "message": "每隔 {sec} 秒"
+  },
+  "popupDetailNever": {
+    "message": "从不"
+  },
+  "popupDetailOnlyOnMatch": {
+    "message": "仅在匹配时"
+  },
+  "popupDetailPage": {
+    "message": "页面"
+  },
+  "popupDetailReload": {
+    "message": "刷新"
+  },
+  "popupDetailStops": {
+    "message": "停止"
+  },
+  "popupDetailWatch": {
+    "message": "监控"
+  },
+  "popupDetectionBehaviour": {
+    "message": "检测响应行为"
+  },
+  "popupEvery": {
+    "message": "每隔"
+  },
+  "popupExtensionSettings": {
+    "message": "扩展设置"
+  },
+  "popupFeature": {
+    "message": "功能建议"
+  },
+  "popupFixed": {
+    "message": "固定间隔"
+  },
+  "popupFocusMode": {
+    "message": "专注模式"
+  },
+  "popupFocusTheTab": {
+    "message": "聚焦标签页"
+  },
+  "popupFocusTheTabNote": {
+    "message": "将该标签页切换至前台"
+  },
+  "popupFollowIt": {
+    "message": "跟随新地址"
+  },
+  "popupGlidePointer": {
+    "message": "平滑移动光标"
+  },
+  "popupGlidePointerNote": {
+    "message": "沿途触发元素的悬停状态"
+  },
+  "popupGoBackFirstUrl": {
+    "message": "返回初始 URL"
+  },
+  "popupGoToTab": {
+    "message": "跳转到标签页"
+  },
+  "popupHardRefresh": {
+    "message": "强制刷新"
+  },
+  "popupHardRefreshNote": {
+    "message": "每次刷新时绕过浏览器缓存"
+  },
+  "popupHideSettings": {
+    "message": "隐藏设置"
+  },
+  "popupHowLong": {
+    "message": "持续时长"
+  },
+  "popupIgnoreTyping": {
+    "message": "输入时忽略"
+  },
+  "popupIgnoreTypingNote": {
+    "message": "输入框中打字不会中断倒计时"
+  },
+  "popupImmediately": {
+    "message": "立即"
+  },
+  "popupIncrease": {
+    "message": "增加"
+  },
+  "popupInteractNotePause": {
+    "message": "点击或按键将暂停任务，直到手动恢复。"
+  },
+  "popupInteractNoteRestart": {
+    "message": "点击或按键将重置倒计时为完整间隔。"
+  },
+  "popupInteractNoteStop": {
+    "message": "点击或按键将彻底停止任务。"
+  },
+  "popupJitter": {
+    "message": "随机浮动"
+  },
+  "popupJitterNote": {
+    "message": "每次刷新间隔随机浮动 ±%"
+  },
+  "popupKeepAwake": {
+    "message": "保持系统唤醒"
+  },
+  "popupKeepAwakeNote": {
+    "message": "任务运行时防止计算机进入睡眠状态"
+  },
+  "popupKeepGoing": {
+    "message": "继续运行"
+  },
+  "popupKeywordPlaceholder": {
+    "message": "关键词、正则表达式或选择器"
+  },
+  "popupLastCheckedNotStarted": {
+    "message": "上次检查 {when}：未启动 — {detail}"
+  },
+  "popupLastCheckedStarted": {
+    "message": "上次检查 {when}：已启动。"
+  },
+  "popupLengthNoteOnce": {
+    "message": "提示音播放一次后停止。"
+  },
+  "popupLengthNoteSeconds": {
+    "message": "在上方设定的秒数内持续重复播放提示音。"
+  },
+  "popupLengthNoteUntil": {
+    "message": "持续重复播放提示音，直到您点击或关闭桌面通知。"
+  },
+  "popupMatchSystem": {
+    "message": "跟随系统"
+  },
+  "popupMatchedX": {
+    "message": "已匹配：{match}"
+  },
+  "popupMaxReloads": {
+    "message": "最大刷新次数"
+  },
+  "popupMaxReloadsNote": {
+    "message": "达到固定刷新次数后停止"
+  },
+  "popupModeNoteChanged": {
+    "message": "监控区域内有任何变动即报警 — 无需指定关键词。"
+  },
+  "popupModeNoteFound": {
+    "message": "目标关键词出现时立即发出提醒。"
+  },
+  "popupModeNoteLost": {
+    "message": "原本存在的关键词消失时发出提醒。"
+  },
+  "popupMonitoredArea": {
+    "message": "监控区域"
+  },
+  "popupMonitoringMode": {
+    "message": "监控模式"
+  },
+  "popupNext": {
+    "message": "下次"
+  },
+  "popupNextClick": {
+    "message": "下次点击"
+  },
+  "popupNextReload": {
+    "message": "下次刷新"
+  },
+  "popupNextScan": {
+    "message": "下次检查"
+  },
+  "popupNoAlertsYet": {
+    "message": "暂无警报"
+  },
+  "popupNoAlertsYetNote": {
+    "message": "所有受监控标签页的匹配记录将汇总在此处。"
+  },
+  "popupNoEndpointsYet": {
+    "message": "暂无 Webhook 端点 — 请在设置中配置"
+  },
+  "popupNoKeywordsPresent": {
+    "message": "当前未发现目标关键词"
+  },
+  "popupNoKeywordsYet": {
+    "message": "暂无关键词 — 请至少添加一个关键词以开启监控。"
+  },
+  "popupNoStopCondition": {
+    "message": "当前运行的任务未设置停止条件。"
+  },
+  "popupNoTabsRefreshing": {
+    "message": "暂无正在刷新的标签页"
+  },
+  "popupNoTabsRefreshingNote": {
+    "message": "在任意标签页点击开始，它就会显示在这里。"
+  },
+  "popupNotNow": {
+    "message": "暂不"
+  },
+  "popupOnATimer": {
+    "message": "按定时器"
+  },
+  "popupOpenSchedules": {
+    "message": "打开运行计划"
+  },
+  "popupOptions": {
+    "message": "选项"
+  },
+  "popupOutlineMatch": {
+    "message": "框选匹配元素"
+  },
+  "popupOutlineMatchNote": {
+    "message": "为匹配元素添加高亮边框 8 秒"
+  },
+  "popupPauseTitle": {
+    "message": "暂停"
+  },
+  "popupPaused": {
+    "message": "已暂停"
+  },
+  "popupPausedLower": {
+    "message": "已暂停"
+  },
+  "popupPerFire": {
+    "message": "每次触发"
+  },
+  "popupPickDateTime": {
+    "message": "请选择日期和时间。"
+  },
+  "popupPosition": {
+    "message": "位置"
+  },
+  "popupPresentNow": {
+    "message": "当前存在：{list}"
+  },
+  "popupRandom": {
+    "message": "随机间隔"
+  },
+  "popupRandomRange": {
+    "message": "随机范围"
+  },
+  "popupRateLoop": {
+    "message": "给 Loop 评分"
+  },
+  "popupRateNudge": {
+    "message": "喜欢 Loop 吗？好评能让更多人发现它！"
+  },
+  "popupRecheck": {
+    "message": "复检间隔"
+  },
+  "popupRecheckOffNote": {
+    "message": "未启用：“刷新前先检查”将在每个周期扫描一次。"
+  },
+  "popupRecheckUnit": {
+    "message": "秒（0 = 每次加载时）"
+  },
+  "popupRefreshing": {
+    "message": "正在刷新"
+  },
+  "popupReloadsBetween": {
+    "message": "在 {lo} 秒至 {hi} 秒之间随机刷新。"
+  },
+  "popupReloadsEvery": {
+    "message": "每隔 {dur} 刷新一次。"
+  },
+  "popupRemaining": {
+    "message": "剩余"
+  },
+  "popupReportBug": {
+    "message": "报告问题"
+  },
+  "popupReportBugPrompt": {
+    "message": "发生了什么：\n\n\n预期的行为：\n\n"
+  },
+  "popupReportBugTitle": {
+    "message": "报告问题"
+  },
+  "popupRequestFeaturePrompt": {
+    "message": "希望 Loop 具备什么功能：\n\n"
+  },
+  "popupRunsUntilStopped": {
+    "message": "持续运行直至手动停止。"
+  },
+  "popupScanFailed": {
+    "message": "扫描失败"
+  },
+  "popupScanMethod": {
+    "message": "扫描方式"
+  },
+  "popupScanNoteHtml": {
+    "message": "原始 HTML 代码，包含隐藏节点和属性。"
+  },
+  "popupScanNoteText": {
+    "message": "读取页面上的全部文本节点，包括折叠或滚动区域的内容。"
+  },
+  "popupScanNoteVisible": {
+    "message": "仅扫描屏幕上实际渲染可见的文本内容。"
+  },
+  "popupSchedules": {
+    "message": "运行计划"
+  },
+  "popupSchedulesNote": {
+    "message": "在选定日期的指定时间自动运行。计划与自动启动规则关联 — 可在设置中管理。"
+  },
+  "popupScopeOnNote": {
+    "message": "开启：该网站下的所有页面共享此配置"
+  },
+  "popupScrollRestore": {
+    "message": "保持滚动位置"
+  },
+  "popupScrollRestoreNote": {
+    "message": "每次刷新后自动恢复到原来的阅读位置"
+  },
+  "popupSecAfterLoad": {
+    "message": "秒后（加载完成后）"
+  },
+  "popupSecondsOfQuiet": {
+    "message": "秒无操作后再开始"
+  },
+  "popupSelectorPlaceholder": {
+    "message": "例如 #price, .status-badge"
+  },
+  "popupSendWebhooks": {
+    "message": "发送 Webhook 推送"
+  },
+  "popupSendingEllipsis": {
+    "message": "发送中…"
+  },
+  "popupSentThankYou": {
+    "message": "已发送 — 谢谢！"
+  },
+  "popupSetDurationAboveZero": {
+    "message": "请设置大于 0 的时长。"
+  },
+  "popupSettingsTitle": {
+    "message": "设置"
+  },
+  "popupShowSettings": {
+    "message": "展开设置"
+  },
+  "popupSilenceAlertsTitle": {
+    "message": "静音提示音"
+  },
+  "popupSkipRepeated": {
+    "message": "跳过重复关键词"
+  },
+  "popupSkipRepeatedNote": {
+    "message": "忽略已报告过的关键词"
+  },
+  "popupSound": {
+    "message": "提示音"
+  },
+  "popupSoundNote": {
+    "message": "匹配成功时播放声音提醒"
+  },
+  "popupSoundUnavailable": {
+    "message": "当前环境不支持音频播放功能。"
+  },
+  "popupSoundUrlPlaceholder": {
+    "message": "https://example.com/alert.mp3"
+  },
+  "popupStart": {
+    "message": "开始"
+  },
+  "popupStatClicks": {
+    "message": "次点击"
+  },
+  "popupStatMatches": {
+    "message": "次匹配"
+  },
+  "popupStatReloads": {
+    "message": "次刷新"
+  },
+  "popupStopAll": {
+    "message": "全部停止"
+  },
+  "popupStopAt": {
+    "message": "指定停止时间"
+  },
+  "popupStopsAfter": {
+    "message": "将在 {dur} 后停止。"
+  },
+  "popupStopsAt": {
+    "message": "将在 {when} 停止。"
+  },
+  "popupTabInterval": {
+    "message": "间隔"
+  },
+  "popupTabMonitor": {
+    "message": "监控"
+  },
+  "popupTabN": {
+    "message": "标签页 {id}"
+  },
+  "popupTabTabs": {
+    "message": "标签页"
+  },
+  "popupTabTimer": {
+    "message": "定时"
+  },
+  "popupTestClickOnce": {
+    "message": "测试单次点击"
+  },
+  "popupTestMatchNow": {
+    "message": "立即测试匹配"
+  },
+  "popupTimerPosition": {
+    "message": "倒计时位置"
+  },
+  "popupTo": {
+    "message": "至"
+  },
+  "popupToneAlarm": {
+    "message": "警报声"
+  },
+  "popupToneBuzz": {
+    "message": "蜂鸣声"
+  },
+  "popupToneChime": {
+    "message": "清脆风铃"
+  },
+  "popupToneFromUrl": {
+    "message": "网络音频…"
+  },
+  "popupTonePing": {
+    "message": "清亮 Ping"
+  },
+  "popupTopLeft": {
+    "message": "左上角"
+  },
+  "popupTopRight": {
+    "message": "右上角"
+  },
+  "popupTurnOnNotification": {
+    "message": "请开启桌面通知，否则持续提示音将无法被关闭。"
+  },
+  "popupUiCosmetics": {
+    "message": "界面细节设置"
+  },
+  "popupUnsupportedPage": {
+    "message": "不支持的页面"
+  },
+  "popupUrlChanges": {
+    "message": "URL 发生变化时"
+  },
+  "popupUrlModeFollow": {
+    "message": "跟随重定向后的最新页面继续刷新"
+  },
+  "popupUrlModeOriginal": {
+    "message": "重定向后始终返回初始启动时的 URL"
+  },
+  "popupVisualTimer": {
+    "message": "页面倒计时"
+  },
+  "popupVisualTimerNote": {
+    "message": "在网页角落显示悬浮倒计时徽章"
+  },
+  "popupWait": {
+    "message": "等待"
+  },
+  "popupWaitFor": {
+    "message": "等待"
+  },
+  "popupWebhooksLink": {
+    "message": "Webhooks"
+  },
+  "popupWhenYouUsePage": {
+    "message": "操作页面时"
+  },
+  "popupWhenYouUsePageNote": {
+    "message": "阅读时不打扰、不强制刷新"
+  },
+  "popupWholePage": {
+    "message": "整个页面"
+  },
+  "popupWholeSite": {
+    "message": "应用于整个网站"
+  },
+  "popupWholeSiteNote": {
+    "message": "关闭：仅对当前具体页面生效"
+  },
+  "popupWriteSomethingFirst": {
+    "message": "请先填写内容。"
+  },
+  "popupXY": {
+    "message": "X / Y"
+  },
+  "settingsAddSound": {
+    "message": "添加音频"
+  },
+  "settingsAddWebhook": {
+    "message": "添加 Webhook"
+  },
+  "settingsAlertOnFirstScanNote": {
+    "message": "打开页面时如果已存在目标内容立即触发报警"
+  },
+  "settingsAtTime": {
+    "message": "指定时间"
+  },
+  "settingsAutoFailed": {
+    "message": "无法启动"
+  },
+  "settingsAutoLogEmpty": {
+    "message": "尚未检查任何内容。打开预期自动启动的页面。"
+  },
+  "settingsAutoNoMatch": {
+    "message": "无匹配"
+  },
+  "settingsAutoOff": {
+    "message": "已关闭"
+  },
+  "settingsAutoScrollRestore": {
+    "message": "滚动位置恢复"
+  },
+  "settingsAutoScrollRestoreNote": {
+    "message": "每次刷新后自动恢复到刷新前浏览的位置"
+  },
+  "settingsAutoSkipped": {
+    "message": "未启动"
+  },
+  "settingsAutoStartUrls": {
+    "message": "自动启动 URL 列表"
+  },
+  "settingsAutoStartUrlsNote": {
+    "message": "每行一个 URL 或通配符规则（例如 <code>https://example.com/*</code>）"
+  },
+  "settingsAutoStartUrlsPlaceholder": {
+    "message": "https://example.com/tickets/*\nhttps://shop.com/product/123"
+  },
+  "settingsAutoStarted": {
+    "message": "已启动"
+  },
+  "settingsAutostartLead": {
+    "message": "打开指定网址时自动启动刷新或监控任务。"
+  },
+  "settingsBugPrompt": {
+    "message": "发生了什么：\n\n\n预期的行为：\n\n"
+  },
+  "settingsChangeShortcuts": {
+    "message": "修改快捷键"
+  },
+  "settingsCheckJustBeforeReload": {
+    "message": "刷新前进行检查"
+  },
+  "settingsCheckJustBeforeReloadNote": {
+    "message": "在每次页面即将刷新前执行一次内容扫描"
+  },
+  "settingsClickingUsesDebugger": {
+    "message": "自动点击功能通过 Chrome Debugger API 发送底层鼠标事件。"
+  },
+  "settingsCmdPauseNote": {
+    "message": "暂停倒计时且保留当前设置"
+  },
+  "settingsCmdSilenceNote": {
+    "message": "停止持续播放直至关闭的提示音"
+  },
+  "settingsCmdToggleNote": {
+    "message": "对当前最前端的标签页生效"
+  },
+  "settingsCoffeeAppreciated": {
+    "message": "如果 Loop 为您节省了宝贵时间，欢迎请作者喝杯咖啡！"
+  },
+  "settingsComfortable": {
+    "message": "舒适"
+  },
+  "settingsCouldNotPlay": {
+    "message": "无法播放该声音。"
+  },
+  "settingsCouldNotPlaySound": {
+    "message": "无法播放该提示音"
+  },
+  "settingsCouldNotSave": {
+    "message": "无法保存：{msg}"
+  },
+  "settingsCount": {
+    "message": "次数"
+  },
+  "settingsCountdownLead": {
+    "message": "自定义倒计时显示样式与图标提示。"
+  },
+  "settingsCountdownOnIcon": {
+    "message": "图标显示倒计时"
+  },
+  "settingsCountdownOnIconNote": {
+    "message": "在扩展图标上以数字形式展示倒计秒数"
+  },
+  "settingsCustomSounds": {
+    "message": "自定义音频"
+  },
+  "settingsCustomSoundsNote": {
+    "message": "上传 MP3、WAV 或 OGG 格式的声音文件（最大 1 MB）。"
+  },
+  "settingsDataLead": {
+    "message": "备份、导出或导入您的所有设置与规则。"
+  },
+  "settingsDefaultNotValue": {
+    "message": "默认值"
+  },
+  "settingsDefaultNotValueNote": {
+    "message": "新添加网站时使用的初始默认值"
+  },
+  "settingsDensityNote": {
+    "message": "调整界面控件间距与字体大小"
+  },
+  "settingsEndpointUrl": {
+    "message": "接口 URL"
+  },
+  "settingsEverythingReset": {
+    "message": "全部已重置。"
+  },
+  "settingsExactDomain": {
+    "message": "精确域名"
+  },
+  "settingsExactSubdomain": {
+    "message": "包含子域名"
+  },
+  "settingsExportSettings": {
+    "message": "导出全部设置"
+  },
+  "settingsExportUrls": {
+    "message": "导出 URL 列表"
+  },
+  "settingsExported": {
+    "message": "已导出。"
+  },
+  "settingsFeaturePrompt": {
+    "message": "希望 Loop 具备什么功能：\n\n"
+  },
+  "settingsFocusModeNote": {
+    "message": "精简界面，仅保留核心控制选项"
+  },
+  "settingsFocusTheTabNote": {
+    "message": "匹配成功时自动将对应标签页切换至前台"
+  },
+  "settingsFollow": {
+    "message": "跟随新 URL"
+  },
+  "settingsFontLicense": {
+    "message": "字体依据 Open Font License 协议授权使用。"
+  },
+  "settingsFoundProblem": {
+    "message": "遇到问题？"
+  },
+  "settingsFoundProblemNote": {
+    "message": "提交 Bug 反馈或提供您的宝贵功能建议。"
+  },
+  "settingsGroupApplication": {
+    "message": "应用程序"
+  },
+  "settingsGroupExtension": {
+    "message": "扩展功能设置"
+  },
+  "settingsHardRefreshNote": {
+    "message": "每次刷新均强制重新从服务器拉取，不使用本地缓存"
+  },
+  "settingsHookCustomUrl": {
+    "message": "自定义 URL"
+  },
+  "settingsHookEndpointReplied": {
+    "message": "{name}：端点响应了 {status}"
+  },
+  "settingsHookEnterUrl": {
+    "message": "请输入完整的 http(s) URL。"
+  },
+  "settingsHookFailed": {
+    "message": "{name}：{msg}"
+  },
+  "settingsHookFailedGeneric": {
+    "message": "失败"
+  },
+  "settingsHookNamePlaceholder": {
+    "message": "例如：飞书推送、Telegram 群组"
+  },
+  "settingsHookSaveChanges": {
+    "message": "保存更改"
+  },
+  "settingsHookSaved": {
+    "message": "已保存。"
+  },
+  "settingsHookTest": {
+    "message": "测试"
+  },
+  "settingsHookTesting": {
+    "message": "…"
+  },
+  "settingsHotkeyUnassigned": {
+    "message": "未分配"
+  },
+  "settingsHotkeysLead": {
+    "message": "配置用于快速启动、暂停和停止任务的全局快捷键。"
+  },
+  "settingsHowLongNote": {
+    "message": "设置警报提示音的单次持续播放时长"
+  },
+  "settingsIgnoreTypingNote": {
+    "message": "在输入框或文本域打字时保持倒计时正常进行"
+  },
+  "settingsImportEllipsis": {
+    "message": "导入…"
+  },
+  "settingsImportFailed": {
+    "message": "导入失败：{msg}"
+  },
+  "settingsImportUrls": {
+    "message": "导入 URL 列表"
+  },
+  "settingsImported": {
+    "message": "已导入。"
+  },
+  "settingsIntervalLead": {
+    "message": "新网站未单独配置时所使用的默认刷新参数。"
+  },
+  "settingsJitterNote": {
+    "message": "在基础刷新间隔上增加百分比随机浮动，模拟真实用户行为"
+  },
+  "settingsKeepAwakeNote": {
+    "message": "任务运行期间禁止计算机自动进入睡眠状态"
+  },
+  "settingsLanguage": {
+    "message": "语言"
+  },
+  "settingsLanguageAuto": {
+    "message": "跟随浏览器"
+  },
+  "settingsLanguageNote": {
+    "message": "如果某个文本缺少翻译，将自动回退显示为英文。"
+  },
+  "settingsLengthNoteOnce": {
+    "message": "提示音播放一次后即停止。"
+  },
+  "settingsLengthNoteSeconds": {
+    "message": "提示音在设定的秒数内持续重复播放。"
+  },
+  "settingsLengthNoteUntil": {
+    "message": "提示音持续响铃，直到用户点击或关闭通知。"
+  },
+  "settingsLoopSavingClicking": {
+    "message": "Loop 致力于让网页自动刷新和数据监控变得轻松高效。"
+  },
+  "settingsMatchType": {
+    "message": "匹配类型"
+  },
+  "settingsMatchTypeNote": {
+    "message": "普通文本或正则表达式 (RegEx)"
+  },
+  "settingsMode": {
+    "message": "监控模式"
+  },
+  "settingsModeNote": {
+    "message": "在目标文字出现或消失时触发报警"
+  },
+  "settingsMonitorLead": {
+    "message": "监控网页特定内容变动的全局默认配置。"
+  },
+  "settingsName": {
+    "message": "名称"
+  },
+  "settingsNameVersion": {
+    "message": "{name} · 版本 {v}"
+  },
+  "settingsNavAbout": {
+    "message": "关于"
+  },
+  "settingsNavAppearance": {
+    "message": "外观"
+  },
+  "settingsNavAutostart": {
+    "message": "自动启动"
+  },
+  "settingsNavCountdown": {
+    "message": "倒计时"
+  },
+  "settingsNavData": {
+    "message": "数据"
+  },
+  "settingsNavHotkeys": {
+    "message": "快捷键"
+  },
+  "settingsNavInterval": {
+    "message": "刷新间隔"
+  },
+  "settingsNavMonitor": {
+    "message": "页面监控"
+  },
+  "settingsNavNotify": {
+    "message": "通知警报"
+  },
+  "settingsNavSites": {
+    "message": "已存网站"
+  },
+  "settingsNever": {
+    "message": "从不"
+  },
+  "settingsNoSitesSaved": {
+    "message": "暂无已保存的网站"
+  },
+  "settingsNoSitesSavedNote": {
+    "message": "在弹窗中修改任意设置，该网站即可自动保存在此。"
+  },
+  "settingsNoUrlRules": {
+    "message": "暂无 URL 规则"
+  },
+  "settingsNoUrlRulesNote": {
+    "message": "规则随导入的设置文件生成。其他情况下，在上方“自动启动 URL”填入规则即可满足需求。"
+  },
+  "settingsNoWebhooksYet": {
+    "message": "暂无 Webhook。在下方添加即可在每次匹配时收到 POST 请求。"
+  },
+  "settingsNotAnExport": {
+    "message": "该文件不是有效的设置导出文件"
+  },
+  "settingsNotifyLead": {
+    "message": "监控页面匹配成功时的触发动作。"
+  },
+  "settingsOutlineMatchNote": {
+    "message": "为匹配元素显示 8 秒高亮边框"
+  },
+  "settingsPlayFor": {
+    "message": "播放时长"
+  },
+  "settingsPlayForNote": {
+    "message": "提示音重复播放的持续秒数"
+  },
+  "settingsPresetButtons": {
+    "message": "快捷预设按钮"
+  },
+  "settingsPresetButtonsNote": {
+    "message": "在弹窗表盘下方显示的快捷秒数按钮（以逗号分隔）"
+  },
+  "settingsPresetsPlaceholder": {
+    "message": "5, 10, 30, 60, 300"
+  },
+  "settingsRefresh": {
+    "message": "刷新"
+  },
+  "settingsRefreshOnRestart": {
+    "message": "浏览器启动时自动刷新"
+  },
+  "settingsRefreshOnRestartNote": {
+    "message": "当浏览器启动时自动打开并启动这些网址"
+  },
+  "settingsRefreshOnUrlOpen": {
+    "message": "打开网页时自动刷新"
+  },
+  "settingsRefreshOnUrlOpenNote": {
+    "message": "只要在浏览器中打开匹配的 URL 即自动开始运行"
+  },
+  "settingsReloadBehaviour": {
+    "message": "刷新行为设置"
+  },
+  "settingsReloadBehaviourNote": {
+    "message": "控制刷新时如何处理当前正在浏览的页面。"
+  },
+  "settingsReportBug": {
+    "message": "报告问题"
+  },
+  "settingsReportCouldNotSend": {
+    "message": "无法发送，请重试。"
+  },
+  "settingsReportSend": {
+    "message": "发送"
+  },
+  "settingsReportSending": {
+    "message": "发送中…"
+  },
+  "settingsReportSent": {
+    "message": "已发送 — 谢谢！"
+  },
+  "settingsReportWriteFirst": {
+    "message": "请先填写内容。"
+  },
+  "settingsRequestFeature": {
+    "message": "功能建议"
+  },
+  "settingsResetConfirm": {
+    "message": "确定删除所有已保存的网站、规则和偏好设置吗？此操作无法撤销。"
+  },
+  "settingsResetEverything": {
+    "message": "重置所有内容"
+  },
+  "settingsRuleClick": {
+    "message": "点击"
+  },
+  "settingsRuleEveryDay": {
+    "message": "每天"
+  },
+  "settingsRuleNothing": {
+    "message": "无操作"
+  },
+  "settingsRuleReload": {
+    "message": "刷新"
+  },
+  "settingsRuleSelectedDays": {
+    "message": "选定日期"
+  },
+  "settingsRuleWatch": {
+    "message": "监控"
+  },
+  "settingsSaved": {
+    "message": "已保存"
+  },
+  "settingsScanMethodNote": {
+    "message": "“全部文本”覆盖全页面包含折叠及滚动内容；“可见文本”仅扫描实际渲染内容。"
+  },
+  "settingsSecondsBetweenReloads": {
+    "message": "每次自动刷新之间的等待秒数"
+  },
+  "settingsSiteNoActions": {
+    "message": "未启用任何操作"
+  },
+  "settingsSiteReload": {
+    "message": "每 {sec} 秒刷新"
+  },
+  "settingsSiteWatch": {
+    "message": "监控 {n} 个关键词"
+  },
+  "settingsSitesLead": {
+    "message": "每个独立站点的单独配置记录。"
+  },
+  "settingsSkipRepeats": {
+    "message": "跳过重复项"
+  },
+  "settingsSkipRepeatsNote": {
+    "message": "关键词首次报警后不再重复响铃"
+  },
+  "settingsSoundAdded": {
+    "message": "已添加 {name}。"
+  },
+  "settingsSoundFileUrl": {
+    "message": "音频文件 URL"
+  },
+  "settingsSoundFileUrlNote": {
+    "message": "Chrome 支持的任何音频文件格式，首次使用时将自动缓存"
+  },
+  "settingsSoundLength": {
+    "message": "提示音时长"
+  },
+  "settingsSoundLimitReached": {
+    "message": "已保存 {n} 个声音，请先删除一个。"
+  },
+  "settingsSoundTooLarge": {
+    "message": "文件过大：{size} KB，限制为 1 MB。"
+  },
+  "settingsStayFirstUrl": {
+    "message": "保持在初始 URL"
+  },
+  "settingsStopAfterMatching": {
+    "message": "匹配后停止"
+  },
+  "settingsStopAfterMatchingNote": {
+    "message": "触发警报后立即终止当前任务"
+  },
+  "settingsStopCondition": {
+    "message": "停止条件"
+  },
+  "settingsStopConditionNote": {
+    "message": "应用于新配置的网站"
+  },
+  "settingsSupport": {
+    "message": "技术支持"
+  },
+  "settingsSupportedFormats": {
+    "message": "支持的格式"
+  },
+  "settingsSystemTitle": {
+    "message": "系统"
+  },
+  "settingsTheme": {
+    "message": "界面主题"
+  },
+  "settingsThemeNote": {
+    "message": "浅色、深色或跟随系统外观"
+  },
+  "settingsTone": {
+    "message": "铃声"
+  },
+  "settingsToneFromUrl": {
+    "message": "网络音频"
+  },
+  "settingsToneNote": {
+    "message": "内置合成音效，无需额外音频文件"
+  },
+  "settingsUrlChanges": {
+    "message": "URL 跳转与重定向"
+  },
+  "settingsUrlChangesNote": {
+    "message": "当网页在运行过程中跳转到新地址时的应对方式"
+  },
+  "settingsUrlRules": {
+    "message": "URL 规则"
+  },
+  "settingsUrlRulesNote": {
+    "message": "规则包含专属设置和可选的时间窗口（可在特定日期的指定时间段自动运行）。"
+  },
+  "settingsUrlsImported": {
+    "message": "已导入 {count} 条，共 {total} 条。"
+  },
+  "settingsVisualTimer": {
+    "message": "网页倒计时"
+  },
+  "settingsVisualTimerNote": {
+    "message": "直接在正在刷新的网页上叠加显示倒计时"
+  },
+  "settingsVolume": {
+    "message": "音量"
+  },
+  "settingsWaitBeforeRestarting": {
+    "message": "操作后等待时长"
+  },
+  "settingsWaitBeforeRestartingNote": {
+    "message": "用户停止操作网页后，重新开始倒计时前等待的静止秒数"
+  },
+  "settingsWebhookDefault": {
+    "message": "Webhook"
+  },
+  "settingsWebhooksNote": {
+    "message": "每个启用的 Webhook 都会在触发时收到包含关键词、类型和 URL 的 POST 请求。页面具体内容绝不会被发送。"
+  },
+  "settingsWhenYouUsePageNote": {
+    "message": "正在阅读或操作页面时不应突然刷新"
+  },
+  "settingsWhyAutostart": {
+    "message": "自动启动运行分析"
+  },
+  "settingsWhyAutostartNote": {
+    "message": "最近检查过的网页记录。如果自动启动未按预期执行，可在查看具体原因。"
+  },
+  "settingsWildcardPath": {
+    "message": "通配符路径"
+  },
+  "settingsWildcardSubdomainPath": {
+    "message": "通配符子域名 + 路径"
+  },
+  "unitClick": {
+    "message": "次点击"
+  },
+  "unitClicks": {
+    "message": "次点击"
+  },
+  "unitEndpoint": {
+    "message": "个接口"
+  },
+  "unitEndpoints": {
+    "message": "个接口"
+  },
+  "unitMatch": {
+    "message": "次匹配"
+  },
+  "unitMatches": {
+    "message": "次匹配"
+  },
+  "unitReload": {
+    "message": "次刷新"
+  },
+  "unitReloads": {
+    "message": "次刷新"
+  }
+}

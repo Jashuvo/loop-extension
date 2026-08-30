@@ -31,7 +31,7 @@
           </svg>
           <span id="toggleLabel">Start</span>
         </button>
-        <button type="button" id="pause" class="iconbtn hidden" title="Pause">
+        <button type="button" id="pause" class="iconbtn hidden" title="Pause" data-i18n-title="popupPauseTitle">
           <svg viewBox="0 0 24 24" aria-hidden="true" class="pico bars">
             <path d="M9 5v14M15 5v14" stroke="currentColor" stroke-width="2.2"
                   stroke-linecap="round" />
@@ -40,7 +40,7 @@
             <path d="M7 4l12 8-12 8z" fill="currentColor" />
           </svg>
         </button>
-        <button type="button" id="killAlarm" class="iconbtn" title="Silence alerts">
+        <button type="button" id="killAlarm" class="iconbtn" title="Silence alerts" data-i18n-title="popupSilenceAlertsTitle">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" fill="none"
                   stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
@@ -50,7 +50,7 @@
                   stroke-width="2" stroke-linecap="round" />
           </svg>
         </button>
-        <button type="button" id="openMenu" class="iconbtn" title="Settings"
+        <button type="button" id="openMenu" class="iconbtn" title="Settings" data-i18n-title="popupSettingsTitle"
                 aria-haspopup="menu" aria-expanded="false">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2" />
@@ -70,14 +70,14 @@
               <circle cx="16" cy="7" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/>
               <circle cx="8" cy="17" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/>
             </svg>
-            <span>Extension settings</span>
+            <span data-i18n="popupExtensionSettings">Extension settings</span>
             <svg viewBox="0 0 24 24" aria-hidden="true" class="mchev">
               <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor"
                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </button>
 
-          <div class="mgroup">UI cosmetics</div>
+          <div class="mgroup" data-i18n="popupUiCosmetics">UI cosmetics</div>
 
           <div class="mitem static">
             <svg viewBox="0 0 24 24" aria-hidden="true" class="mico">
@@ -85,7 +85,7 @@
                     stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
               <circle cx="12" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/>
             </svg>
-            <span>Focus mode</span>
+            <span data-i18n="popupFocusMode">Focus mode</span>
             <label class="sw sm"><input type="checkbox" id="focusMode" /><span></span></label>
           </div>
 
@@ -96,10 +96,10 @@
               <path d="M8 20h8" fill="none" stroke="currentColor" stroke-width="2"
                     stroke-linecap="round"/>
             </svg>
-            <span>Density</span>
+            <span data-i18n="popupDensity">Density</span>
             <div class="seg mseg" data-group="density">
-              <button type="button" class="segb" data-v="comfortable"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Roomy</span></button>
-              <button type="button" class="segb" data-v="compact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 9h16M4 13h16M4 17h16M4 21h16"/></svg><span>Compact</span></button>
+              <button type="button" class="segb" data-v="comfortable"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span data-i18n="popupDensityRoomy">Roomy</span></button>
+              <button type="button" class="segb" data-v="compact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 9h16M4 13h16M4 17h16M4 21h16"/></svg><span data-i18n="commonCompact">Compact</span></button>
             </div>
           </div>
 
@@ -109,10 +109,10 @@
               <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"
                     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
             </svg>
-            <span>Appearance</span>
+            <span data-i18n="popupAppearance">Appearance</span>
             <div class="seg mseg ico" data-group="theme">
-              <button type="button" class="segb" data-v="light" title="Light"
-                      aria-label="Light">
+              <button type="button" class="segb" data-v="light" title="Light" data-i18n-title="commonLight"
+                      aria-label="Light" data-i18n-aria="commonLight">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor"
                           stroke-width="2"/>
@@ -121,16 +121,16 @@
                         stroke-linecap="round"/>
                 </svg>
               </button>
-              <button type="button" class="segb" data-v="dark" title="Dark"
-                      aria-label="Dark">
+              <button type="button" class="segb" data-v="dark" title="Dark" data-i18n-title="commonDark"
+                      aria-label="Dark" data-i18n-aria="commonDark">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"
                         fill="none" stroke="currentColor" stroke-width="2"
                         stroke-linejoin="round"/>
                 </svg>
               </button>
-              <button type="button" class="segb" data-v="system" title="Match system"
-                      aria-label="Match system">
+              <button type="button" class="segb" data-v="system" title="Match system" data-i18n-title="popupMatchSystem"
+                      aria-label="Match system" data-i18n-aria="popupMatchSystem">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <rect x="3" y="5" width="18" height="12" rx="2" fill="none"
                         stroke="currentColor" stroke-width="2"/>
@@ -141,6 +141,28 @@
             </div>
           </div>
 
+          <div class="mitem static">
+            <svg viewBox="0 0 24 24" aria-hidden="true" class="mico">
+              <path d="M5 8h14M9 4v2M6 20l5-11 5 11M7.5 16h7" fill="none" stroke="currentColor"
+                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M12 8c0 5-3 8-7 9" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span data-i18n="settingsLanguage">Language</span>
+            <select id="uiLanguage">
+              <option value="auto" data-i18n="settingsLanguageAuto">Match browser</option>
+              <option value="es">Español</option>
+              <option value="pt_BR">Português (Brasil)</option>
+              <option value="fr">Français</option>
+              <option value="de">Deutsch</option>
+              <option value="it">Italiano</option>
+              <option value="ja">日本語</option>
+              <option value="ko">한국어</option>
+              <option value="zh_CN">简体中文</option>
+              <option value="ru">Русский</option>
+            </select>
+          </div>
+
           <div class="mfoot">
             <button type="button" class="mficon" id="reportBug">
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -148,14 +170,14 @@
                 <path d="M8 10H4M8 14H4M16 10h4M16 14h4M12 6V4M9 6l-2-2M15 6l2-2" fill="none"
                       stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
               </svg>
-              <span>Report bug</span>
+              <span data-i18n="popupReportBug">Report bug</span>
             </button>
             <button type="button" class="mficon" id="requestFeature">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.5.4.8 1 .8 1.6v.5h5.4v-.5c0-.6.3-1.2.8-1.6A6 6 0 0 0 12 3z"
                       fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
-              <span>Feature</span>
+              <span data-i18n="popupFeature">Feature</span>
             </button>
             <button type="button" class="mficon" id="buyCoffee">
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -165,7 +187,7 @@
                 <path d="M8 3c-.6.8-.6 1.4 0 2.2M12 3c-.6.8-.6 1.4 0 2.2" fill="none" stroke="currentColor"
                       stroke-width="2" stroke-linecap="round"/>
               </svg>
-              <span>Coffee</span>
+              <span data-i18n="popupCoffee">Coffee</span>
             </button>
           </div>
         </div>
@@ -177,26 +199,26 @@
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
              stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>
-        </svg><span>Interval</span>
+        </svg><span data-i18n="popupTabInterval">Interval</span>
       </button>
       <button type="button" class="tab" data-panel="timer">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
              stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M6 2h12M6 22h12M8 2v4l4 4 4-4V2M8 22v-4l4-4 4 4v4"/>
-        </svg><span>Timer</span>
+        </svg><span data-i18n="popupTabTimer">Timer</span>
       </button>
       <button type="button" class="tab" data-panel="tabs">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
              stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="3" y="6" width="13" height="12" rx="2"/><path d="M8 6V4h13v12h-2"/>
-        </svg><span>Tabs</span>
+        </svg><span data-i18n="popupTabTabs">Tabs</span>
       </button>
       <button type="button" class="tab" data-panel="monitor">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
              stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/>
           <circle cx="12" cy="12" r="2.5"/>
-        </svg><span>Monitor</span>
+        </svg><span data-i18n="popupTabMonitor">Monitor</span>
       </button>
     </nav>
 
@@ -204,59 +226,60 @@
       <div id="banner" class="banner hidden"></div>
 
       <div id="stats" class="stats hidden">
-        <div><b id="statReloads">0</b><span>reloads</span></div>
-        <div><b id="statClicks">0</b><span>clicks</span></div>
-        <div><b id="statMatches">0</b><span>matches</span></div>
+        <div><b id="statReloads">0</b><span data-i18n="popupStatReloads">reloads</span></div>
+        <div><b id="statClicks">0</b><span data-i18n="popupStatClicks">clicks</span></div>
+        <div><b id="statMatches">0</b><span data-i18n="popupStatMatches">matches</span></div>
         <div><b id="statNext">—</b><span id="statNextLabel">next</span></div>
       </div>
 
       <div id="rateNudge" class="ratenudge hidden">
-        <span>Enjoying Loop? A rating helps others find it — and if it's saved
+        <span data-i18n="popupRateNudge">Enjoying Loop? A rating helps others find it — and if it's saved
           you some clicking, a coffee always makes my day.</span>
         <div class="ratebtns">
           <a id="rateLink" class="ghost" target="_blank" rel="noopener"
-             href="https://chromewebstore.google.com/detail/ainlihomgljcihhkphdidkmnimmlgcfd/reviews">Rate Loop</a>
+             href="https://chromewebstore.google.com/detail/ainlihomgljcihhkphdidkmnimmlgcfd/reviews" data-i18n="popupRateLoop">Rate Loop</a>
           <a id="coffeeNudgeLink" class="ghost accentbtn" target="_blank" rel="noopener"
-             href="https://www.supportkori.com/jashuvo">☕ Buy me a coffee</a>
-          <button type="button" id="rateDismiss" class="ghost" aria-label="Not now">Not now</button>
+             href="https://www.supportkori.com/jashuvo" data-i18n="popupBuyCoffee">☕ Buy me a coffee</a>
+          <button type="button" id="rateDismiss" class="ghost" aria-label="Not now" data-i18n-aria="popupNotNow">
+            <span data-i18n="popupNotNow">Not now</span></button>
         </div>
       </div>
 
       <!-- -------------------------------------------------------- interval -->
       <section class="panel" data-panel="interval">
         <div class="seg" data-group="intervalMode">
-          <button type="button" class="segb" data-v="fixed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg><span>Fixed</span></button>
-          <button type="button" class="segb" data-v="random"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l10 10h4M17 3l4 4-4 4M3 17h4l2-2M15 9l2-2h4M17 21l4-4"/></svg><span>Random</span></button>
-          <button type="button" class="segb" data-v="custom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span>Custom</span></button>
+          <button type="button" class="segb" data-v="fixed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg><span data-i18n="popupFixed">Fixed</span></button>
+          <button type="button" class="segb" data-v="random"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l10 10h4M17 3l4 4-4 4M3 17h4l2-2M15 9l2-2h4M17 21l4-4"/></svg><span data-i18n="popupRandom">Random</span></button>
+          <button type="button" class="segb" data-v="custom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span data-i18n="popupCustom">Custom</span></button>
         </div>
 
         <div class="card hero" id="heroFixed">
-          <div class="herotop"><span>Interval</span><span>seconds</span></div>
+          <div class="herotop"><span data-i18n="commonInterval">Interval</span><span data-i18n="commonSeconds">seconds</span></div>
           <div class="heromid">
-            <button type="button" class="step" id="minus" aria-label="Decrease">−</button>
+            <button type="button" class="step" id="minus" aria-label="Decrease" data-i18n-aria="popupDecrease">−</button>
             <input type="number" id="reloadInterval" class="heronum" min="0.5" step="1" />
-            <button type="button" class="step" id="plus" aria-label="Increase">+</button>
+            <button type="button" class="step" id="plus" aria-label="Increase" data-i18n-aria="popupIncrease">+</button>
           </div>
           <div class="chips" id="presets"></div>
         </div>
 
         <div class="card hidden" id="heroRandom">
-          <div class="lbl">Random range</div>
+          <div class="lbl" data-i18n="popupRandomRange">Random range</div>
           <div class="row">
             <input type="number" id="reloadMin" min="0.5" step="1" class="num" />
-            <span class="to">to</span>
+            <span class="to" data-i18n="popupTo">to</span>
             <input type="number" id="reloadMax" min="0.5" step="1" class="num" />
-            <span class="unit">sec</span>
+            <span class="unit" data-i18n="commonSec">sec</span>
           </div>
           <div class="note" id="randomNote">—</div>
         </div>
 
         <div class="card hidden" id="heroCustom">
-          <div class="lbl">Custom duration</div>
+          <div class="lbl" data-i18n="popupCustomDuration">Custom duration</div>
           <div class="row hmsrow">
-            <div class="hms"><input type="number" id="customH" min="0" max="23" /><span>hrs</span></div>
-            <div class="hms"><input type="number" id="customM" min="0" max="59" /><span>min</span></div>
-            <div class="hms"><input type="number" id="customS" min="0" max="59" /><span>sec</span></div>
+            <div class="hms"><input type="number" id="customH" min="0" max="23" /><span data-i18n="commonHrs">hrs</span></div>
+            <div class="hms"><input type="number" id="customM" min="0" max="59" /><span data-i18n="commonMin">min</span></div>
+            <div class="hms"><input type="number" id="customS" min="0" max="59" /><span data-i18n="commonSec">sec</span></div>
           </div>
           <div class="note" id="customNote">—</div>
         </div>
@@ -265,7 +288,7 @@
           <svg viewBox="0 0 24 24" class="gico"><circle cx="12" cy="12" r="3" fill="none"
             stroke="currentColor" stroke-width="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"
             stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          <span>Options</span>
+          <span data-i18n="popupOptions">Options</span>
           <svg viewBox="0 0 24 24" class="chev"><path d="M6 9l6 6 6-6" fill="none"
             stroke="currentColor" stroke-width="2" stroke-linecap="round"
             stroke-linejoin="round"/></svg>
@@ -275,25 +298,25 @@
             <div class="oico"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"
               fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
               stroke-linejoin="round"/></svg></div>
-            <div class="otxt"><b>Auto-reload</b><span>Reload this tab on the interval</span></div>
+            <div class="otxt"><b data-i18n="popupAutoReload">Auto-reload</b><span data-i18n="popupAutoReloadNote">Reload this tab on the interval</span></div>
             <label class="sw"><input type="checkbox" id="reloadEnabled" /><span></span></label>
           </div>
           <div class="orow">
             <div class="oico"><svg viewBox="0 0 24 24"><path d="M13 2L4.5 13H11l-1 9 8.5-11H12l1-9z"
               fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
-            <div class="otxt"><b>Hard refresh</b><span>Bypass cache on every reload</span></div>
+            <div class="otxt"><b data-i18n="popupHardRefresh">Hard refresh</b><span data-i18n="popupHardRefreshNote">Bypass cache on every reload</span></div>
             <label class="sw"><input type="checkbox" id="bypassCache" /><span></span></label>
           </div>
           <div class="orow">
             <div class="oico"><svg viewBox="0 0 24 24"><path d="M17.5 12a5.5 5.5 0 1 1-6-5.48A6.5 6.5 0 1 0 17.5 12z"
               fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
-            <div class="otxt"><b>Keep system awake</b><span>Prevent sleep while this job runs</span></div>
+            <div class="otxt"><b data-i18n="popupKeepAwake">Keep system awake</b><span data-i18n="popupKeepAwakeNote">Prevent sleep while this job runs</span></div>
             <label class="sw"><input type="checkbox" id="keepAwake" /><span></span></label>
           </div>
           <div class="orow">
             <div class="oico"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h7"
               fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
-            <div class="otxt"><b>Set refresh number</b><span>Stop after a fixed count</span></div>
+            <div class="otxt"><b data-i18n="popupMaxReloads">Set refresh number</b><span data-i18n="popupMaxReloadsNote">Stop after a fixed count</span></div>
             <input type="number" id="maxReloads" min="0" step="1" class="num sm" />
           </div>
           <!-- Switch and its dependent setting share one container, so the
@@ -303,25 +326,25 @@
             <div class="oico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none"
               stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none"
               stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
-            <div class="otxt"><b>Show visual timer</b><span>Overlay a countdown on the page</span></div>
+            <div class="otxt"><b data-i18n="popupVisualTimer">Show visual timer</b><span data-i18n="popupVisualTimerNote">Overlay a countdown on the page</span></div>
             <label class="sw"><input type="checkbox" id="visualTimer" /><span></span></label>
           </div>
           <div class="osub gated" data-for="visualTimer">
             <div class="seg posgrid" data-group="timerPosition"
-                 role="group" aria-label="Timer position">
+                 role="group" aria-label="Timer position" data-i18n-aria="popupTimerPosition">
               <button type="button" class="segb" data-v="topLeft"
-                      style="grid-area:1/1" title="Top left"></button>
+                      style="grid-area:1/1" title="Top left" data-i18n-title="popupTopLeft"></button>
               <button type="button" class="segb" data-v="topRight"
-                      style="grid-area:1/3" title="Top right"></button>
+                      style="grid-area:1/3" title="Top right" data-i18n-title="popupTopRight"></button>
               <button type="button" class="segb" data-v="center"
-                      style="grid-area:2/2" title="Centre"></button>
+                      style="grid-area:2/2" title="Centre" data-i18n-title="popupCentre"></button>
               <button type="button" class="segb" data-v="bottomLeft"
-                      style="grid-area:3/1" title="Bottom left"></button>
+                      style="grid-area:3/1" title="Bottom left" data-i18n-title="popupBottomLeft"></button>
               <button type="button" class="segb" data-v="bottomRight"
-                      style="grid-area:3/3" title="Bottom right"></button>
+                      style="grid-area:3/3" title="Bottom right" data-i18n-title="popupBottomRight"></button>
             </div>
             <div class="postxt">
-              <div class="lbl">Position</div>
+              <div class="lbl" data-i18n="popupPosition">Position</div>
               <div class="posname" id="posName">Bottom right</div>
             </div>
           </div>
@@ -330,15 +353,15 @@
             <div class="oico"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"
               fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
               stroke-linejoin="round"/></svg></div>
-            <div class="otxt"><b>Jitter</b><span>Randomise each interval by ±%</span></div>
+            <div class="otxt"><b data-i18n="popupJitter">Jitter</b><span data-i18n="popupJitterNote">Randomise each interval by ±%</span></div>
             <input type="number" id="jitter" min="0" max="90" step="5" class="num sm" />
           </div>
           <div class="orow">
             <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
               stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path
               d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"/></svg></div>
-            <div class="otxt"><b>Keep my scroll position</b>
-              <span>Return to where you were after each reload</span></div>
+            <div class="otxt"><b data-i18n="popupScrollRestore">Keep my scroll position</b>
+              <span data-i18n="popupScrollRestoreNote">Return to where you were after each reload</span></div>
             <label class="sw"><input type="checkbox" id="scrollRestore" /><span></span></label>
           </div>
           <div class="ostack">
@@ -346,13 +369,13 @@
             <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
               stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path
               d="M3 7h5l8 10h5M16 3l4 4-4 4M3 17h5l2-2.5M14 9.5L16 7h4M16 21l4-4"/></svg></div>
-            <div class="otxt"><b>If the URL changes</b>
+            <div class="otxt"><b data-i18n="popupUrlChanges">If the URL changes</b>
               <span id="urlModeNote">Keeps reloading wherever the page ends up</span></div>
           </div>
           <div class="osub col nodivider">
             <div class="seg" data-group="urlMode">
-              <button type="button" class="segb" data-v="follow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h13M13 7l5 5-5 5"/></svg><span>Follow it</span></button>
-              <button type="button" class="segb" data-v="original"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 3v5h-5"/></svg><span>Go back to the first URL</span></button>
+              <button type="button" class="segb" data-v="follow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h13M13 7l5 5-5 5"/></svg><span data-i18n="popupFollowIt">Follow it</span></button>
+              <button type="button" class="segb" data-v="original"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 3v5h-5"/></svg><span data-i18n="popupGoBackFirstUrl">Go back to the first URL</span></button>
             </div>
           </div>
           </div>
@@ -361,25 +384,25 @@
               <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path
                 d="M7 3l10 6-4 1.5L15 15l-2 1-2-4.5L8 14z"/></svg></div>
-              <div class="otxt"><b>When you use the page</b>
-                <span>Do not reload out from under you mid-read</span></div>
+              <div class="otxt"><b data-i18n="popupWhenYouUsePage">When you use the page</b>
+                <span data-i18n="popupWhenYouUsePageNote">Do not reload out from under you mid-read</span></div>
             </div>
             <div class="osub col">
               <div class="seg" data-group="interactionAction">
-                <button type="button" class="segb" data-v="off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg><span>Nothing</span></button>
-                <button type="button" class="segb" data-v="pause"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><span>Pause</span></button>
-                <button type="button" class="segb" data-v="stop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg><span>Stop</span></button>
-                <button type="button" class="segb" data-v="restart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8a8 8 0 1 0 .6 6"/><path d="M20 3v5h-5"/></svg><span>Restart</span></button>
+                <button type="button" class="segb" data-v="off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg><span data-i18n="commonNothing">Nothing</span></button>
+                <button type="button" class="segb" data-v="pause"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><span data-i18n="commonPause">Pause</span></button>
+                <button type="button" class="segb" data-v="stop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg><span data-i18n="commonStop">Stop</span></button>
+                <button type="button" class="segb" data-v="restart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8a8 8 0 1 0 .6 6"/><path d="M20 3v5h-5"/></svg><span data-i18n="commonRestart">Restart</span></button>
               </div>
               <div class="delayrow hidden" id="interactDelayRow">
-                <span class="lbl2">Wait for</span>
+                <span class="lbl2" data-i18n="popupWaitFor">Wait for</span>
                 <input type="number" id="interactionDelay" min="0" max="3600" step="1"
                        class="num sm" />
-                <span class="unit">seconds of quiet first</span>
+                <span class="unit" data-i18n="popupSecondsOfQuiet">seconds of quiet first</span>
               </div>
               <div class="subrow hidden" id="ignoreInputsRow">
-                <div class="otxt"><b>Ignore typing in fields</b>
-                  <span>Using an input does not count as interaction</span></div>
+                <div class="otxt"><b data-i18n="popupIgnoreTyping">Ignore typing in fields</b>
+                  <span data-i18n="popupIgnoreTypingNote">Using an input does not count as interaction</span></div>
                 <label class="sw sm"><input type="checkbox" id="ignoreInputs" /><span></span></label>
               </div>
             </div>
@@ -388,7 +411,7 @@
             <div class="oico"><svg viewBox="0 0 24 24"><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"
               fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle
               cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/></svg></div>
-            <div class="otxt"><b>Use for the whole site</b>
+            <div class="otxt"><b data-i18n="popupWholeSite">Use for the whole site</b>
               <span id="scopeNote">Off: these settings apply to this page only</span></div>
             <label class="sw"><input type="checkbox" id="scopeSite" /><span></span></label>
           </div>
@@ -396,7 +419,7 @@
             <div class="orow">
               <div class="oico"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.5-1.5"
                 fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
-              <div class="otxt"><b>Autostart this page</b>
+              <div class="otxt"><b data-i18n="popupAutostartThisPage">Autostart this page</b>
                 <span id="autoStartNote">Start by itself whenever this URL opens</span></div>
               <label class="sw"><input type="checkbox" id="autoStartThis" /><span></span></label>
             </div>
@@ -408,78 +431,78 @@
       <!-- ----------------------------------------------------------- timer -->
       <section class="panel hidden" data-panel="timer">
         <div class="card">
-          <div class="lbl">Countdown timer</div>
+          <div class="lbl" data-i18n="popupCountdownTimer">Countdown timer</div>
           <div class="seg" data-group="stopMode">
-            <button type="button" class="segb" data-v="never"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg><span>Off</span></button>
-            <button type="button" class="segb" data-v="duration"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h12M6 22h12M8 2v4l4 4 4-4V2M8 22v-4l4-4 4 4v4"/></svg><span>Duration</span></button>
-            <button type="button" class="segb" data-v="datetime"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Date &amp; time</span></button>
+            <button type="button" class="segb" data-v="never"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg><span data-i18n="commonOff">Off</span></button>
+            <button type="button" class="segb" data-v="duration"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h12M6 22h12M8 2v4l4 4 4-4V2M8 22v-4l4-4 4 4v4"/></svg><span data-i18n="commonDuration">Duration</span></button>
+            <button type="button" class="segb" data-v="datetime"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span data-i18n="popupDateTime">Date &amp; time</span></button>
           </div>
 
           <div id="stopDuration" class="hidden">
-            <div class="lbl sub2">Countdown duration</div>
+            <div class="lbl sub2" data-i18n="popupCountdownDuration">Countdown duration</div>
             <div class="row hmsrow">
-              <div class="hms"><input type="number" id="stopAfterH" min="0" max="99" /><span>hours</span></div>
-              <div class="hms"><input type="number" id="stopAfterM" min="0" max="59" /><span>min</span></div>
-              <div class="hms"><input type="number" id="stopAfterS" min="0" max="59" /><span>sec</span></div>
+              <div class="hms"><input type="number" id="stopAfterH" min="0" max="99" /><span data-i18n="commonHours">hours</span></div>
+              <div class="hms"><input type="number" id="stopAfterM" min="0" max="59" /><span data-i18n="commonMin">min</span></div>
+              <div class="hms"><input type="number" id="stopAfterS" min="0" max="59" /><span data-i18n="commonSec">sec</span></div>
             </div>
             <div class="note accent" id="durNote">—</div>
           </div>
 
           <div id="stopAtCard" class="hidden">
-            <div class="lbl sub2">Stop at</div>
+            <div class="lbl sub2" data-i18n="popupStopAt">Stop at</div>
             <input type="datetime-local" id="stopAt" class="wide" />
             <div class="note accent" id="atNote">—</div>
           </div>
 
-          <div id="stopNever" class="note">Runs until you stop it.</div>
+          <div id="stopNever" class="note" data-i18n="popupRunsUntilStopped">Runs until you stop it.</div>
         </div>
 
         <!-- Only meaningful once there is a countdown to remain from; with the
              mode Off it read as a hero numeral spelling "not running". -->
         <div class="card hidden" id="remainCard">
           <div class="secthead">
-            <span class="lbl">Remaining</span>
+            <span class="lbl" data-i18n="popupRemaining">Remaining</span>
           </div>
           <div class="bignote" id="deadlineLeft">—</div>
-          <div class="note" id="deadlineNote">Counts down once this tab is running.</div>
+          <div class="note" id="deadlineNote" data-i18n="popupCountsDownNote">Counts down once this tab is running.</div>
         </div>
 
         <div class="card">
           <div class="secthead">
-            <span class="lbl">Schedules</span>
+            <span class="lbl" data-i18n="popupSchedules">Schedules</span>
             <span class="pill" id="schedCount">0 active</span>
           </div>
-          <p class="note">Run automatically at chosen times on selected days.
+          <p class="note" data-i18n="popupSchedulesNote">Run automatically at chosen times on selected days.
             Schedules attach to autostart rules — manage them in Settings.</p>
-          <button type="button" id="openSchedules" class="ghost full">Open schedules</button>
+          <button type="button" id="openSchedules" class="ghost full" data-i18n="popupOpenSchedules">Open schedules</button>
         </div>
       </section>
 
       <!-- ------------------------------------------------------------ tabs -->
       <section class="panel hidden" data-panel="tabs">
         <div class="secthead">
-          <span class="lbl">Refreshing <b id="jobCount" class="count">0</b></span>
-          <button type="button" id="stopAll" class="link">stop all</button>
+          <span class="lbl"><span data-i18n="popupRefreshing">Refreshing</span> <b id="jobCount" class="count">0</b></span>
+          <button type="button" id="stopAll" class="link" data-i18n="popupStopAll">stop all</button>
         </div>
         <div id="jobList" class="list"></div>
         <div class="blank">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.6"/><path d="M20 5v6h-6"/></svg>
           <div>
-            <div class="et1">No tabs are refreshing</div>
-            <div class="et2">Press Start on any tab and it will show up here.</div>
+            <div class="et1" data-i18n="popupNoTabsRefreshing">No tabs are refreshing</div>
+            <div class="et2" data-i18n="popupNoTabsRefreshingNote">Press Start on any tab and it will show up here.</div>
           </div>
         </div>
 
         <div class="secthead">
-          <span class="lbl">Alerts <b id="alertCount" class="count">0</b></span>
-          <button type="button" id="clearAlerts" class="link">clear all</button>
+          <span class="lbl"><span data-i18n="popupAlerts">Alerts</span> <b id="alertCount" class="count">0</b></span>
+          <button type="button" id="clearAlerts" class="link" data-i18n="commonClearAll">clear all</button>
         </div>
         <div id="alertList" class="list"></div>
         <div class="blank">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-2 8-2 8h16s-2-1-2-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
           <div>
-            <div class="et1">No alerts yet</div>
-            <div class="et2">Matches from every watched tab collect here.</div>
+            <div class="et1" data-i18n="popupNoAlertsYet">No alerts yet</div>
+            <div class="et2" data-i18n="popupNoAlertsYetNote">Matches from every watched tab collect here.</div>
           </div>
         </div>
       </section>
@@ -488,13 +511,13 @@
       <section class="panel hidden" data-panel="monitor">
         <div class="card">
           <div class="secthead">
-            <span class="lbl">Monitoring mode</span>
+            <span class="lbl" data-i18n="popupMonitoringMode">Monitoring mode</span>
             <label class="sw sm"><input type="checkbox" id="monitorEnabled" /><span></span></label>
           </div>
           <div class="seg" data-group="monitorMode">
-            <button type="button" class="segb" data-v="found"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4.3-4.3"/></svg><span>Found</span></button>
-            <button type="button" class="segb" data-v="lost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 4.2A9.6 9.6 0 0 1 12 4c6.5 0 10 6 10 6a15 15 0 0 1-3.1 3.6M6.6 6.6A15 15 0 0 0 2 10s3.5 6 10 6a9.7 9.7 0 0 0 3.9-.8"/><path d="M3 3l18 18"/></svg><span>Lost</span></button>
-            <button type="button" class="segb" data-v="changed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8a8 8 0 1 0 .6 6"/><path d="M20 3v5h-5"/></svg><span>Any change</span></button>
+            <button type="button" class="segb" data-v="found"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4.3-4.3"/></svg><span data-i18n="commonFound">Found</span></button>
+            <button type="button" class="segb" data-v="lost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 4.2A9.6 9.6 0 0 1 12 4c6.5 0 10 6 10 6a15 15 0 0 1-3.1 3.6M6.6 6.6A15 15 0 0 0 2 10s3.5 6 10 6a9.7 9.7 0 0 0 3.9-.8"/><path d="M3 3l18 18"/></svg><span data-i18n="commonLost">Lost</span></button>
+            <button type="button" class="segb" data-v="changed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8a8 8 0 1 0 .6 6"/><path d="M20 3v5h-5"/></svg><span data-i18n="commonAnyChange">Any change</span></button>
           </div>
           <div class="note" id="modeNote">—</div>
 
@@ -504,30 +527,30 @@
             <!-- The match type describes what you are about to type, so it has
                  to come before the field, not after the list it produced. -->
             <div class="seg" data-group="matchType">
-              <button type="button" class="segb" data-v="text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg><span>Text</span></button>
-              <button type="button" class="segb" data-v="regex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v8M8.5 6l7 4M15.5 6l-7 4"/><circle cx="6" cy="18" r="2"/></svg><span>Regex</span></button>
-              <button type="button" class="segb" data-v="selector"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H6a2 2 0 0 0-2 2v2M16 4h2a2 2 0 0 1 2 2v2M8 20H6a2 2 0 0 1-2-2v-2M16 20h2a2 2 0 0 0 2-2v-2"/><circle cx="12" cy="12" r="2"/></svg><span>Selector</span></button>
+              <button type="button" class="segb" data-v="text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg><span data-i18n="commonText">Text</span></button>
+              <button type="button" class="segb" data-v="regex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v8M8.5 6l7 4M15.5 6l-7 4"/><circle cx="6" cy="18" r="2"/></svg><span data-i18n="commonRegex">Regex</span></button>
+              <button type="button" class="segb" data-v="selector"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H6a2 2 0 0 0-2 2v2M16 4h2a2 2 0 0 1 2 2v2M8 20H6a2 2 0 0 1-2-2v-2M16 20h2a2 2 0 0 0 2-2v-2"/><circle cx="12" cy="12" r="2"/></svg><span data-i18n="commonSelector">Selector</span></button>
             </div>
             <div class="row">
               <input type="text" id="kwInput" class="wide mono"
-                     placeholder="keyword, regex or selector" />
-              <button type="button" id="kwAdd" class="ghost accentbtn">Add</button>
+                     placeholder="keyword, regex or selector" data-i18n-placeholder="popupKeywordPlaceholder" />
+              <button type="button" id="kwAdd" class="ghost accentbtn" data-i18n="commonAdd">Add</button>
             </div>
             <div class="chips kwchips" id="kwChips"></div>
-            <div id="kwEmpty" class="empty">No keywords yet — add at least one to start monitoring.</div>
+            <div id="kwEmpty" class="empty" data-i18n="popupNoKeywordsYet">No keywords yet — add at least one to start monitoring.</div>
             <div class="chips kwtools" id="kwTools">
-              <button type="button" class="chip danger" id="kwClear">Clear all</button>
+              <button type="button" class="chip danger" id="kwClear" data-i18n="commonClearAll2">Clear all</button>
             </div>
           </div>
 
-          <button type="button" id="testWatch" class="ghost full">Test match now</button>
+          <button type="button" id="testWatch" class="ghost full" data-i18n="popupTestMatchNow">Test match now</button>
         </div>
 
         <button type="button" class="grp" data-acc="areaGrp">
           <svg viewBox="0 0 24 24" class="gico"><circle cx="11" cy="11" r="6" fill="none"
             stroke="currentColor" stroke-width="2"/><path d="M20 20l-4.5-4.5" fill="none"
             stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          <span>Monitored area</span>
+          <span data-i18n="popupMonitoredArea">Monitored area</span>
           <svg viewBox="0 0 24 24" class="chev"><path d="M6 9l6 6 6-6" fill="none"
             stroke="currentColor" stroke-width="2" stroke-linecap="round"
             stroke-linejoin="round"/></svg>
@@ -535,18 +558,18 @@
         <div class="accbody" id="areaGrp">
           <div class="card">
             <div class="row">
-              <span class="lbl2">Area</span>
-              <input type="text" id="monitorScope" class="wide mono" placeholder="whole page" />
-              <button type="button" id="pickScope" class="ghost">Pick…</button>
+              <span class="lbl2" data-i18n="popupArea">Area</span>
+              <input type="text" id="monitorScope" class="wide mono" placeholder="whole page" data-i18n-placeholder="popupWholePage" />
+              <button type="button" id="pickScope" class="ghost" data-i18n="commonPick">Pick…</button>
             </div>
             <div class="row dimmable" id="recheckRow">
-              <span class="lbl2">Re-check</span>
+              <span class="lbl2" data-i18n="popupRecheck">Re-check</span>
               <input type="number" id="monitorInterval" min="0" class="num" />
-              <span class="unit">sec (0 = each load)</span>
+              <span class="unit" data-i18n="popupRecheckUnit">sec (0 = each load)</span>
             </div>
             <!-- Cycle scanning replaces the poll outright; a live-looking field
                  that background.js ignores is worse than none. -->
-            <div class="note hidden" id="recheckOff">Not used: “Check before each
+            <div class="note hidden" id="recheckOff" data-i18n="popupRecheckOffNote">Not used: “Check before each
               reload” scans once per cycle instead.</div>
           </div>
         </div>
@@ -554,7 +577,7 @@
         <button type="button" class="grp open" data-acc="alertGrp">
           <svg viewBox="0 0 24 24" class="gico"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"
             fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-          <span>Alert settings</span>
+          <span data-i18n="popupAlertSettings">Alert settings</span>
           <svg viewBox="0 0 24 24" class="chev"><path d="M6 9l6 6 6-6" fill="none"
             stroke="currentColor" stroke-width="2" stroke-linecap="round"
             stroke-linejoin="round"/></svg>
@@ -563,14 +586,14 @@
           <div class="orow">
             <div class="oico"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10.3 21a2 2 0 0 0 3.4 0"
               fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
-            <div class="otxt"><b>Desktop notification</b><span>Click it to jump to the tab</span></div>
+            <div class="otxt"><b data-i18n="popupDesktopNotification">Desktop notification</b><span data-i18n="popupDesktopNotificationNote">Click it to jump to the tab</span></div>
             <label class="sw"><input type="checkbox" id="alertNotify" /><span></span></label>
           </div>
           <div class="ostack" id="soundStack">
           <div class="orow">
             <div class="oico"><svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM16 9a4 4 0 0 1 0 6"
               fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
-            <div class="otxt"><b>Sound</b><span>Play a tone on a match</span></div>
+            <div class="otxt"><b data-i18n="popupSound">Sound</b><span data-i18n="popupSoundNote">Play a tone on a match</span></div>
             <label class="sw"><input type="checkbox" id="alertSound" /><span></span></label>
           </div>
           <div class="osub col gated" data-for="alertSound" id="soundRow">
@@ -579,15 +602,15 @@
                    ever adds and removes [data-custom] entries, so an empty
                    <select> here left the popup with no tone to choose at all. -->
               <select id="alertTone">
-                <option value="chime">Chime</option>
-                <option value="alarm">Alarm</option>
-                <option value="ping">Ping</option>
-                <option value="buzz">Buzz</option>
-                <option value="url">From a URL…</option>
+                <option value="chime" data-i18n="popupToneChime">Chime</option>
+                <option value="alarm" data-i18n="popupToneAlarm">Alarm</option>
+                <option value="ping" data-i18n="popupTonePing">Ping</option>
+                <option value="buzz" data-i18n="popupToneBuzz">Buzz</option>
+                <option value="url" data-i18n="popupToneFromUrl">From a URL…</option>
               </select>
               <input type="number" id="alertRepeat" min="1" max="10" class="num sm" />
               <span class="unit">×</span>
-              <button type="button" id="testSound" class="ghost">Play</button>
+              <button type="button" id="testSound" class="ghost" data-i18n="commonPlay">Play</button>
             </div>
             <div class="row">
               <span class="lbl2 volico" aria-hidden="true">
@@ -600,37 +623,37 @@
             </div>
             <div class="row hidden" id="soundUrlRow">
               <input type="text" id="soundUrl" class="wide mono"
-                     placeholder="https://example.com/alert.mp3" />
+                     placeholder="https://example.com/alert.mp3" data-i18n-placeholder="popupSoundUrlPlaceholder" />
             </div>
-            <div class="lbl">How long</div>
+            <div class="lbl" data-i18n="popupHowLong">How long</div>
             <div class="seg" data-group="soundLength">
-              <button type="button" class="segb" data-v="once"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg><span>Once</span></button>
-              <button type="button" class="segb" data-v="seconds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4M9 2h6"/></svg><span>For</span></button>
-              <button type="button" class="segb" data-v="until"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg><span>Until dismissed</span></button>
+              <button type="button" class="segb" data-v="once"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg><span data-i18n="commonOnce">Once</span></button>
+              <button type="button" class="segb" data-v="seconds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4M9 2h6"/></svg><span data-i18n="commonFor">For</span></button>
+              <button type="button" class="segb" data-v="until"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg><span data-i18n="commonUntilDismissed">Until dismissed</span></button>
             </div>
             <div class="row delayrow hidden" id="soundSecsRow">
-              <span class="lbl2">For</span>
+              <span class="lbl2" data-i18n="commonFor2">For</span>
               <input type="number" id="soundSeconds" min="1" max="600" step="5" class="num sm" />
-              <span class="unit">seconds</span>
+              <span class="unit" data-i18n="commonSeconds2">seconds</span>
             </div>
             <div class="note" id="lengthNote">—</div>
           </div>
           </div>
           <div class="note hidden" id="soundUnavailableNote">
-            This browser doesn't support the audio-playback API alert sound
-            needs. Notifications, highlighting and webhooks all still work.
+            <span data-i18n="popupSoundUnavailable">This browser doesn't support the audio-playback API alert sound
+            needs. Notifications, highlighting and webhooks all still work.</span>
           </div>
           <div class="orow">
             <div class="oico"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="2.5"
               fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18" fill="none"
               stroke="currentColor" stroke-width="2"/></svg></div>
-            <div class="otxt"><b>Focus the tab</b><span>Bring it to the front</span></div>
+            <div class="otxt"><b data-i18n="popupFocusTheTab">Focus the tab</b><span data-i18n="popupFocusTheTabNote">Bring it to the front</span></div>
             <label class="sw"><input type="checkbox" id="alertFocus" /><span></span></label>
           </div>
           <div class="orow">
             <div class="oico"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2"
               fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 3"/></svg></div>
-            <div class="otxt"><b>Outline the match</b><span>Ring the element for 8s</span></div>
+            <div class="otxt"><b data-i18n="popupOutlineMatch">Outline the match</b><span data-i18n="popupOutlineMatchNote">Ring the element for 8s</span></div>
             <label class="sw"><input type="checkbox" id="alertHighlight" /><span></span></label>
           </div>
           <div class="orow">
@@ -638,9 +661,9 @@
               stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path
               d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path
               d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></div>
-            <div class="otxt"><b>Send webhook alerts</b>
+            <div class="otxt"><b data-i18n="popupSendWebhooks">Send webhook alerts</b>
               <span id="hookCount">POST to the endpoints set up in Settings</span></div>
-            <button type="button" id="openHooks" class="pill link">Webhooks</button>
+            <button type="button" id="openHooks" class="pill link" data-i18n="popupWebhooksLink">Webhooks</button>
             <label class="sw"><input type="checkbox" id="webhookEnabled" /><span></span></label>
           </div>
         </div>
@@ -649,58 +672,58 @@
           <svg viewBox="0 0 24 24" class="gico"><circle cx="12" cy="12" r="9" fill="none"
             stroke="currentColor" stroke-width="2"/><path d="M12 8v5l3 2" fill="none"
             stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          <span>Detection behaviour</span>
+          <span data-i18n="popupDetectionBehaviour">Detection behaviour</span>
           <svg viewBox="0 0 24 24" class="chev"><path d="M6 9l6 6 6-6" fill="none"
             stroke="currentColor" stroke-width="2" stroke-linecap="round"
             stroke-linejoin="round"/></svg>
         </button>
         <div class="accbody" id="behaveGrp">
           <div class="card">
-            <div class="lbl">Action on detection</div>
+            <div class="lbl" data-i18n="popupActionOnDetection">Action on detection</div>
             <div class="seg" data-group="onDetect">
-              <button type="button" class="segb" data-v="continue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4l8 8-8 8M14 4v16"/></svg><span>Keep going</span></button>
-              <button type="button" class="segb" data-v="pause"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><span>Pause</span></button>
-              <button type="button" class="segb" data-v="stop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg><span>Stop</span></button>
+              <button type="button" class="segb" data-v="continue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4l8 8-8 8M14 4v16"/></svg><span data-i18n="popupKeepGoing">Keep going</span></button>
+              <button type="button" class="segb" data-v="pause"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><span data-i18n="commonPause">Pause</span></button>
+              <button type="button" class="segb" data-v="stop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg><span data-i18n="commonStop">Stop</span></button>
             </div>
           </div>
           <div class="orow">
             <div class="oico"><svg viewBox="0 0 24 24"><path d="M4 12h11M11 8l4 4-4 4M19 6v12"
               fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
-            <div class="otxt"><b>Skip repeated keyword</b><span>Ignore one already reported</span></div>
+            <div class="otxt"><b data-i18n="popupSkipRepeated">Skip repeated keyword</b><span data-i18n="popupSkipRepeatedNote">Ignore one already reported</span></div>
             <label class="sw"><input type="checkbox" id="skipRepeat" /><span></span></label>
           </div>
           <div class="orow">
             <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4.5 13H11l-1 9 8.5-11H12l1-9z"/></svg></div>
-            <div class="otxt"><b>Alert on the first scan</b>
-              <span>Report a keyword that is already there, without waiting for a reload</span></div>
+            <div class="otxt"><b data-i18n="popupAlertOnFirstScan">Alert on the first scan</b>
+              <span data-i18n="popupAlertOnFirstScanNote">Report a keyword that is already there, without waiting for a reload</span></div>
             <label class="sw"><input type="checkbox" id="alertOnFirstScan" /><span></span></label>
           </div>
           <div class="orow">
             <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
               stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path
               d="M20 8a8 8 0 1 0 .6 6"/><path d="M20 3v5h-5"/></svg></div>
-            <div class="otxt"><b>Check before each reload</b>
-              <span>Alert while the page is still up, then reload</span></div>
+            <div class="otxt"><b data-i18n="popupCheckBeforeReload">Check before each reload</b>
+              <span data-i18n="popupCheckBeforeReloadNote">Alert while the page is still up, then reload</span></div>
             <label class="sw"><input type="checkbox" id="scanBeforeReload" /><span></span></label>
           </div>
           <div class="orow">
             <div class="oico"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h8M4 17h12"
               fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
-            <div class="otxt"><b>Case sensitive</b><span>Match exact letter case</span></div>
+            <div class="otxt"><b data-i18n="popupCaseSensitive">Case sensitive</b><span data-i18n="popupCaseSensitiveNote">Match exact letter case</span></div>
             <label class="sw"><input type="checkbox" id="caseSensitive" /><span></span></label>
           </div>
           <div class="orow">
             <div class="oico"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"
               fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 12h8" fill="none"
               stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
-            <div class="otxt"><b>Alarm on captcha</b><span>Alert if a challenge appears</span></div>
+            <div class="otxt"><b data-i18n="popupAlarmCaptcha">Alarm on captcha</b><span data-i18n="popupAlarmCaptchaNote">Alert if a challenge appears</span></div>
             <label class="sw"><input type="checkbox" id="alarmOnCaptcha" /><span></span></label>
           </div>
           <div class="orow">
             <div class="oico"><svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z" fill="none"
               stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 9v4M12 16h.01"
               stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
-            <div class="otxt"><b>Alarm on error page</b><span>Alert on 4xx/5xx or an unreachable page</span></div>
+            <div class="otxt"><b data-i18n="popupAlarmError">Alarm on error page</b><span data-i18n="popupAlarmErrorNote">Alert on 4xx/5xx or an unreachable page</span></div>
             <label class="sw"><input type="checkbox" id="alarmOnError" /><span></span></label>
           </div>
         </div>
@@ -708,90 +731,90 @@
         <button type="button" class="grp" data-acc="clickGrp" id="clickGrpTrigger">
           <svg viewBox="0 0 24 24" class="gico"><path d="M6 3l13 7-5.5 1.8L11 18z" fill="none"
             stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-          <span>Click automation</span>
+          <span data-i18n="popupClickAutomation">Click automation</span>
           <svg viewBox="0 0 24 24" class="chev"><path d="M6 9l6 6 6-6" fill="none"
             stroke="currentColor" stroke-width="2" stroke-linecap="round"
             stroke-linejoin="round"/></svg>
         </button>
         <div class="note hidden" id="clickUnavailableNote">
-          Auto-click needs an API only Chrome (and other Chromium browsers)
+          <span data-i18n="popupClickUnavailable">Auto-click needs an API only Chrome (and other Chromium browsers)
           expose to extensions — not available here. Reload and Watch are
-          unaffected.
+          unaffected.</span>
         </div>
         <div class="accbody" id="clickGrp">
           <div class="orow">
             <div class="oico"><svg viewBox="0 0 24 24"><path d="M6 3l13 7-5.5 1.8L11 18z" fill="none"
               stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
-            <div class="otxt"><b>Auto-click targets</b><span>Real trusted mouse input</span></div>
+            <div class="otxt"><b data-i18n="popupAutoClickTargets">Auto-click targets</b><span data-i18n="popupAutoClickTargetsNote">Real trusted mouse input</span></div>
             <label class="sw"><input type="checkbox" id="clickEnabled" /><span></span></label>
           </div>
           <div class="gated" data-for="clickEnabled">
             <div class="seg" data-group="clickMode">
-              <button type="button" class="segb" data-v="coords"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/><circle cx="12" cy="12" r="2"/></svg><span>Coordinates</span></button>
-              <button type="button" class="segb" data-v="selector"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H6a2 2 0 0 0-2 2v2M16 4h2a2 2 0 0 1 2 2v2M8 20H6a2 2 0 0 1-2-2v-2M16 20h2a2 2 0 0 0 2-2v-2"/><circle cx="12" cy="12" r="2"/></svg><span>Selector</span></button>
+              <button type="button" class="segb" data-v="coords"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/><circle cx="12" cy="12" r="2"/></svg><span data-i18n="popupCoordinates">Coordinates</span></button>
+              <button type="button" class="segb" data-v="selector"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H6a2 2 0 0 0-2 2v2M16 4h2a2 2 0 0 1 2 2v2M8 20H6a2 2 0 0 1-2-2v-2M16 20h2a2 2 0 0 0 2-2v-2"/><circle cx="12" cy="12" r="2"/></svg><span data-i18n="commonSelector">Selector</span></button>
             </div>
             <div class="card" id="coordsFields">
               <div class="row">
-                <span class="lbl2">X / Y</span>
+                <span class="lbl2" data-i18n="popupXY">X / Y</span>
                 <input type="number" id="x" min="0" class="num sm" />
                 <input type="number" id="y" min="0" class="num sm" />
-                <button type="button" id="pick" class="ghost">Pick…</button>
+                <button type="button" id="pick" class="ghost" data-i18n="commonPick2">Pick…</button>
               </div>
             </div>
             <div class="card hidden" id="selectorFields">
-              <input type="text" id="selector" class="wide mono" placeholder="#refresh-btn" />
+              <input type="text" id="selector" class="wide mono" placeholder="#refresh-btn" data-i18n-placeholder="popupSelectorPlaceholder" />
             </div>
             <div class="seg" data-group="clickTrigger">
-              <button type="button" class="segb" data-v="interval"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg><span>On a timer</span></button>
-              <button type="button" class="segb" data-v="afterLoad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8a8 8 0 1 0 .6 6"/><path d="M20 3v5h-5"/></svg><span>After each load</span></button>
+              <button type="button" class="segb" data-v="interval"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg><span data-i18n="popupOnATimer">On a timer</span></button>
+              <button type="button" class="segb" data-v="afterLoad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8a8 8 0 1 0 .6 6"/><path d="M20 3v5h-5"/></svg><span data-i18n="popupAfterEachLoad">After each load</span></button>
             </div>
             <div class="card">
               <div class="row" id="clickIntervalRow">
-                <span class="lbl2">Every</span>
+                <span class="lbl2" data-i18n="popupEvery">Every</span>
                 <input type="number" id="clickInterval" min="0.2" step="0.5" class="num" />
-                <span class="unit">sec</span>
+                <span class="unit" data-i18n="commonSec">sec</span>
               </div>
               <div class="row hidden" id="clickDelayRow">
-                <span class="lbl2">Wait</span>
+                <span class="lbl2" data-i18n="popupWait">Wait</span>
                 <input type="number" id="clickDelay" min="0" step="0.5" class="num" />
-                <span class="unit">sec after load</span>
+                <span class="unit" data-i18n="popupSecAfterLoad">sec after load</span>
               </div>
               <div class="row">
-                <span class="lbl2">Clicks</span>
+                <span class="lbl2" data-i18n="popupClicksLabel">Clicks</span>
                 <input type="number" id="clickCount" min="1" max="10" class="num" />
-                <span class="unit">per fire</span>
+                <span class="unit" data-i18n="popupPerFire">per fire</span>
               </div>
             </div>
             <div class="orow">
               <div class="oico"><svg viewBox="0 0 24 24"><path d="M4 18c6-10 10-10 16 0" fill="none"
                 stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
-              <div class="otxt"><b>Glide pointer</b><span>Fire hover states on the way in</span></div>
+              <div class="otxt"><b data-i18n="popupGlidePointer">Glide pointer</b><span data-i18n="popupGlidePointerNote">Fire hover states on the way in</span></div>
               <label class="sw"><input type="checkbox" id="humanMove" /><span></span></label>
             </div>
             <div class="orow">
               <div class="oico"><svg viewBox="0 0 24 24"><path d="M9 11l3 3 6-6" fill="none"
                 stroke="currentColor" stroke-width="2" stroke-linecap="round"
                 stroke-linejoin="round"/></svg></div>
-              <div class="otxt"><b>Click on keyword match</b><span>Also fire when the watch triggers</span></div>
+              <div class="otxt"><b data-i18n="popupClickOnMatch">Click on keyword match</b><span data-i18n="popupClickOnMatchNote">Also fire when the watch triggers</span></div>
               <label class="sw"><input type="checkbox" id="clickOnMatch" /><span></span></label>
             </div>
-            <button type="button" id="test" class="ghost full">Test click once</button>
+            <button type="button" id="test" class="ghost full" data-i18n="popupTestClickOnce">Test click once</button>
           </div>
         </div>
 
         <button type="button" class="grp" data-acc="scanGrp">
           <svg viewBox="0 0 24 24" class="gico"><path d="M6 3h9l4 4v14H6z" fill="none"
             stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-          <span>Scan method</span>
+          <span data-i18n="popupScanMethod">Scan method</span>
           <svg viewBox="0 0 24 24" class="chev"><path d="M6 9l6 6 6-6" fill="none"
             stroke="currentColor" stroke-width="2" stroke-linecap="round"
             stroke-linejoin="round"/></svg>
         </button>
         <div class="accbody" id="scanGrp">
           <div class="seg" data-group="matchSource">
-            <button type="button" class="segb" data-v="text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 10h16M4 14h16M4 18h10"/></svg><span>All text</span></button>
-            <button type="button" class="segb" data-v="visible"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></svg><span>Visible</span></button>
-            <button type="button" class="segb" data-v="html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg><span>HTML</span></button>
+            <button type="button" class="segb" data-v="text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 10h16M4 14h16M4 18h10"/></svg><span data-i18n="commonAllText">All text</span></button>
+            <button type="button" class="segb" data-v="visible"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></svg><span data-i18n="commonVisible">Visible</span></button>
+            <button type="button" class="segb" data-v="html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg><span data-i18n="commonHtml">HTML</span></button>
           </div>
           <div class="note" id="scanNote">—</div>
         </div>
@@ -800,16 +823,17 @@
 
     <div id="reportOverlay" class="reportoverlay hidden">
       <div class="reportcard">
-        <div class="reporttitle" id="reportTitle">Report a bug</div>
+        <div class="reporttitle" id="reportTitle" data-i18n="popupReportBugTitle">Report a bug</div>
         <textarea id="reportBody" class="reporttext" rows="6"></textarea>
         <div class="reportfoot">
           <span class="reportstatus" id="reportStatus"></span>
-          <button type="button" id="reportCancel" class="ghost">Cancel</button>
-          <button type="button" id="reportSend" class="ghost accentbtn">Send</button>
+          <button type="button" id="reportCancel" class="ghost" data-i18n="commonCancel">Cancel</button>
+          <button type="button" id="reportSend" class="ghost accentbtn" data-i18n="commonSend">Send</button>
         </div>
       </div>
     </div>
 
+    <script src="i18n.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

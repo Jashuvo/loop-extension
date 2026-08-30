@@ -45,39 +45,45 @@ const SEG_KEYS = [
   'soundLength', 'urlMode', 'interactionAction',
 ];
 
+// Looked up through t() rather than read directly, so a translation can
+// override any entry — see i18n.js. Keys reuse the same names as the
+// matching data-i18n attributes in popup.html/settings.html where one exists.
 const SCAN_NOTE = {
-  text: 'Reads every text node in the page, including hidden, collapsed and '
-      + 'scrolled-away content, and same-origin frames.',
-  visible: 'Only what is actually rendered on screen.',
-  html: 'Raw markup, so attributes and hidden nodes count. Slower.',
+  text: ['popupScanNoteText', 'Reads every text node in the page, including hidden, collapsed and '
+      + 'scrolled-away content, and same-origin frames.'],
+  visible: ['popupScanNoteVisible', 'Only what is actually rendered on screen.'],
+  html: ['popupScanNoteHtml', 'Raw markup, so attributes and hidden nodes count. Slower.'],
 };
 
 const POS_NAME = {
-  topLeft: 'Top left',
-  topRight: 'Top right',
-  center: 'Centre',
-  bottomLeft: 'Bottom left',
-  bottomRight: 'Bottom right',
+  topLeft: ['popupTopLeft', 'Top left'],
+  topRight: ['popupTopRight', 'Top right'],
+  center: ['popupCentre', 'Centre'],
+  bottomLeft: ['popupBottomLeft', 'Bottom left'],
+  bottomRight: ['popupBottomRight', 'Bottom right'],
 };
 
 const LENGTH_NOTE = {
-  once: 'Plays the tone once and stops.',
-  seconds: 'Keeps repeating for the number of seconds above.',
-  until: 'Keeps repeating until you click or close the notification.',
+  once: ['popupLengthNoteOnce', 'Plays the tone once and stops.'],
+  seconds: ['popupLengthNoteSeconds', 'Keeps repeating for the number of seconds above.'],
+  until: ['popupLengthNoteUntil', 'Keeps repeating until you click or close the notification.'],
 };
 
 const INTERACT_NOTE = {
-  off: '',
-  pause: 'A click or keypress pauses the job until you resume it.',
-  stop: 'A click or keypress stops the job outright.',
-  restart: 'A click or keypress pushes the countdown back to a full interval.',
+  off: null,
+  pause: ['popupInteractNotePause', 'A click or keypress pauses the job until you resume it.'],
+  stop: ['popupInteractNoteStop', 'A click or keypress stops the job outright.'],
+  restart: ['popupInteractNoteRestart', 'A click or keypress pushes the countdown back to a full interval.'],
 };
 
 const MODE_NOTE = {
-  found: 'Alerts the moment a keyword shows up.',
-  lost: 'Alerts when a keyword that was there disappears.',
-  changed: 'Alerts on any change in the watched area — no keywords needed.',
+  found: ['popupModeNoteFound', 'Alerts the moment a keyword shows up.'],
+  lost: ['popupModeNoteLost', 'Alerts when a keyword that was there disappears.'],
+  changed: ['popupModeNoteChanged', 'Alerts on any change in the watched area — no keywords needed.'],
 };
+
+/** Resolves one of the lookup tables above through t(), defaulting to ''. */
+const note = (table, key) => (table[key] ? t(table[key][0], table[key][1]) : '');
 
 /** Sentinel option in the tone list; picking it opens the settings page. */
 const ADD_TONE = '__add';
@@ -94,13 +100,28 @@ let lastTone = 'chime';
 
 const send = (msg) => chrome.runtime.sendMessage({ tabId, ...msg });
 const scope = () => ($('scopeSite').checked ? 'site' : 'page');
-/** "1 match" / "2 matches" — sibilant endings take -es, not a bare -s. */
-const plural = (n, w) =>
-  `${n} ${w}${n === 1 ? '' : /(ch|sh|s|x|z)$/.test(w) ? 'es' : 's'}`;
+/**
+ * Singular/plural nouns for the small set of countable things shown in the
+ * UI. Only a two-way split (English's own rule), not full CLDR plural
+ * categories — Russian's three forms and Arabic's six are out of scope for
+ * v1; every translation gets a correct *pair*, just not every language's
+ * full plural grammar.
+ */
+const UNIT_WORDS = {
+  reload: ['unitReload', 'reload', 'unitReloads', 'reloads'],
+  click: ['unitClick', 'click', 'unitClicks', 'clicks'],
+  match: ['unitMatch', 'match', 'unitMatches', 'matches'],
+  endpoint: ['unitEndpoint', 'endpoint', 'unitEndpoints', 'endpoints'],
+};
+function plural(n, unit) {
+  const [sKey, sFallback, pKey, pFallback] = UNIT_WORDS[unit];
+  return `${n} ${n === 1 ? t(sKey, sFallback) : t(pKey, pFallback)}`;
+}
 
+/** h/m/s stay Latin abbreviations in every language — see i18n.js note. */
 function human(secs) {
   secs = Math.round(secs);
-  if (secs <= 0) return 'immediately';
+  if (secs <= 0) return t('popupImmediately', 'immediately');
   const h = Math.floor(secs / 3600);
   const m = Math.floor((secs % 3600) / 60);
   const s = secs % 60;
@@ -159,7 +180,7 @@ function renderKeywords() {
     const x = document.createElement('b');
     x.textContent = '×';
     b.appendChild(x);
-    b.title = 'Remove';
+    b.title = t('commonRemove', 'Remove');
     b.addEventListener('click', () => {
       keywords.splice(i, 1);
       renderKeywords();
@@ -192,23 +213,23 @@ function sync() {
   $('clickDelayRow').classList.toggle('hidden', seg.clickTrigger !== 'afterLoad');
 
   $('kwBlock').classList.toggle('hidden', seg.monitorMode === 'changed');
-  $('posName').textContent = POS_NAME[seg.timerPosition] || POS_NAME.bottomRight;
-  $('modeNote').textContent = MODE_NOTE[seg.monitorMode] || '';
-  $('scanNote').textContent = SCAN_NOTE[seg.matchSource] || '';
+  $('posName').textContent = note(POS_NAME, seg.timerPosition) || note(POS_NAME, 'bottomRight');
+  $('modeNote').textContent = note(MODE_NOTE, seg.monitorMode);
+  $('scanNote').textContent = note(SCAN_NOTE, seg.matchSource);
   $('scopeNote').textContent = $('scopeSite').checked
-    ? 'On: every page on this site shares these settings'
-    : 'Off: these settings apply to this page only';
+    ? t('popupScopeOnNote', 'On: every page on this site shares these settings')
+    : t('popupWholeSiteNote', 'Off: these settings apply to this page only');
   $('volPct').textContent = `${$('alertVolume').value}%`;
   $('urlModeNote').textContent = seg.urlMode === 'original'
-    ? 'Goes back to the URL you started on'
-    : 'Keeps reloading wherever the page ends up';
+    ? t('popupUrlModeOriginal', 'Goes back to the URL you started on')
+    : t('popupUrlModeFollow', 'Keeps reloading wherever the page ends up');
   $('interactDelayRow').classList.toggle('hidden', seg.interactionAction !== 'restart');
   $('ignoreInputsRow').classList.toggle('hidden', seg.interactionAction === 'off');
   $('soundUrlRow').classList.toggle('hidden', $('alertTone').value !== 'url');
   $('soundSecsRow').classList.toggle('hidden', seg.soundLength !== 'seconds');
   $('lengthNote').textContent = seg.soundLength === 'until' && !$('alertNotify').checked
-    ? 'Turn the desktop notification on, or there is nothing to dismiss.'
-    : LENGTH_NOTE[seg.soundLength] || LENGTH_NOTE.once;
+    ? t('popupTurnOnNotification', 'Turn the desktop notification on, or there is nothing to dismiss.')
+    : note(LENGTH_NOTE, seg.soundLength) || note(LENGTH_NOTE, 'once');
   if ($('alertTone').value !== ADD_TONE) lastTone = $('alertTone').value;
   $('kwEmpty').classList.toggle('hidden',
     keywords.length > 0 || seg.monitorMode === 'changed');
@@ -225,15 +246,19 @@ function sync() {
   // Live summaries
   const lo = Math.min(+$('reloadMin').value, +$('reloadMax').value);
   const hi = Math.max(+$('reloadMin').value, +$('reloadMax').value);
-  $('randomNote').textContent = `Reloads somewhere between ${lo}s and ${hi}s.`;
+  $('randomNote').textContent = t('popupReloadsBetween', 'Reloads somewhere between {lo}s and {hi}s.', { lo, hi });
   const cs = (+$('customH').value) * 3600 + (+$('customM').value) * 60 + (+$('customS').value);
-  $('customNote').textContent = cs ? `Reloads every ${human(cs)}.` : 'Set a duration above zero.';
+  $('customNote').textContent = cs
+    ? t('popupReloadsEvery', 'Reloads every {dur}.', { dur: human(cs) })
+    : t('popupSetDurationAboveZero', 'Set a duration above zero.');
   const ds = (+$('stopAfterH').value) * 3600 + (+$('stopAfterM').value) * 60
     + (+$('stopAfterS').value);
-  $('durNote').textContent = ds ? `Stops after ${human(ds)}.` : 'Set a duration above zero.';
+  $('durNote').textContent = ds
+    ? t('popupStopsAfter', 'Stops after {dur}.', { dur: human(ds) })
+    : t('popupSetDurationAboveZero', 'Set a duration above zero.');
   $('atNote').textContent = $('stopAt').value
-    ? `Stops at ${new Date($('stopAt').value).toLocaleString()}.`
-    : 'Pick a date and time.';
+    ? t('popupStopsAt', 'Stops at {when}.', { when: new Date($('stopAt').value).toLocaleString() })
+    : t('popupPickDateTime', 'Pick a date and time.');
 
   // A dot marks the tabs that are actually armed.
   const armed = {
@@ -280,14 +305,16 @@ function paint(st) {
   running = !!st.running;
   paused = !!st.paused;
 
-  $('toggleLabel').textContent = running ? (paused ? 'Paused' : 'Stop') : 'Start';
+  $('toggleLabel').textContent = running
+    ? (paused ? t('popupPaused', 'Paused') : t('commonStop', 'Stop'))
+    : t('popupStart', 'Start');
   $('toggle').classList.toggle('running', running);
   // Paused is a state you sit in; the main button is the thing being looked at,
   // so it has to say so rather than leaving it to a 40px icon beside it.
   $('toggle').classList.toggle('halted', running && paused);
   $('pause').classList.toggle('hidden', !running);
   $('pause').classList.toggle('paused', paused);
-  $('pause').title = paused ? 'Resume' : 'Pause';
+  $('pause').title = paused ? t('commonResume', 'Resume') : t('commonPause', 'Pause');
   $('pause').setAttribute('aria-pressed', String(paused));
   $('stats').classList.toggle('hidden', !running);
   lockForm(running);
@@ -306,29 +333,29 @@ function paint(st) {
     // default nobody sets, so a 5m reload beside a 5s scan read as the reload
     // cycling every five seconds. People come here to see their reload timer.
     const due = [
-      [st.nextReloadIn, 'next reload'],
-      [st.nextClickIn, 'next click'],
-      [st.nextMonitorIn, 'next scan'],
+      [st.nextReloadIn, t('popupNextReload', 'next reload')],
+      [st.nextClickIn, t('popupNextClick', 'next click')],
+      [st.nextMonitorIn, t('popupNextScan', 'next scan')],
     ].filter(([v]) => v != null);
     $('statNext').textContent = paused ? '❙❙' : due.length ? fmt(due[0][0]) : '—';
-    $('statNextLabel').textContent = paused || !due.length ? 'next' : due[0][1];
+    $('statNextLabel').textContent = paused || !due.length ? t('popupNext', 'next') : due[0][1];
     $('deadlineLeft').textContent = st.deadlineIn != null
       ? human(st.deadlineIn / 1000) : '—';
     $('deadlineNote').classList.toggle('hidden', st.deadlineIn != null);
-    $('deadlineNote').textContent = 'No stop condition on the running job.';
+    $('deadlineNote').textContent = t('popupNoStopCondition', 'No stop condition on the running job.');
 
     if (st.lastError) banner(st.lastError, 'err');
-    else if (st.lastMatch) banner(`Matched: ${st.lastMatch}`, 'good');
+    else if (st.lastMatch) banner(t('popupMatchedX', 'Matched: {match}', { match: st.lastMatch }), 'good');
     else if (st.watchArmed === false && !st.cfg?.alertOnFirstScan) {
       // Deliberately silent, not broken — say so, and say what changes it.
-      banner('Your keyword is already on this page, so there is nothing new to '
-           + 'report. You will be alerted when it turns up again after a reload.',
+      banner(t('popupAlreadyOnPage', 'Your keyword is already on this page, so there is nothing new to '
+           + 'report. You will be alerted when it turns up again after a reload.'),
       'warn');
     } else banner('');
   } else {
     $('deadlineLeft').textContent = '—';
     $('deadlineNote').classList.remove('hidden');
-    $('deadlineNote').textContent = 'Counts down once this tab is running.';
+    $('deadlineNote').textContent = t('popupCountsDownNote', 'Counts down once this tab is running.');
     if (st.last?.reason) {
       const l = st.last;
       banner(`${l.reason} · ${plural(l.reloads, 'reload')}, ${plural(l.clicks, 'click')}`
@@ -365,22 +392,31 @@ const hmsSecs = (h, m, s) => (Number(h) || 0) * 3600 + (Number(m) || 0) * 60 + (
 /** Plain-language summary of one job's config, for the Tabs panel's expand row. */
 function describeJob(j) {
   const c = j.cfg || {};
+  const off = t('commonOff', 'off');
   const lines = [];
-  if (j.url) lines.push(['Page', j.url]);
-  lines.push(['Reload', !c.reloadEnabled ? 'off'
-    : c.intervalMode === 'random' ? `every ${c.reloadMin}–${c.reloadMax}s, random`
-      : c.intervalMode === 'custom' ? `every ${human(hmsSecs(c.customH, c.customM, c.customS))}`
-        : `every ${c.reloadInterval}s`]);
-  lines.push(['Click', !c.clickEnabled
-    ? (c.clickOnMatch ? 'only on match' : 'off')
-    : c.clickTrigger === 'interval' ? `every ${c.clickInterval}s` : 'after each load']);
-  lines.push(['Watch', !c.monitorEnabled ? 'off'
-    : (c.monitorMode === 'found' ? 'alert if found' : c.monitorMode === 'lost' ? 'alert if lost' : 'alert on any change')
+  if (j.url) lines.push([t('popupDetailPage', 'Page'), j.url]);
+  lines.push([t('popupDetailReload', 'Reload'), !c.reloadEnabled ? off
+    : c.intervalMode === 'random'
+      ? t('popupDetailEveryRandom', 'every {min}–{max}s, random', { min: c.reloadMin, max: c.reloadMax })
+      : c.intervalMode === 'custom'
+        ? t('popupDetailEveryDur', 'every {dur}', { dur: human(hmsSecs(c.customH, c.customM, c.customS)) })
+        : t('popupDetailEverySecs', 'every {sec}s', { sec: c.reloadInterval })]);
+  lines.push([t('popupDetailClick', 'Click'), !c.clickEnabled
+    ? (c.clickOnMatch ? t('popupDetailOnlyOnMatch', 'only on match') : off)
+    : c.clickTrigger === 'interval'
+      ? t('popupDetailEverySecs', 'every {sec}s', { sec: c.clickInterval })
+      : t('popupDetailAfterEachLoad', 'after each load')]);
+  lines.push([t('popupDetailWatch', 'Watch'), !c.monitorEnabled ? off
+    : (c.monitorMode === 'found' ? t('popupDetailAlertIfFound', 'alert if found')
+      : c.monitorMode === 'lost' ? t('popupDetailAlertIfLost', 'alert if lost')
+        : t('popupDetailAlertAnyChange', 'alert on any change'))
       + ((c.keywords || []).length ? ` “${c.keywords.join(', ')}”` : '')]);
-  lines.push(['Stops', c.stopMode === 'reloads' ? `after ${c.maxReloads} reloads`
-    : c.stopMode === 'duration' ? `after ${human(hmsSecs(c.stopAfterH, c.stopAfterM, c.stopAfterS))}`
-      : c.stopMode === 'datetime' ? 'at a set time'
-        : 'never']);
+  lines.push([t('popupDetailStops', 'Stops'), c.stopMode === 'reloads'
+    ? t('popupDetailAfterReloads', 'after {n} reloads', { n: c.maxReloads })
+    : c.stopMode === 'duration'
+      ? t('popupDetailAfterDur', 'after {dur}', { dur: human(hmsSecs(c.stopAfterH, c.stopAfterM, c.stopAfterS)) })
+      : c.stopMode === 'datetime' ? t('popupDetailAtSetTime', 'at a set time')
+        : t('popupDetailNever', 'never')]);
   return lines;
 }
 
@@ -425,25 +461,25 @@ async function loadTabs() {
   $('jobCount').textContent = (jr?.data || []).length;
   $('stopAll').disabled = !(jr?.data || []).length;
   for (const j of (jr?.data || [])) {
-    const d = row(j.host || `tab ${j.tabId}`,
+    const d = row(j.host || t('popupTabN', 'tab {id}', { id: j.tabId }),
       `${plural(j.reloads, 'reload')} · ${plural(j.clicks, 'click')} · `
-      + `${plural(j.matches, 'match')}${j.paused ? ' · paused' : ''}`);
+      + `${plural(j.matches, 'match')}${j.paused ? ` · ${t('popupPausedLower', 'paused')}` : ''}`);
     const detail = jobDetail(j);
     // Declared before mini() so the handler can update its own label — mini()
     // wires the click listener at creation time, before this exists otherwise.
     let chevBtn;
-    chevBtn = mini('▾', 'Show settings', '', () => {
+    chevBtn = mini('▾', t('popupShowSettings', 'Show settings'), '', () => {
       const open = detail.classList.toggle('hidden') === false;
       chevBtn.textContent = open ? '▴' : '▾';
-      chevBtn.title = open ? 'Hide settings' : 'Show settings';
+      chevBtn.title = open ? t('popupHideSettings', 'Hide settings') : t('popupShowSettings', 'Show settings');
     });
     d.appendChild(chevBtn);
-    d.appendChild(mini(j.paused ? '▶' : '❙❙', j.paused ? 'Resume' : 'Pause', '', async () => {
+    d.appendChild(mini(j.paused ? '▶' : '❙❙', j.paused ? t('commonResume', 'Resume') : t('commonPause', 'Pause'), '', async () => {
       await chrome.runtime.sendMessage({ type: j.paused ? 'resume' : 'pause', tabId: j.tabId });
       loadTabs();
       refresh();
     }));
-    d.appendChild(mini('✕', 'Stop', 'x', async () => {
+    d.appendChild(mini('✕', t('commonStop', 'Stop'), 'x', async () => {
       await chrome.runtime.sendMessage({ type: 'stop', tabId: j.tabId });
       loadTabs();
       refresh();
@@ -462,10 +498,10 @@ async function loadTabs() {
   for (const a of (ar?.data || [])) {
     const when = new Date(a.at).toLocaleTimeString();
     const d = row(a.match || a.mode, `${a.host} · ${when}`);
-    d.appendChild(mini('↗', 'Go to tab', '', () => {
+    d.appendChild(mini('↗', t('popupGoToTab', 'Go to tab'), '', () => {
       chrome.tabs.update(a.tabId, { active: true }).catch(() => {});
     }));
-    d.appendChild(mini('✕', 'Dismiss', 'x', async () => {
+    d.appendChild(mini('✕', t('commonDismiss', 'Dismiss'), 'x', async () => {
       await chrome.runtime.sendMessage({ type: 'dismissAlert', at: a.at });
       loadTabs();
     }));
@@ -574,7 +610,7 @@ $('kwClear').addEventListener('click', () => {
 
 $('killAlarm').addEventListener('click', async () => {
   await send({ type: 'killAlarm' });
-  banner('Alerts silenced.', 'good');
+  banner(t('popupAlertsSilenced', 'Alerts silenced.'), 'good');
 });
 
 $('openOptions').addEventListener('click', () => chrome.runtime.openOptionsPage());
@@ -592,21 +628,22 @@ let reportKind = null;
 
 function openReport(kind, prompt) {
   reportKind = kind;
-  $('reportTitle').textContent = kind === 'bug' ? 'Report a bug' : 'Request a feature';
+  $('reportTitle').textContent = kind === 'bug'
+    ? t('popupReportBugTitle', 'Report a bug') : t('settingsRequestFeature', 'Request a feature');
   $('reportBody').value = prompt;
   $('reportStatus').textContent = '';
   $('reportStatus').className = 'reportstatus';
   $('reportSend').disabled = false;
-  $('reportSend').textContent = 'Send';
+  $('reportSend').textContent = t('commonSend', 'Send');
   $('reportOverlay').classList.remove('hidden');
   $('reportBody').focus();
   $('reportBody').setSelectionRange(prompt.length, prompt.length);
 }
 
 $('reportBug').addEventListener('click', () => openReport('bug',
-  'What happened:\n\n\nWhat you expected instead:\n\n'));
+  t('popupReportBugPrompt', 'What happened:\n\n\nWhat you expected instead:\n\n')));
 $('requestFeature').addEventListener('click', () => openReport('feature',
-  'What should Loop do:\n\n'));
+  t('popupRequestFeaturePrompt', 'What should Loop do:\n\n')));
 
 $('reportCancel').addEventListener('click', () => $('reportOverlay').classList.add('hidden'));
 // Clicking the dimmed backdrop is the same as Cancel; clicking the card itself must not be.
@@ -622,24 +659,24 @@ document.addEventListener('keydown', (e) => {
 $('reportSend').addEventListener('click', async () => {
   const body = $('reportBody').value.trim();
   if (!body) {
-    $('reportStatus').textContent = 'Write something first.';
+    $('reportStatus').textContent = t('popupWriteSomethingFirst', 'Write something first.');
     $('reportStatus').className = 'reportstatus err';
     return;
   }
   $('reportSend').disabled = true;
-  $('reportSend').textContent = 'Sending…';
+  $('reportSend').textContent = t('popupSendingEllipsis', 'Sending…');
   $('reportStatus').textContent = '';
   $('reportStatus').className = 'reportstatus';
   const res = await send({ type: 'reportIssue', kind: reportKind, body });
   if (res?.ok) {
-    $('reportStatus').textContent = 'Sent — thank you!';
+    $('reportStatus').textContent = t('popupSentThankYou', 'Sent — thank you!');
     $('reportStatus').className = 'reportstatus good';
     setTimeout(() => $('reportOverlay').classList.add('hidden'), 1100);
   } else {
-    $('reportStatus').textContent = res?.error || 'Could not send — try again.';
+    $('reportStatus').textContent = res?.error || t('popupCouldNotSend', 'Could not send — try again.');
     $('reportStatus').className = 'reportstatus err';
     $('reportSend').disabled = false;
-    $('reportSend').textContent = 'Send';
+    $('reportSend').textContent = t('commonSend', 'Send');
   }
 });
 
@@ -698,6 +735,15 @@ all('.mseg').forEach((g) =>
   g.querySelectorAll('.segb').forEach((b) =>
     b.addEventListener('click', () => setPref({ [g.dataset.group]: b.dataset.v }))));
 
+// A plain <select>, not a .mseg segment — nine languages don't fit a row of
+// buttons. Reloads rather than re-rendering in place, same reasoning as the
+// matching listener in settings.js: a language switch touches every
+// translated string on the page, not one setting.
+$('uiLanguage').addEventListener('change', async () => {
+  await setPref({ uiLanguage: $('uiLanguage').value });
+  location.reload();
+});
+
 /** Apply the options page's cosmetic preferences to this popup. */
 function applyPrefs(p) {
   const root = document.documentElement;
@@ -706,6 +752,7 @@ function applyPrefs(p) {
   root.setAttribute('data-density', p.density || 'comfortable');
 
   $('focusMode').checked = !!p.focusMode;
+  $('uiLanguage').value = p.uiLanguage || 'auto';
   for (const [group, value] of [['theme', p.theme || 'system'],
     ['density', p.density || 'comfortable']]) {
     all(`.mseg[data-group="${group}"] .segb`).forEach((b) =>
@@ -743,32 +790,34 @@ function applyPrefs(p) {
 
 $('pick').addEventListener('click', async () => {
   const res = await send({ type: 'pick', forField: 'click' });
-  if (!res?.ok) return banner(res?.error || 'Could not open the picker');
+  if (!res?.ok) return banner(res?.error || t('popupCouldNotOpenPicker', 'Could not open the picker'));
   window.close(); // the popup must close so the page can receive the click
 });
 
 $('pickScope').addEventListener('click', async () => {
   const res = await send({ type: 'pick', forField: 'monitorScope' });
-  if (!res?.ok) return banner(res?.error || 'Could not open the picker');
+  if (!res?.ok) return banner(res?.error || t('popupCouldNotOpenPicker', 'Could not open the picker'));
   window.close();
 });
 
 $('test').addEventListener('click', async () => {
   const res = await send({ type: 'testClick', cfg: readForm() });
-  banner(res?.ok ? 'Click sent.' : res?.error || 'Click failed', res?.ok ? 'good' : 'err');
+  banner(res?.ok ? t('popupClickSent', 'Click sent.') : res?.error || t('popupClickFailed', 'Click failed'),
+    res?.ok ? 'good' : 'err');
 });
 
 $('testWatch').addEventListener('click', async () => {
   const res = await send({ type: 'testMonitor', cfg: readForm() });
-  if (!res?.ok) return banner(res.error || 'Scan failed');
+  if (!res?.ok) return banner(res.error || t('popupScanFailed', 'Scan failed'));
   const hits = res.data.hits;
-  banner(hits.length ? `Present now: ${hits.join(', ')}` : 'No keywords present right now',
-    hits.length ? 'good' : '');
+  banner(hits.length ? t('popupPresentNow', 'Present now: {list}', { list: hits.join(', ') })
+    : t('popupNoKeywordsPresent', 'No keywords present right now'),
+  hits.length ? 'good' : '');
 });
 
 $('testSound').addEventListener('click', async () => {
   const res = await send({ type: 'testAlert', cfg: readForm() });
-  if (!res?.ok) banner(res?.error || 'Could not play the sound');
+  if (!res?.ok) banner(res?.error || t('popupCouldNotPlaySound', 'Could not play the sound'));
 });
 
 /**
@@ -788,11 +837,12 @@ async function paintHookCount() {
   const on = hooks.filter((h) => h.enabled !== false).length;
   const el = $('hookCount');
   if (!hooks.length) {
-    el.textContent = 'No endpoints yet — set one up in Settings';
+    el.textContent = t('popupNoEndpointsYet', 'No endpoints yet — set one up in Settings');
     return;
   }
   const off = hooks.length - on;
-  el.textContent = `${plural(on, 'endpoint')} on${off ? `, ${off} off` : ''}`;
+  el.textContent = `${plural(on, 'endpoint')} ${t('commonOn', 'on')}`
+    + (off ? `, ${off} ${t('commonOff', 'off')}` : '');
 }
 
 $('stopAll').addEventListener('click', async () => {
@@ -817,7 +867,7 @@ $('toggle').addEventListener('click', async () => {
     await send({ type: 'stop' });
   } else {
     const res = await send({ type: 'start', cfg: readForm(), scope: scope() });
-    if (!res?.ok) return banner(res?.error || 'Could not start');
+    if (!res?.ok) return banner(res?.error || t('popupCouldNotStart', 'Could not start'));
   }
   await refresh();
 });
@@ -842,7 +892,7 @@ async function loadCustomTones() {
   // looking at this list wondering where their own sound went.
   const add = document.createElement('option');
   add.value = ADD_TONE;
-  add.textContent = sounds.length ? 'Add another…' : 'Add your own…';
+  add.textContent = sounds.length ? t('popupAddAnother', 'Add another…') : t('popupAddYourOwn', 'Add your own…');
   add.dataset.custom = '1';
   sel.appendChild(add);
 }
@@ -850,6 +900,8 @@ async function loadCustomTones() {
 (async function init() {
   gateUnavailableFeatures();
   const got = await chrome.storage.local.get('settings');
+  await i18nInit(got.settings?.uiLanguage);
+  i18nApplyDom();
   applyPrefs(got.settings || {});
   await paintHookCount();
   await loadCustomTones(); // before the profile loads, so its tone can be selected
@@ -862,9 +914,9 @@ async function loadCustomTones() {
     const u = new URL(tab.url);
     $('host').textContent = u.host + u.pathname;
     pageKey = u.origin + u.pathname;
-    $('autoStartNote').textContent = `Start by itself whenever ${u.pathname} opens`;
+    $('autoStartNote').textContent = t('popupAutoStartNoteX', 'Start by itself whenever {path} opens', { path: u.pathname });
   } catch {
-    $('host').textContent = 'unsupported page';
+    $('host').textContent = t('popupUnsupportedPage', 'unsupported page');
   }
   $('ver').textContent = `v${chrome.runtime.getManifest().version}`;
   await syncAutoStart();
@@ -905,8 +957,12 @@ async function paintAutoStartWhy() {
   if (!mine) return el.classList.add('hidden');
   const when = new Date(mine.at).toLocaleTimeString();
   el.textContent = mine.outcome === 'started'
-    ? `Last checked ${when}: started.`
-    : `Last checked ${when}: did not start — ${mine.detail}`;
+    ? t('popupLastCheckedStarted', 'Last checked {when}: started.', { when })
+    // mine.detail comes from the autostart log in background.js and stays
+    // English for now — see CLAUDE.md's autoStartLog note; it is diagnostic
+    // text for a power-user feature, not yet part of this translation pass.
+    : t('popupLastCheckedNotStarted', 'Last checked {when}: did not start — {detail}',
+      { when, detail: mine.detail });
   el.classList.toggle('warn', mine.outcome !== 'started');
   el.classList.remove('hidden');
 }
@@ -923,12 +979,12 @@ $('autoStartThis').addEventListener('change', async () => {
   if ($('autoStartThis').checked) {
     const r = await send({ type: 'autoStartNow' });
     await paintAutoStartWhy();
-    banner(r?.ok ? 'Autostart on — running now.'
-      : r?.error || 'Autostart saved, but this tab could not start.',
+    banner(r?.ok ? t('popupAutostartOnRunning', 'Autostart on — running now.')
+      : r?.error || t('popupAutostartSavedNotStarted', 'Autostart saved, but this tab could not start.'),
     r?.ok ? 'good' : 'err');
     await refresh();
   } else {
-    banner('Autostart removed for this page.', 'good');
+    banner(t('popupAutostartRemoved', 'Autostart removed for this page.'), 'good');
   }
 });
 

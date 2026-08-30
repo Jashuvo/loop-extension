@@ -1,0 +1,1514 @@
+{
+  "bgAlertSoundError": {
+    "message": "アラート音: {msg}"
+  },
+  "bgErrClickingDisabled": {
+    "message": "このビルドではクリック機能が無効です(デバッガー権限がありません)。"
+  },
+  "bgErrCouldNotAttachDebugger": {
+    "message": "デバッガーを接続できませんでした: {msg}"
+  },
+  "bgErrCouldNotLocateElement": {
+    "message": "要素が見つかりませんでした"
+  },
+  "bgErrCouldNotPlayAlert": {
+    "message": "アラートを再生できませんでした"
+  },
+  "bgErrCustomSoundGone": {
+    "message": "そのカスタムサウンドはもう保存されていません"
+  },
+  "bgErrElementNoSize": {
+    "message": "要素にサイズがありません"
+  },
+  "bgErrEnableSomething": {
+    "message": "自動リロード、自動クリック、ページ監視のいずれかを有効にしてください。"
+  },
+  "bgErrInternalPage": {
+    "message": "Chromeは内部ページでの自動操作をブロックします。通常のhttp(s)ページを開いてください。"
+  },
+  "bgErrInvalidRegexKw": {
+    "message": "正規表現が無効です: {kw}"
+  },
+  "bgErrInvalidSelector": {
+    "message": "セレクターが無効です"
+  },
+  "bgErrInvalidSelectorKw": {
+    "message": "セレクターが無効です: {kw}"
+  },
+  "bgErrMonitorAreaNotFound": {
+    "message": "監視対象の領域が見つかりません: {scope}"
+  },
+  "bgErrMonitorUnreadable": {
+    "message": "モニターがページを読み取れませんでした"
+  },
+  "bgErrNoAudioApi": {
+    "message": "このブラウザにはアラート音用の音声再生APIがありません。"
+  },
+  "bgErrNoWebhookUrl": {
+    "message": "WebhookのURLが設定されていません"
+  },
+  "bgErrPickSoundUrl": {
+    "message": "先にサウンドファイルのURLを選んでください"
+  },
+  "bgErrSelectorNoMatch": {
+    "message": "セレクターに一致するものがありませんでした"
+  },
+  "bgErrUnknownMessage": {
+    "message": "不明なメッセージ: {type}"
+  },
+  "bgErrWeb3FormsHttp": {
+    "message": "Web3Formsが HTTP {status} を返しました"
+  },
+  "bgNotifyCaptchaDetected": {
+    "message": "キャプチャを検出しました"
+  },
+  "bgNotifyErrorPageDetected": {
+    "message": "エラーページを検出しました"
+  },
+  "bgNotifyMatch": {
+    "message": "一致: {list}"
+  },
+  "bgNotifyOnHost": {
+    "message": "{host} で"
+  },
+  "bgNotifyPageChanged": {
+    "message": "ページが変化しました"
+  },
+  "bgNotifyWatchedPageTriggered": {
+    "message": "監視中のページが検出しました"
+  },
+  "bgReasonCountdownFinished": {
+    "message": "カウントダウンが終了しました"
+  },
+  "bgReasonDebuggerDetached": {
+    "message": "デバッガーが切断されました({reason})— クリックを停止しました"
+  },
+  "bgReasonMatched": {
+    "message": "「{match}」に一致 — 停止しました"
+  },
+  "bgReasonOutsideSchedule": {
+    "message": "スケジュール時間外です"
+  },
+  "bgReasonStoppedAfterReloads": {
+    "message": "{n} 回リロード後に停止しました"
+  },
+  "bgReasonStoppedAll": {
+    "message": "すべて停止しました"
+  },
+  "bgReasonStoppedByShortcut": {
+    "message": "ショートカットで停止しました"
+  },
+  "bgReasonStoppedInteraction": {
+    "message": "停止しました — ページの操作を開始したため"
+  },
+  "bgReasonStoppedManually": {
+    "message": "手動で停止しました"
+  },
+  "bgReasonTabClosed": {
+    "message": "タブが閉じられました"
+  },
+  "bgWebhookFailed": {
+    "message": "Webhook「{name}」が失敗しました: {msg}"
+  },
+  "cmdPauseJob": {
+    "message": "現在のタブを一時停止/再開"
+  },
+  "cmdSilenceAlerts": {
+    "message": "アラートを消音"
+  },
+  "cmdToggleJob": {
+    "message": "現在のタブで開始/停止"
+  },
+  "commonAdd": {
+    "message": "追加"
+  },
+  "commonAllText": {
+    "message": "全テキスト"
+  },
+  "commonAnyChange": {
+    "message": "あらゆる変化"
+  },
+  "commonCancel": {
+    "message": "キャンセル"
+  },
+  "commonClearAll": {
+    "message": "すべて消去"
+  },
+  "commonClearAll2": {
+    "message": "すべて消去"
+  },
+  "commonCompact": {
+    "message": "コンパクト"
+  },
+  "commonDark": {
+    "message": "ダーク"
+  },
+  "commonDismiss": {
+    "message": "閉じる"
+  },
+  "commonDuration": {
+    "message": "期間"
+  },
+  "commonFor": {
+    "message": "指定秒数"
+  },
+  "commonFor2": {
+    "message": "指定秒数"
+  },
+  "commonFound": {
+    "message": "出現"
+  },
+  "commonHours": {
+    "message": "時間"
+  },
+  "commonHrs": {
+    "message": "時間"
+  },
+  "commonHtml": {
+    "message": "HTML"
+  },
+  "commonInterval": {
+    "message": "間隔"
+  },
+  "commonLight": {
+    "message": "ライト"
+  },
+  "commonLost": {
+    "message": "消失"
+  },
+  "commonMin": {
+    "message": "分"
+  },
+  "commonNothing": {
+    "message": "何もしない"
+  },
+  "commonOff": {
+    "message": "オフ"
+  },
+  "commonOn": {
+    "message": "件が有効"
+  },
+  "commonOnce": {
+    "message": "1回のみ"
+  },
+  "commonPause": {
+    "message": "一時停止"
+  },
+  "commonPick": {
+    "message": "選択…"
+  },
+  "commonPick2": {
+    "message": "選択…"
+  },
+  "commonPlay": {
+    "message": "再生"
+  },
+  "commonRegex": {
+    "message": "正規表現"
+  },
+  "commonRemove": {
+    "message": "削除"
+  },
+  "commonReset": {
+    "message": "リセット"
+  },
+  "commonRestart": {
+    "message": "再開始"
+  },
+  "commonResume": {
+    "message": "再開"
+  },
+  "commonSec": {
+    "message": "秒"
+  },
+  "commonSeconds": {
+    "message": "秒"
+  },
+  "commonSeconds2": {
+    "message": "秒"
+  },
+  "commonSelector": {
+    "message": "セレクター"
+  },
+  "commonSend": {
+    "message": "送信"
+  },
+  "commonStop": {
+    "message": "停止"
+  },
+  "commonText": {
+    "message": "テキスト"
+  },
+  "commonUntilDismissed": {
+    "message": "閉じるまで"
+  },
+  "commonVisible": {
+    "message": "表示中のみ"
+  },
+  "extActionTitle": {
+    "message": "マウスクリッカー & タブリローダー"
+  },
+  "extDescription": {
+    "message": "タブを自動リロードし、本物のマウス入力でクリックし、待っているテキストがページに表示された瞬間に知らせます。"
+  },
+  "extDescriptionFirefox": {
+    "message": "タブを自動リロードし、待っているテキストがページに表示された瞬間に知らせます。"
+  },
+  "extName": {
+    "message": "自動リロード・クリック・ページ監視 — Loop"
+  },
+  "extNameFirefox": {
+    "message": "自動リロード・ページ監視 — Loop"
+  },
+  "popupActionOnDetection": {
+    "message": "検出時の動作"
+  },
+  "popupAddAnother": {
+    "message": "さらに追加…"
+  },
+  "popupAddYourOwn": {
+    "message": "自分のサウンドを追加…"
+  },
+  "popupAfterEachLoad": {
+    "message": "読み込みのたびに"
+  },
+  "popupAlarmCaptcha": {
+    "message": "キャプチャでアラーム"
+  },
+  "popupAlarmCaptchaNote": {
+    "message": "認証チャレンジが出たら知らせます"
+  },
+  "popupAlarmError": {
+    "message": "エラーページでアラーム"
+  },
+  "popupAlarmErrorNote": {
+    "message": "4xx/5xxまたはアクセス不能なページで知らせます"
+  },
+  "popupAlertOnFirstScan": {
+    "message": "最初のスキャンでも知らせる"
+  },
+  "popupAlertOnFirstScanNote": {
+    "message": "リロードを待たずに、既に存在するキーワードを報告します"
+  },
+  "popupAlertSettings": {
+    "message": "アラート設定"
+  },
+  "popupAlerts": {
+    "message": "アラート"
+  },
+  "popupAlertsSilenced": {
+    "message": "アラートを消音しました。"
+  },
+  "popupAlreadyOnPage": {
+    "message": "キーワードはすでにこのページにあるため、新たに報告することはありません。リロード後に再び現れたときに知らせます。"
+  },
+  "popupAppearance": {
+    "message": "外観"
+  },
+  "popupArea": {
+    "message": "範囲"
+  },
+  "popupAutoClickTargets": {
+    "message": "自動クリックの対象"
+  },
+  "popupAutoClickTargetsNote": {
+    "message": "本物の信頼できるマウス入力"
+  },
+  "popupAutoReload": {
+    "message": "自動リロード"
+  },
+  "popupAutoReloadNote": {
+    "message": "設定した間隔でこのタブをリロードします"
+  },
+  "popupAutoStartNoteX": {
+    "message": "{path} を開くたびに自動的に開始します"
+  },
+  "popupAutostartOnRunning": {
+    "message": "自動開始がオンになり、実行中です。"
+  },
+  "popupAutostartRemoved": {
+    "message": "このページの自動開始を削除しました。"
+  },
+  "popupAutostartSavedNotStarted": {
+    "message": "自動開始は保存されましたが、このタブは開始できませんでした。"
+  },
+  "popupAutostartThisPage": {
+    "message": "このページを自動開始"
+  },
+  "popupBottomLeft": {
+    "message": "左下"
+  },
+  "popupBottomRight": {
+    "message": "右下"
+  },
+  "popupBuyCoffee": {
+    "message": "☕ コーヒーをおごる"
+  },
+  "popupCaseSensitive": {
+    "message": "大文字と小文字を区別"
+  },
+  "popupCaseSensitiveNote": {
+    "message": "大文字・小文字を正確に一致させます"
+  },
+  "popupCentre": {
+    "message": "中央"
+  },
+  "popupCheckBeforeReload": {
+    "message": "リロード前に確認"
+  },
+  "popupCheckBeforeReloadNote": {
+    "message": "ページがまだ開いているうちに知らせてからリロードします"
+  },
+  "popupClickAutomation": {
+    "message": "クリック自動化"
+  },
+  "popupClickFailed": {
+    "message": "クリックに失敗しました"
+  },
+  "popupClickOnMatch": {
+    "message": "キーワード一致時にクリック"
+  },
+  "popupClickOnMatchNote": {
+    "message": "監視が反応したときにも実行します"
+  },
+  "popupClickSent": {
+    "message": "クリックを送信しました。"
+  },
+  "popupClickUnavailable": {
+    "message": "自動クリックにはChrome(および他のChromiumブラウザ)しか拡張機能に提供していないAPIが必要で、ここでは使用できません。リロードと監視には影響しません。"
+  },
+  "popupClicksLabel": {
+    "message": "クリック数"
+  },
+  "popupCoffee": {
+    "message": "コーヒー"
+  },
+  "popupCoordinates": {
+    "message": "座標"
+  },
+  "popupCouldNotOpenPicker": {
+    "message": "ピッカーを開けませんでした"
+  },
+  "popupCouldNotPlaySound": {
+    "message": "サウンドを再生できませんでした"
+  },
+  "popupCouldNotSend": {
+    "message": "送信できませんでした。もう一度お試しください。"
+  },
+  "popupCouldNotStart": {
+    "message": "開始できませんでした"
+  },
+  "popupCountdownDuration": {
+    "message": "カウントダウンの長さ"
+  },
+  "popupCountdownTimer": {
+    "message": "カウントダウンタイマー"
+  },
+  "popupCountsDownNote": {
+    "message": "このタブが実行中になるとカウントダウンが始まります。"
+  },
+  "popupCustom": {
+    "message": "カスタム"
+  },
+  "popupCustomDuration": {
+    "message": "カスタムの長さ"
+  },
+  "popupDateTime": {
+    "message": "日付と時刻"
+  },
+  "popupDecrease": {
+    "message": "減らす"
+  },
+  "popupDensity": {
+    "message": "密度"
+  },
+  "popupDensityRoomy": {
+    "message": "ゆったり"
+  },
+  "popupDesktopNotification": {
+    "message": "デスクトップ通知"
+  },
+  "popupDesktopNotificationNote": {
+    "message": "クリックするとそのタブに移動します"
+  },
+  "popupDetailAfterDur": {
+    "message": "{dur} 後"
+  },
+  "popupDetailAfterEachLoad": {
+    "message": "読み込みのたびに"
+  },
+  "popupDetailAfterReloads": {
+    "message": "{n} 回リロード後"
+  },
+  "popupDetailAlertAnyChange": {
+    "message": "あらゆる変化で通知"
+  },
+  "popupDetailAlertIfFound": {
+    "message": "出現したら通知"
+  },
+  "popupDetailAlertIfLost": {
+    "message": "消失したら通知"
+  },
+  "popupDetailAtSetTime": {
+    "message": "指定時刻に"
+  },
+  "popupDetailClick": {
+    "message": "クリック"
+  },
+  "popupDetailEveryDur": {
+    "message": "{dur} ごと"
+  },
+  "popupDetailEveryRandom": {
+    "message": "{min}〜{max}秒ごと(ランダム)"
+  },
+  "popupDetailEverySecs": {
+    "message": "{sec}秒ごと"
+  },
+  "popupDetailNever": {
+    "message": "なし"
+  },
+  "popupDetailOnlyOnMatch": {
+    "message": "一致時のみ"
+  },
+  "popupDetailPage": {
+    "message": "ページ"
+  },
+  "popupDetailReload": {
+    "message": "リロード"
+  },
+  "popupDetailStops": {
+    "message": "停止条件"
+  },
+  "popupDetailWatch": {
+    "message": "監視"
+  },
+  "popupDetectionBehaviour": {
+    "message": "検出時の挙動"
+  },
+  "popupEvery": {
+    "message": "間隔"
+  },
+  "popupExtensionSettings": {
+    "message": "拡張機能の設定"
+  },
+  "popupFeature": {
+    "message": "機能"
+  },
+  "popupFixed": {
+    "message": "固定"
+  },
+  "popupFocusMode": {
+    "message": "集中モード"
+  },
+  "popupFocusTheTab": {
+    "message": "タブにフォーカス"
+  },
+  "popupFocusTheTabNote": {
+    "message": "そのタブを前面に表示します"
+  },
+  "popupFollowIt": {
+    "message": "追従する"
+  },
+  "popupGlidePointer": {
+    "message": "ポインターを滑らせる"
+  },
+  "popupGlidePointerNote": {
+    "message": "移動の途中でホバー状態を発生させます"
+  },
+  "popupGoBackFirstUrl": {
+    "message": "最初のURLに戻る"
+  },
+  "popupGoToTab": {
+    "message": "タブに移動"
+  },
+  "popupHardRefresh": {
+    "message": "強制リロード"
+  },
+  "popupHardRefreshNote": {
+    "message": "リロードのたびにキャッシュを無視します"
+  },
+  "popupHideSettings": {
+    "message": "設定を隠す"
+  },
+  "popupHowLong": {
+    "message": "再生時間"
+  },
+  "popupIgnoreTyping": {
+    "message": "入力欄への入力を無視"
+  },
+  "popupIgnoreTypingNote": {
+    "message": "入力欄の使用は操作として数えません"
+  },
+  "popupImmediately": {
+    "message": "即座に"
+  },
+  "popupIncrease": {
+    "message": "増やす"
+  },
+  "popupInteractNotePause": {
+    "message": "クリックまたはキー操作でジョブが一時停止し、再開するまで待機します。"
+  },
+  "popupInteractNoteRestart": {
+    "message": "クリックまたはキー操作でカウントダウンが最初の間隔に戻ります。"
+  },
+  "popupInteractNoteStop": {
+    "message": "クリックまたはキー操作でジョブが完全に停止します。"
+  },
+  "popupJitter": {
+    "message": "ばらつき"
+  },
+  "popupJitterNote": {
+    "message": "各間隔を±%の範囲でランダムに変化させます"
+  },
+  "popupKeepAwake": {
+    "message": "システムのスリープを防止"
+  },
+  "popupKeepAwakeNote": {
+    "message": "このジョブの実行中はスリープを防ぎます"
+  },
+  "popupKeepGoing": {
+    "message": "続行"
+  },
+  "popupKeywordPlaceholder": {
+    "message": "キーワード、正規表現、またはセレクター"
+  },
+  "popupLastCheckedNotStarted": {
+    "message": "最終確認 {when}: 開始しませんでした — {detail}"
+  },
+  "popupLastCheckedStarted": {
+    "message": "最終確認 {when}: 開始しました。"
+  },
+  "popupLengthNoteOnce": {
+    "message": "トーンを1回再生して停止します。"
+  },
+  "popupLengthNoteSeconds": {
+    "message": "上記の秒数の間繰り返します。"
+  },
+  "popupLengthNoteUntil": {
+    "message": "クリックするか通知を閉じるまで繰り返します。"
+  },
+  "popupMatchSystem": {
+    "message": "システムに合わせる"
+  },
+  "popupMatchedX": {
+    "message": "一致: {match}"
+  },
+  "popupMaxReloads": {
+    "message": "リロード回数を設定"
+  },
+  "popupMaxReloadsNote": {
+    "message": "指定回数の後で停止します"
+  },
+  "popupModeNoteChanged": {
+    "message": "監視領域に何らかの変化があれば通知します — キーワードは不要です。"
+  },
+  "popupModeNoteFound": {
+    "message": "キーワードが現れた瞬間に通知します。"
+  },
+  "popupModeNoteLost": {
+    "message": "存在していたキーワードが消えたときに通知します。"
+  },
+  "popupMonitoredArea": {
+    "message": "監視領域"
+  },
+  "popupMonitoringMode": {
+    "message": "監視モード"
+  },
+  "popupNext": {
+    "message": "次回"
+  },
+  "popupNextClick": {
+    "message": "次のクリック"
+  },
+  "popupNextReload": {
+    "message": "次のリロード"
+  },
+  "popupNextScan": {
+    "message": "次のスキャン"
+  },
+  "popupNoAlertsYet": {
+    "message": "アラートはまだありません"
+  },
+  "popupNoAlertsYetNote": {
+    "message": "監視中の各タブの一致がここに集まります。"
+  },
+  "popupNoEndpointsYet": {
+    "message": "エンドポイントはまだありません — 設定画面で追加してください"
+  },
+  "popupNoKeywordsPresent": {
+    "message": "現在一致するキーワードはありません"
+  },
+  "popupNoKeywordsYet": {
+    "message": "キーワードがまだありません — 監視を始めるには少なくとも1つ追加してください。"
+  },
+  "popupNoStopCondition": {
+    "message": "実行中のジョブに停止条件はありません。"
+  },
+  "popupNoTabsRefreshing": {
+    "message": "リロード中のタブはありません"
+  },
+  "popupNoTabsRefreshingNote": {
+    "message": "任意のタブで開始を押すと、ここに表示されます。"
+  },
+  "popupNotNow": {
+    "message": "今はしない"
+  },
+  "popupOnATimer": {
+    "message": "タイマーで"
+  },
+  "popupOpenSchedules": {
+    "message": "スケジュールを開く"
+  },
+  "popupOptions": {
+    "message": "オプション"
+  },
+  "popupOutlineMatch": {
+    "message": "一致箇所を枠で囲む"
+  },
+  "popupOutlineMatchNote": {
+    "message": "要素を8秒間囲みます"
+  },
+  "popupPauseTitle": {
+    "message": "一時停止"
+  },
+  "popupPaused": {
+    "message": "一時停止中"
+  },
+  "popupPausedLower": {
+    "message": "一時停止中"
+  },
+  "popupPerFire": {
+    "message": "発火ごと"
+  },
+  "popupPickDateTime": {
+    "message": "日付と時刻を選んでください。"
+  },
+  "popupPosition": {
+    "message": "位置"
+  },
+  "popupPresentNow": {
+    "message": "現在存在: {list}"
+  },
+  "popupRandom": {
+    "message": "ランダム"
+  },
+  "popupRandomRange": {
+    "message": "ランダムな範囲"
+  },
+  "popupRateLoop": {
+    "message": "Loopを評価する"
+  },
+  "popupRateNudge": {
+    "message": "Loopはお役に立っていますか?評価は他の人がLoopを見つける助けになります。クリックの手間が省けたなら、コーヒーをごちそうしてもらえると励みになります。"
+  },
+  "popupRecheck": {
+    "message": "再確認"
+  },
+  "popupRecheckOffNote": {
+    "message": "使用されていません:「リロード前に確認」が代わりにサイクルごとに1回スキャンします。"
+  },
+  "popupRecheckUnit": {
+    "message": "秒(0 = 読み込みごと)"
+  },
+  "popupRefreshing": {
+    "message": "リロード中"
+  },
+  "popupReloadsBetween": {
+    "message": "{lo}秒から{hi}秒の間でリロードします。"
+  },
+  "popupReloadsEvery": {
+    "message": "{dur} ごとにリロードします。"
+  },
+  "popupRemaining": {
+    "message": "残り時間"
+  },
+  "popupReportBug": {
+    "message": "不具合を報告"
+  },
+  "popupReportBugPrompt": {
+    "message": "何が起きたか:\n\n\n期待していた動作:\n\n"
+  },
+  "popupReportBugTitle": {
+    "message": "不具合を報告"
+  },
+  "popupRequestFeaturePrompt": {
+    "message": "Loopにしてほしいこと:\n\n"
+  },
+  "popupRunsUntilStopped": {
+    "message": "停止するまで実行し続けます。"
+  },
+  "popupScanFailed": {
+    "message": "スキャンに失敗しました"
+  },
+  "popupScanMethod": {
+    "message": "スキャン方法"
+  },
+  "popupScanNoteHtml": {
+    "message": "生のマークアップなので、属性や非表示ノードも対象になります。速度は遅くなります。"
+  },
+  "popupScanNoteText": {
+    "message": "非表示・折りたたみ・画面外のコンテンツや同一オリジンのフレームを含め、ページ内のすべてのテキストノードを読み取ります。"
+  },
+  "popupScanNoteVisible": {
+    "message": "実際に画面に表示されている内容のみです。"
+  },
+  "popupSchedules": {
+    "message": "スケジュール"
+  },
+  "popupSchedulesNote": {
+    "message": "選択した曜日の指定時刻に自動的に実行します。スケジュールは自動開始ルールに紐づいています — 設定画面で管理してください。"
+  },
+  "popupScopeOnNote": {
+    "message": "オン: このサイトのすべてのページがこの設定を共有します"
+  },
+  "popupScrollRestore": {
+    "message": "スクロール位置を保持"
+  },
+  "popupScrollRestoreNote": {
+    "message": "リロードのたびに元の位置に戻ります"
+  },
+  "popupSecAfterLoad": {
+    "message": "秒後(読み込み後)"
+  },
+  "popupSecondsOfQuiet": {
+    "message": "秒間操作がないとき"
+  },
+  "popupSelectorPlaceholder": {
+    "message": "#refresh-btn"
+  },
+  "popupSendWebhooks": {
+    "message": "Webhookでアラートを送信"
+  },
+  "popupSendingEllipsis": {
+    "message": "送信中…"
+  },
+  "popupSentThankYou": {
+    "message": "送信しました。ありがとうございます!"
+  },
+  "popupSetDurationAboveZero": {
+    "message": "0より大きい長さを設定してください。"
+  },
+  "popupSettingsTitle": {
+    "message": "設定"
+  },
+  "popupShowSettings": {
+    "message": "設定を表示"
+  },
+  "popupSilenceAlertsTitle": {
+    "message": "アラートを消音"
+  },
+  "popupSkipRepeated": {
+    "message": "繰り返されたキーワードをスキップ"
+  },
+  "popupSkipRepeatedNote": {
+    "message": "すでに報告済みのものは無視します"
+  },
+  "popupSound": {
+    "message": "サウンド"
+  },
+  "popupSoundNote": {
+    "message": "一致時にトーンを再生します"
+  },
+  "popupSoundUnavailable": {
+    "message": "このブラウザはアラート音に必要な音声再生APIに対応していません。通知、ハイライト、Webhookは引き続き動作します。"
+  },
+  "popupSoundUrlPlaceholder": {
+    "message": "https://example.com/alert.mp3"
+  },
+  "popupStart": {
+    "message": "開始"
+  },
+  "popupStatClicks": {
+    "message": "クリック"
+  },
+  "popupStatMatches": {
+    "message": "一致"
+  },
+  "popupStatReloads": {
+    "message": "リロード"
+  },
+  "popupStopAll": {
+    "message": "すべて停止"
+  },
+  "popupStopAt": {
+    "message": "停止時刻"
+  },
+  "popupStopsAfter": {
+    "message": "{dur} 後に停止します。"
+  },
+  "popupStopsAt": {
+    "message": "{when} に停止します。"
+  },
+  "popupTabInterval": {
+    "message": "間隔"
+  },
+  "popupTabMonitor": {
+    "message": "監視"
+  },
+  "popupTabN": {
+    "message": "タブ {id}"
+  },
+  "popupTabTabs": {
+    "message": "タブ"
+  },
+  "popupTabTimer": {
+    "message": "タイマー"
+  },
+  "popupTestClickOnce": {
+    "message": "1回クリックをテスト"
+  },
+  "popupTestMatchNow": {
+    "message": "今すぐ一致をテスト"
+  },
+  "popupTimerPosition": {
+    "message": "タイマーの位置"
+  },
+  "popupTo": {
+    "message": "〜"
+  },
+  "popupToneAlarm": {
+    "message": "アラーム"
+  },
+  "popupToneBuzz": {
+    "message": "ブザー"
+  },
+  "popupToneChime": {
+    "message": "チャイム"
+  },
+  "popupToneFromUrl": {
+    "message": "URLから…"
+  },
+  "popupTonePing": {
+    "message": "ピング"
+  },
+  "popupTopLeft": {
+    "message": "左上"
+  },
+  "popupTopRight": {
+    "message": "右上"
+  },
+  "popupTurnOnNotification": {
+    "message": "デスクトップ通知をオンにしてください。オフのままでは閉じるものがありません。"
+  },
+  "popupUiCosmetics": {
+    "message": "画面の見た目"
+  },
+  "popupUnsupportedPage": {
+    "message": "非対応のページ"
+  },
+  "popupUrlChanges": {
+    "message": "URLが変わった場合"
+  },
+  "popupUrlModeFollow": {
+    "message": "ページの遷移先でリロードを続けます"
+  },
+  "popupUrlModeOriginal": {
+    "message": "開始時のURLに戻ります"
+  },
+  "popupVisualTimer": {
+    "message": "ビジュアルタイマーを表示"
+  },
+  "popupVisualTimerNote": {
+    "message": "ページ上にカウントダウンを重ねて表示します"
+  },
+  "popupWait": {
+    "message": "待機"
+  },
+  "popupWaitFor": {
+    "message": "待機時間"
+  },
+  "popupWebhooksLink": {
+    "message": "Webhook"
+  },
+  "popupWhenYouUsePage": {
+    "message": "ページを操作しているとき"
+  },
+  "popupWhenYouUsePageNote": {
+    "message": "閲覧中にページをリロードして邪魔をしないようにします"
+  },
+  "popupWholePage": {
+    "message": "ページ全体"
+  },
+  "popupWholeSite": {
+    "message": "サイト全体に適用"
+  },
+  "popupWholeSiteNote": {
+    "message": "オフ: この設定はこのページにのみ適用されます"
+  },
+  "popupWriteSomethingFirst": {
+    "message": "先に何か入力してください。"
+  },
+  "popupXY": {
+    "message": "X / Y"
+  },
+  "settingsAddSound": {
+    "message": "サウンドを追加…"
+  },
+  "settingsAddWebhook": {
+    "message": "Webhookを追加"
+  },
+  "settingsAlertOnFirstScanNote": {
+    "message": "ジョブの開始時点ですでにページにあるキーワードを開始点として扱ってリロードを待つのではなく、報告します"
+  },
+  "settingsAtTime": {
+    "message": "指定時刻"
+  },
+  "settingsAutoFailed": {
+    "message": "開始できませんでした"
+  },
+  "settingsAutoLogEmpty": {
+    "message": "まだ確認されていません。自動開始するページを開いてください。"
+  },
+  "settingsAutoNoMatch": {
+    "message": "一致なし"
+  },
+  "settingsAutoOff": {
+    "message": "オフ"
+  },
+  "settingsAutoScrollRestore": {
+    "message": "自動スクロール位置の復元"
+  },
+  "settingsAutoScrollRestoreNote": {
+    "message": "リロードのたびに一番上ではなく元の位置に戻ります"
+  },
+  "settingsAutoSkipped": {
+    "message": "未開始"
+  },
+  "settingsAutoStartUrls": {
+    "message": "自動開始URL"
+  },
+  "settingsAutoStartUrlsNote": {
+    "message": "1行に1つ。パターンはURLのどこかに一致すればよく、<code>*</code> はワイルドカードなので、<code>example.com/queue</code> だけで十分です。それぞれ、そのサイトで最後に設定された内容で開始します。再起動時に再度開けるのはワイルドカードを含まない項目のみです — パターンには対応する単一のページがありません。"
+  },
+  "settingsAutoStartUrlsPlaceholder": {
+    "message": "example.com/queue\nhttps://status.example.com/incidents"
+  },
+  "settingsAutoStarted": {
+    "message": "開始済み"
+  },
+  "settingsAutostartLead": {
+    "message": "開いたとき、またはChrome起動時に自動的にリロードを始めるURL。"
+  },
+  "settingsBugPrompt": {
+    "message": "発生した問題:\n\n\n期待していた動作:\n\n"
+  },
+  "settingsChangeShortcuts": {
+    "message": "Chromeでショートカットを変更"
+  },
+  "settingsCheckJustBeforeReload": {
+    "message": "各リロード直前に確認"
+  },
+  "settingsCheckJustBeforeReloadNote": {
+    "message": "ページがまだ画面にあるうちに通知してからリロードします — 自分のクリックにもページの変化にも反応してしまうポーリングとは異なります"
+  },
+  "settingsClickingUsesDebugger": {
+    "message": "クリックはChromeのデバッグAPIを使用します。これにより入力が疑似的ではなく本物になり、自動クリックの実行中にChromeが「デバッグ中」バナーを表示する理由でもあります。リロードと監視がこれを有効にすることはありません。"
+  },
+  "settingsCmdPauseNote": {
+    "message": "設定を保持したままカウントダウンを一時停止します"
+  },
+  "settingsCmdSilenceNote": {
+    "message": "通知を閉じるまで鳴り続けるアラーム音を停止します"
+  },
+  "settingsCmdToggleNote": {
+    "message": "最前面のアクティブなタブに対して動作します"
+  },
+  "settingsCoffeeAppreciated": {
+    "message": "コーヒーはいつでも歓迎ですが、決して期待はしていません。"
+  },
+  "settingsComfortable": {
+    "message": "ゆったり"
+  },
+  "settingsCouldNotPlay": {
+    "message": "再生できませんでした。"
+  },
+  "settingsCouldNotPlaySound": {
+    "message": "その音声を再生できませんでした"
+  },
+  "settingsCouldNotSave": {
+    "message": "保存できませんでした: {msg}"
+  },
+  "settingsCount": {
+    "message": "回数"
+  },
+  "settingsCountdownLead": {
+    "message": "サイトが別途指定しない限り、ジョブがどう終了するか。"
+  },
+  "settingsCountdownOnIcon": {
+    "message": "アイコンにカウントダウンを表示"
+  },
+  "settingsCountdownOnIconNote": {
+    "message": "次のアクションまでの時間をツールバーアイコンに表示します"
+  },
+  "settingsCustomSounds": {
+    "message": "カスタムサウンド"
+  },
+  "settingsCustomSoundsNote": {
+    "message": "独自の音声を追加すると、こことポップアップの両方のトーン一覧に表示されます。この端末に保存され、1つあたり<b id=\"soundLimit\">1 MB</b>まで、合計<b id=\"soundMax\">5</b>個まで — Chromeが拡張機能のローカル保存量を制限しています。"
+  },
+  "settingsDataLead": {
+    "message": "すべてこの端末内に保存されます。何もアップロードされず、アカウントもありません。"
+  },
+  "settingsDefaultNotValue": {
+    "message": "これは初期値を設定するもので、値そのものではありません。"
+  },
+  "settingsDefaultNotValueNote": {
+    "message": "正確な回数、長さ、時刻は各サイトに属します — ポップアップの<b>タイマー</b>パネルで、今見ているページに対して設定してください。0以外のリロード上限は常に加えて適用されるため、2つの上限が設定されている場合は先に到達した方が優先されます。"
+  },
+  "settingsDensityNote": {
+    "message": "ゆったり、または多く表示できるコンパクト"
+  },
+  "settingsEndpointUrl": {
+    "message": "エンドポイントURL"
+  },
+  "settingsEverythingReset": {
+    "message": "すべてリセットしました。"
+  },
+  "settingsExactDomain": {
+    "message": "完全一致ドメイン"
+  },
+  "settingsExactSubdomain": {
+    "message": "完全一致サブドメイン"
+  },
+  "settingsExportSettings": {
+    "message": "設定をエクスポート"
+  },
+  "settingsExportUrls": {
+    "message": "URLをエクスポート"
+  },
+  "settingsExported": {
+    "message": "エクスポート完了。"
+  },
+  "settingsFeaturePrompt": {
+    "message": "どのような機能が必要ですか:\n\n"
+  },
+  "settingsFocusModeNote": {
+    "message": "高度なパネル(タイマー、タブ、ルール)を非表示にします"
+  },
+  "settingsFocusTheTabNote": {
+    "message": "一致時にそのタブを前面に表示します"
+  },
+  "settingsFollow": {
+    "message": "追従"
+  },
+  "settingsFontLicense": {
+    "message": "ManropeとChakra PetchはSIL Open Font Licenseの下で同梱されています。"
+  },
+  "settingsFoundProblem": {
+    "message": "問題を見つけた、または何か足りませんか?"
+  },
+  "settingsFoundProblemNote": {
+    "message": "メールアプリ不要で直接私たちに届きます。"
+  },
+  "settingsGroupApplication": {
+    "message": "アプリケーション"
+  },
+  "settingsGroupExtension": {
+    "message": "拡張機能の設定"
+  },
+  "settingsHardRefreshNote": {
+    "message": "リロードのたびにキャッシュを無視します"
+  },
+  "settingsHookCustomUrl": {
+    "message": "カスタムURL"
+  },
+  "settingsHookEndpointReplied": {
+    "message": "{name}: エンドポイントが応答しました ({status})"
+  },
+  "settingsHookEnterUrl": {
+    "message": "完全な http(s) URL を入力してください。"
+  },
+  "settingsHookFailed": {
+    "message": "{name}: {msg}"
+  },
+  "settingsHookFailedGeneric": {
+    "message": "失敗"
+  },
+  "settingsHookNamePlaceholder": {
+    "message": "Telegram、Discord、ntfyなど…"
+  },
+  "settingsHookSaveChanges": {
+    "message": "変更を保存"
+  },
+  "settingsHookSaved": {
+    "message": "保存しました。"
+  },
+  "settingsHookTest": {
+    "message": "テスト"
+  },
+  "settingsHookTesting": {
+    "message": "…"
+  },
+  "settingsHotkeyUnassigned": {
+    "message": "未割り当て"
+  },
+  "settingsHotkeysLead": {
+    "message": "キーボードショートカットはChromeが管理しているため、組み合わせ自体はChromeのショートカットページで変更します。"
+  },
+  "settingsHowLongNote": {
+    "message": "1回のみ、指定した秒数の間、または閉じるまで"
+  },
+  "settingsIgnoreTypingNote": {
+    "message": "テキスト欄を使用している間もカウントダウンを継続します"
+  },
+  "settingsImportEllipsis": {
+    "message": "インポート…"
+  },
+  "settingsImportFailed": {
+    "message": "インポートに失敗しました: {msg}"
+  },
+  "settingsImportUrls": {
+    "message": "URLをインポート"
+  },
+  "settingsImported": {
+    "message": "インポート完了。"
+  },
+  "settingsIntervalLead": {
+    "message": "まだ設定していないサイトの初期値です。すでに設定済みのサイトは独自の設定を保持します。"
+  },
+  "settingsJitterNote": {
+    "message": "各間隔を±%の範囲でランダムに変化させます"
+  },
+  "settingsKeepAwakeNote": {
+    "message": "ジョブの実行中はスリープを防ぎます"
+  },
+  "settingsLanguage": {
+    "message": "言語"
+  },
+  "settingsLanguageAuto": {
+    "message": "ブラウザに合わせる"
+  },
+  "settingsLanguageNote": {
+    "message": "翻訳文字列がない箇所は英語で表示されます"
+  },
+  "settingsLengthNoteOnce": {
+    "message": "トーンを1回再生して停止します。"
+  },
+  "settingsLengthNoteSeconds": {
+    "message": "上記の秒数の間トーンを繰り返します。"
+  },
+  "settingsLengthNoteUntil": {
+    "message": "デスクトップ通知がクリックまたは閉じられるまでトーンを繰り返します — 通知はオンのままにしておいてください。"
+  },
+  "settingsLoopSavingClicking": {
+    "message": "Loopはクリックの手間を省けていますか?"
+  },
+  "settingsMatchType": {
+    "message": "一致タイプ"
+  },
+  "settingsMatchTypeNote": {
+    "message": "キーワードの解釈方法"
+  },
+  "settingsMode": {
+    "message": "モード"
+  },
+  "settingsModeNote": {
+    "message": "監視が発火するタイミング"
+  },
+  "settingsMonitorLead": {
+    "message": "まだ設定していないページを監視するための初期値です。"
+  },
+  "settingsName": {
+    "message": "名前"
+  },
+  "settingsNameVersion": {
+    "message": "{name} · バージョン {v}"
+  },
+  "settingsNavAbout": {
+    "message": "情報"
+  },
+  "settingsNavAppearance": {
+    "message": "外観"
+  },
+  "settingsNavAutostart": {
+    "message": "自動開始"
+  },
+  "settingsNavCountdown": {
+    "message": "カウントダウン"
+  },
+  "settingsNavData": {
+    "message": "データ"
+  },
+  "settingsNavHotkeys": {
+    "message": "ショートカット"
+  },
+  "settingsNavInterval": {
+    "message": "時間間隔"
+  },
+  "settingsNavMonitor": {
+    "message": "ページ監視"
+  },
+  "settingsNavNotify": {
+    "message": "通知"
+  },
+  "settingsNavSites": {
+    "message": "保存済みサイト"
+  },
+  "settingsNever": {
+    "message": "しない"
+  },
+  "settingsNoSitesSaved": {
+    "message": "保存されたサイトはまだありません"
+  },
+  "settingsNoSitesSavedNote": {
+    "message": "ポップアップで何か設定を変更すると、そのサイトがここに記憶されます。"
+  },
+  "settingsNoUrlRules": {
+    "message": "URLルールがありません"
+  },
+  "settingsNoUrlRulesNote": {
+    "message": "ルールはインポートした設定ファイルとともに追加されます。それ以外は、上の自動開始URLにパターンを1つ入れれば十分です。"
+  },
+  "settingsNoWebhooksYet": {
+    "message": "Webhook はまだありません。下から追加すると一致ごとに POST を受信できます。"
+  },
+  "settingsNotAnExport": {
+    "message": "このファイルは設定のエクスポートファイルではありません"
+  },
+  "settingsNotifyLead": {
+    "message": "監視中のページが一致したときに起こること。"
+  },
+  "settingsOutlineMatchNote": {
+    "message": "要素を8秒間囲みます"
+  },
+  "settingsPlayFor": {
+    "message": "再生時間"
+  },
+  "settingsPlayForNote": {
+    "message": "トーンを繰り返す秒数"
+  },
+  "settingsPresetButtons": {
+    "message": "プリセットボタン"
+  },
+  "settingsPresetButtonsNote": {
+    "message": "間隔ダイヤルの下にあるクイック選択チップ(秒)。カンマ区切り。"
+  },
+  "settingsPresetsPlaceholder": {
+    "message": "5, 10, 30, 60, 300"
+  },
+  "settingsRefresh": {
+    "message": "更新"
+  },
+  "settingsRefreshOnRestart": {
+    "message": "ブラウザ再起動時にリロード"
+  },
+  "settingsRefreshOnRestartNote": {
+    "message": "Chrome起動時にこれらのURLを再度開いて開始します"
+  },
+  "settingsRefreshOnUrlOpen": {
+    "message": "URLを開いたときにリロード"
+  },
+  "settingsRefreshOnUrlOpenNote": {
+    "message": "これらのURLのいずれかが開かれると自動的に開始します"
+  },
+  "settingsReloadBehaviour": {
+    "message": "リロードの挙動"
+  },
+  "settingsReloadBehaviourNote": {
+    "message": "リロードが今見ているページをどう扱うか。"
+  },
+  "settingsReportBug": {
+    "message": "バグを報告"
+  },
+  "settingsReportCouldNotSend": {
+    "message": "送信できませんでした — もう一度お試しください。"
+  },
+  "settingsReportSend": {
+    "message": "送信"
+  },
+  "settingsReportSending": {
+    "message": "送信中…"
+  },
+  "settingsReportSent": {
+    "message": "送信完了 — ありがとうございます！"
+  },
+  "settingsReportWriteFirst": {
+    "message": "内容を入力してください。"
+  },
+  "settingsRequestFeature": {
+    "message": "機能をリクエスト"
+  },
+  "settingsResetConfirm": {
+    "message": "保存されたすべてのサイト、ルール、設定を削除しますか？この操作は元に戻せません。"
+  },
+  "settingsResetEverything": {
+    "message": "すべてリセット"
+  },
+  "settingsRuleClick": {
+    "message": "クリック"
+  },
+  "settingsRuleEveryDay": {
+    "message": "毎日"
+  },
+  "settingsRuleNothing": {
+    "message": "なし"
+  },
+  "settingsRuleReload": {
+    "message": "リロード"
+  },
+  "settingsRuleSelectedDays": {
+    "message": "指定した曜日"
+  },
+  "settingsRuleWatch": {
+    "message": "監視"
+  },
+  "settingsSaved": {
+    "message": "保存しました"
+  },
+  "settingsScanMethodNote": {
+    "message": "全テキストは非表示・画面外のノードも含めページ全体を対象にします。表示中のみは実際に描画されている内容のみです"
+  },
+  "settingsSecondsBetweenReloads": {
+    "message": "リロード間隔(秒)"
+  },
+  "settingsSiteNoActions": {
+    "message": "有効なアクションなし"
+  },
+  "settingsSiteReload": {
+    "message": "{sec}秒ごとにリロード"
+  },
+  "settingsSiteWatch": {
+    "message": "{n} 個のキーワードを監視"
+  },
+  "settingsSitesLead": {
+    "message": "オリジンごとに1つの設定を保存します。"
+  },
+  "settingsSkipRepeats": {
+    "message": "繰り返しをスキップ"
+  },
+  "settingsSkipRepeatsNote": {
+    "message": "最初の報告後、キーワードを消音します"
+  },
+  "settingsSoundAdded": {
+    "message": "{name} を追加しました。"
+  },
+  "settingsSoundFileUrl": {
+    "message": "サウンドファイルのURL"
+  },
+  "settingsSoundFileUrlNote": {
+    "message": "Chromeが再生できる任意の音声ファイルを、初回使用時に取得してキャッシュします"
+  },
+  "settingsSoundLength": {
+    "message": "サウンドの長さ"
+  },
+  "settingsSoundLimitReached": {
+    "message": "既に {n} 個のサウンドが保存されています — 先に1つ削除してください。"
+  },
+  "settingsSoundTooLarge": {
+    "message": "サイズが大きすぎます: {size} KB（上限 1 MB）。"
+  },
+  "settingsStayFirstUrl": {
+    "message": "最初のURLにとどまる"
+  },
+  "settingsStopAfterMatching": {
+    "message": "一致後に停止"
+  },
+  "settingsStopAfterMatchingNote": {
+    "message": "発火したらジョブを終了します"
+  },
+  "settingsStopCondition": {
+    "message": "停止条件"
+  },
+  "settingsStopConditionNote": {
+    "message": "新しく設定したサイトに適用されます"
+  },
+  "settingsSupport": {
+    "message": "サポート"
+  },
+  "settingsSupportedFormats": {
+    "message": "対応形式"
+  },
+  "settingsSystemTitle": {
+    "message": "システム"
+  },
+  "settingsTheme": {
+    "message": "テーマ"
+  },
+  "settingsThemeNote": {
+    "message": "ライト、ダーク、またはシステムに従う"
+  },
+  "settingsTone": {
+    "message": "トーン"
+  },
+  "settingsToneFromUrl": {
+    "message": "URLから"
+  },
+  "settingsToneNote": {
+    "message": "合成音であり、音声ファイルは使用しません"
+  },
+  "settingsUrlChanges": {
+    "message": "URLの変更とリダイレクト"
+  },
+  "settingsUrlChangesNote": {
+    "message": "ジョブの途中でページが別の場所に移動した場合の対応"
+  },
+  "settingsUrlRules": {
+    "message": "URLルール"
+  },
+  "settingsUrlRulesNote": {
+    "message": "ルールには独自の保存設定と曜日・時間帯の指定を付けられるため、上のボックスの単純なパターンではできないこと — 特定の曜日の特定の時間帯だけURLを実行する — が可能です。"
+  },
+  "settingsUrlsImported": {
+    "message": "{count} 件インポート、合計 {total} 件。"
+  },
+  "settingsVisualTimer": {
+    "message": "ビジュアルタイマー"
+  },
+  "settingsVisualTimerNote": {
+    "message": "ページ自体にカウントダウンを重ねて表示します"
+  },
+  "settingsVolume": {
+    "message": "音量"
+  },
+  "settingsWaitBeforeRestarting": {
+    "message": "再開始前の待機"
+  },
+  "settingsWaitBeforeRestartingNote": {
+    "message": "カウントダウンが再び始まるまでの、操作がない秒数。"
+  },
+  "settingsWebhookDefault": {
+    "message": "Webhook"
+  },
+  "settingsWebhooksNote": {
+    "message": "有効化された各Webhookは、監視が発火するたびに<code>keyword</code>、<code>type</code>、<code>url</code>を含むPOSTを受け取ります — ほとんどのテンプレートが想定するフィールド名です。ページの内容が送信されることはありません。"
+  },
+  "settingsWhenYouUsePageNote": {
+    "message": "閲覧中にリロードでページを奪うべきではありません"
+  },
+  "settingsWhyAutostart": {
+    "message": "自動開始が発動した、または発動しなかった理由"
+  },
+  "settingsWhyAutostartNote": {
+    "message": "最近確認したページ(新しい順)です。自動開始が期待どおりに動作しない場合、理由はここにあります。"
+  },
+  "settingsWildcardPath": {
+    "message": "ワイルドカードパス"
+  },
+  "settingsWildcardSubdomainPath": {
+    "message": "ワイルドカードのサブドメイン+パス"
+  },
+  "unitClick": {
+    "message": "クリック"
+  },
+  "unitClicks": {
+    "message": "クリック"
+  },
+  "unitEndpoint": {
+    "message": "エンドポイント"
+  },
+  "unitEndpoints": {
+    "message": "エンドポイント"
+  },
+  "unitMatch": {
+    "message": "一致"
+  },
+  "unitMatches": {
+    "message": "一致"
+  },
+  "unitReload": {
+    "message": "リロード"
+  },
+  "unitReloads": {
+    "message": "リロード"
+  }
+}

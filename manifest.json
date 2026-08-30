@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "Auto Refresh, Click & Page Monitor \u2014 Loop",
-  "version": "5.1.7",
+  "name": "__MSG_extName__",
+  "version": "5.1.8",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuH+DzTp8Rcm/F88iNCsW4XZ3WpwuZd8g0k5ODVsPXAi6pdmxsd0Pc2rGjTWzpb3oXEpXkFy+QiylQxxDX7DCkNwJhIHkmBF0ugNnP/GKJhl4orGTz6yO6XVVoDV3Ru5gfnxAGnV8QY9poPVc9QRdzgKMx90sDZaRSotfPryQrKLWyZcA5whXdSaSEypXyVmZ75A5p5bOpUyqLUj2vQtcN0zz96KTExL1imWs66PxIdKpuMgWOoKfsO7/B8Ap4QiPez5wMBOQBwAXpsJKaET2RfjUnNAPpDY4TusISHVSfIelYQGcNK2cARLcwkWPgsV+1THsLl4Mc1rftXh+uZpH5wIDAQAB",
-  "description": "Auto-refresh tabs, click with real mouse input, and get alerted the moment a page shows the text you're waiting for.",
+  "default_locale": "en",
+  "description": "__MSG_extDescription__",
   "minimum_chrome_version": "116",
   "permissions": [
     "debugger",
@@ -37,7 +38,7 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Mouse Clicker & Tab Reloader",
+    "default_title": "__MSG_extActionTitle__",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",
@@ -61,19 +62,19 @@
       "suggested_key": {
         "default": "Alt+Shift+R"
       },
-      "description": "Start or stop on the current tab"
+      "description": "__MSG_cmdToggleJob__"
     },
     "pause-job": {
       "suggested_key": {
         "default": "Alt+Shift+P"
       },
-      "description": "Pause or resume the current tab"
+      "description": "__MSG_cmdPauseJob__"
     },
     "silence-alerts": {
       "suggested_key": {
         "default": "Alt+Shift+S"
       },
-      "description": "Silence alerts"
+      "description": "__MSG_cmdSilenceAlerts__"
     }
   }
 }

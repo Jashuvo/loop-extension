@@ -8,6 +8,7 @@ const DEFAULTS = {
   theme: 'system',
   density: 'comfortable',
   focusMode: false,
+  uiLanguage: 'auto',
   badgeCountdown: true,
   defaultTone: 'chime',
   defaultVolume: 100,
@@ -113,6 +114,7 @@ function paint() {
   for (const id of BOOLS) $(id).checked = !!prefs[id];
   for (const id of NUMS) $(id).value = prefs[id];
   $('defaultTone').value = prefs.defaultTone;
+  $('uiLanguage').value = prefs.uiLanguage || 'auto';
   $('defaultSoundUrl').value = prefs.defaultSoundUrl || '';
   $('soundUrlRow').classList.toggle('hidden', prefs.defaultTone !== 'url');
   $('volLabel').textContent = `${prefs.defaultVolume}%`;
@@ -125,10 +127,10 @@ function paint() {
   // "Play for N seconds" is the only length that needs a number beside it.
   $('soundSecsRow').classList.toggle('hidden', prefs.defaultSoundLength !== 'seconds');
   $('lengthNote').textContent = {
-    once: 'The tone plays once and stops.',
-    seconds: 'The tone repeats for the number of seconds above.',
-    until: 'The tone repeats until the desktop notification is clicked or '
-         + 'closed — so leave notifications switched on.',
+    once: t('settingsLengthNoteOnce', 'The tone plays once and stops.'),
+    seconds: t('settingsLengthNoteSeconds', 'The tone repeats for the number of seconds above.'),
+    until: t('settingsLengthNoteUntil', 'The tone repeats until the desktop notification is clicked or '
+         + 'closed — so leave notifications switched on.'),
   }[prefs.defaultSoundLength] || '';
   // Only "restart" waits, so only "restart" needs the delay beside it.
   $('interactDelayRow').classList.toggle(
@@ -140,6 +142,7 @@ function read() {
   for (const id of BOOLS) prefs[id] = $(id).checked;
   for (const id of NUMS) prefs[id] = Number($(id).value);
   prefs.defaultTone = $('defaultTone').value;
+  prefs.uiLanguage = $('uiLanguage').value;
   prefs.defaultSoundUrl = $('defaultSoundUrl').value.trim();
   prefs.presets = $('presets').value
     .split(',').map((s) => Number(s.trim())).filter((n) => n > 0).slice(0, 10);
@@ -181,12 +184,12 @@ async function loadRules() {
   box.textContent = '';
   for (const r of (res?.data || [])) {
     const what = [
-      r.cfg.reloadEnabled && 'reload',
-      r.cfg.clickEnabled && 'click',
-      r.cfg.monitorEnabled && 'watch',
-    ].filter(Boolean).join(' + ') || 'nothing';
+      r.cfg.reloadEnabled && t('settingsRuleReload', 'reload'),
+      r.cfg.clickEnabled && t('settingsRuleClick', 'click'),
+      r.cfg.monitorEnabled && t('settingsRuleWatch', 'watch'),
+    ].filter(Boolean).join(' + ') || t('settingsRuleNothing', 'nothing');
     const when = r.schedule?.enabled
-      ? ` · ${(r.schedule.days || []).length ? 'selected days' : 'every day'} `
+      ? ` · ${(r.schedule.days || []).length ? t('settingsRuleSelectedDays', 'selected days') : t('settingsRuleEveryDay', 'every day')} `
         + `${r.schedule.from}–${r.schedule.to}`
       : '';
 
@@ -211,13 +214,13 @@ async function loadRules() {
   }
 }
 
-const AUTO_LABEL = {
-  started: ['started', ''],
-  skipped: ['not started', 'x'],
-  off: ['switched off', 'x'],
-  'no match': ['no match', 'x'],
-  failed: ['could not start', 'x'],
-};
+const AUTO_LABEL = () => ({
+  started: [t('settingsAutoStarted', 'started'), ''],
+  skipped: [t('settingsAutoSkipped', 'not started'), 'x'],
+  off: [t('settingsAutoOff', 'switched off'), 'x'],
+  'no match': [t('settingsAutoNoMatch', 'no match'), 'x'],
+  failed: [t('settingsAutoFailed', 'could not start'), 'x'],
+});
 
 async function loadAutoLog() {
   const res = await send({ type: 'autoStartLog' });
@@ -227,12 +230,13 @@ async function loadAutoLog() {
   if (!rows.length) {
     const d = document.createElement('div');
     d.className = 'note';
-    d.textContent = 'Nothing checked yet. Open a page you expect to start by itself.';
+    d.textContent = t('settingsAutoLogEmpty', 'Nothing checked yet. Open a page you expect to start by itself.');
     box.appendChild(d);
     return;
   }
+  const labels = AUTO_LABEL();
   for (const r of rows) {
-    const [label, cls] = AUTO_LABEL[r.outcome] || [r.outcome, ''];
+    const [label, cls] = labels[r.outcome] || [r.outcome, ''];
     const when = new Date(r.at).toLocaleTimeString();
     const row = itemRow(r.url, `${when} · ${label}${r.detail ? ` — ${r.detail}` : ''}`, true);
     const tag = document.createElement('span');
@@ -251,10 +255,10 @@ async function loadSites() {
     if (!key.startsWith('profile:')) continue;
     const origin = key.slice(8);
     const what = [
-      cfg.reloadEnabled && `reload ${cfg.reloadInterval}s`,
-      cfg.clickEnabled && 'click',
-      cfg.monitorEnabled && `watch ${(cfg.keywords || []).length} keyword(s)`,
-    ].filter(Boolean).join(' · ') || 'no actions enabled';
+      cfg.reloadEnabled && t('settingsSiteReload', 'reload {sec}s', { sec: cfg.reloadInterval }),
+      cfg.clickEnabled && t('settingsRuleClick', 'click'),
+      cfg.monitorEnabled && t('settingsSiteWatch', 'watch {n} keyword(s)', { n: (cfg.keywords || []).length }),
+    ].filter(Boolean).join(' · ') || t('settingsSiteNoActions', 'no actions enabled');
 
     const row = itemRow(origin, what, true);
     row.appendChild(miniBtn('✕', 'Forget this site', 'x', async () => {
@@ -290,7 +294,7 @@ async function loadSounds() {
             alertRepeat: 1,
           },
         }).then((r) => {
-          if (!r?.ok) $('soundNote').textContent = r?.error || 'Could not play that.';
+          if (!r?.ok) $('soundNote').textContent = r?.error || t('settingsCouldNotPlay', 'Could not play that.');
         })),
       miniBtn('✕', 'Delete', 'x', async () => {
         const left = (await getSounds()).filter((x) => x.id !== s.id);
@@ -327,12 +331,12 @@ async function refreshToneOptions() {
 async function addSound(file) {
   const note = $('soundNote');
   if (file.size > SOUND_MAX_BYTES) {
-    note.textContent = `Too large: ${Math.round(file.size / 1024)} KB, limit is 1 MB.`;
+    note.textContent = t('settingsSoundTooLarge', 'Too large: {size} KB, limit is 1 MB.', { size: Math.round(file.size / 1024) });
     return;
   }
   const sounds = await getSounds();
   if (sounds.length >= SOUND_MAX_COUNT) {
-    note.textContent = `Already holding ${SOUND_MAX_COUNT} sounds — delete one first.`;
+    note.textContent = t('settingsSoundLimitReached', 'Already holding {n} sounds — delete one first.', { n: SOUND_MAX_COUNT });
     return;
   }
 
@@ -353,11 +357,11 @@ async function addSound(file) {
   try {
     await chrome.storage.local.set({ sounds: [...sounds, entry] });
   } catch (e) {
-    note.textContent = `Could not save: ${e.message}`;
+    note.textContent = t('settingsCouldNotSave', 'Could not save: {msg}', { msg: e.message });
     return;
   }
   await Promise.all([loadSounds(), refreshToneOptions()]);
-  note.textContent = `Added ${entry.name}.`;
+  note.textContent = t('settingsSoundAdded', 'Added {name}.', { name: entry.name });
   flashSaved();
 }
 
@@ -378,7 +382,7 @@ const HOOK_KINDS = [
 /** Name the service from its URL, the way the reference tool labels a row. */
 function hookKind(url) {
   for (const [re, label] of HOOK_KINDS) if (re.test(url || '')) return label;
-  return 'Custom URL';
+  return t('settingsHookCustomUrl', 'Custom URL');
 }
 
 function iconBtn(paths, title, cls, fn) {
@@ -406,7 +410,7 @@ function renderWebhooks() {
   if (!hooks.length) {
     const empty = document.createElement('div');
     empty.className = 'hookempty';
-    empty.textContent = 'No webhooks yet. Add one below to get a POST on every match.';
+    empty.textContent = t('settingsNoWebhooksYet', 'No webhooks yet. Add one below to get a POST on every match.');
     box.appendChild(empty);
     return;
   }
@@ -419,7 +423,7 @@ function renderWebhooks() {
     main.className = 'hookmain';
     const name = document.createElement('div');
     name.className = 'hookname';
-    name.textContent = h.name || 'Webhook';
+    name.textContent = h.name || t('settingsWebhookDefault', 'Webhook');
     const meta = document.createElement('div');
     meta.className = 'hookmeta';
     meta.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" `
@@ -449,16 +453,16 @@ function renderWebhooks() {
     const test = document.createElement('button');
     test.type = 'button';
     test.className = 'hookb text';
-    test.textContent = 'Test';
+    test.textContent = t('settingsHookTest', 'Test');
     test.addEventListener('click', async () => {
       test.disabled = true;
-      test.textContent = '…';
+      test.textContent = t('settingsHookTesting', '…');
       const r = await send({ type: 'testWebhook', url: h.url });
       test.disabled = false;
-      test.textContent = 'Test';
+      test.textContent = t('settingsHookTest', 'Test');
       $('hookNote').textContent = r?.ok
-        ? `${h.name}: endpoint replied ${r.data.status}`
-        : `${h.name}: ${r?.error || 'failed'}`;
+        ? t('settingsHookEndpointReplied', '{name}: endpoint replied {status}', { name: h.name, status: r.data.status })
+        : t('settingsHookFailed', '{name}: {msg}', { name: h.name, msg: r?.error || t('settingsHookFailedGeneric', 'failed') });
     });
 
     acts.append(
@@ -468,7 +472,7 @@ function renderWebhooks() {
         $('hookName').value = h.name || '';
         $('hookUrl').value = h.url || '';
         editing = i;
-        $('hookAddLabel').textContent = 'Save changes';
+        $('hookAddLabel').textContent = t('settingsHookSaveChanges', 'Save changes');
         $('hookCancel').classList.remove('hidden');
         $('hookName').focus();
       }),
@@ -489,7 +493,7 @@ function resetHookForm() {
   editing = -1;
   $('hookName').value = '';
   $('hookUrl').value = '';
-  $('hookAddLabel').textContent = 'Add webhook';
+  $('hookAddLabel').textContent = t('settingsAddWebhook', 'Add webhook');
   $('hookCancel').classList.add('hidden');
 }
 
@@ -502,16 +506,17 @@ const CMD_ICON = {
     + '<path d="M10.3 21a2 2 0 0 0 3.4 0"/><path d="M3 3l18 18"/>',
 };
 
-const CMD_NOTE = {
-  'toggle-job': 'Acts on whichever tab is in front',
-  'pause-job': 'Holds the countdown without losing the settings',
-  'silence-alerts': 'Cuts a tone that is playing until dismissed',
-};
+const CMD_NOTE = () => ({
+  'toggle-job': t('settingsCmdToggleNote', 'Acts on whichever tab is in front'),
+  'pause-job': t('settingsCmdPauseNote', 'Holds the countdown without losing the settings'),
+  'silence-alerts': t('settingsCmdSilenceNote', 'Cuts a tone that is playing until dismissed'),
+});
 
 async function loadCommands() {
   const box = $('cmdList');
   box.textContent = '';
   const cmds = await chrome.commands.getAll();
+  const notes = CMD_NOTE();
   for (const c of cmds) {
     if (!c.name || c.name === '_execute_action') continue;
     const row = document.createElement('div');
@@ -529,12 +534,12 @@ async function loadCommands() {
     const b = document.createElement('b');
     b.textContent = c.description || c.name;
     const sub = document.createElement('span');
-    sub.textContent = CMD_NOTE[c.name] || '';
+    sub.textContent = notes[c.name] || '';
     txt.append(b, sub);
 
     const k = document.createElement('span');
     k.className = `kbd${c.shortcut ? '' : ' unset'}`;
-    k.textContent = c.shortcut || 'unassigned';
+    k.textContent = c.shortcut || t('settingsHotkeyUnassigned', 'unassigned');
 
     row.append(ico, txt, k);
     box.appendChild(row);
@@ -556,23 +561,23 @@ async function exportAll() {
   const store = await chrome.storage.local.get(null);
   download(`loop-settings-${new Date().toISOString().slice(0, 10)}.json`,
     JSON.stringify(store, null, 2), 'application/json');
-  $('dataNote').textContent = 'Exported.';
+  $('dataNote').textContent = t('settingsExported', 'Exported.');
 }
 
 async function importAll(file) {
   try {
     const parsed = JSON.parse(await file.text());
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      throw new Error('that file is not a settings export');
+      throw new Error(t('settingsNotAnExport', 'that file is not a settings export'));
     }
     await chrome.storage.local.set(parsed);
     prefs = { ...DEFAULTS, ...(parsed.settings || {}) };
     paint();
     await Promise.all([loadRules(), loadSites()]);
-    $('dataNote').textContent = 'Imported.';
+    $('dataNote').textContent = t('settingsImported', 'Imported.');
     flashSaved();
   } catch (e) {
-    $('dataNote').textContent = `Import failed: ${e.message}`;
+    $('dataNote').textContent = t('settingsImportFailed', 'Import failed: {msg}', { msg: e.message });
   }
 }
 
@@ -622,6 +627,7 @@ all('.seg .segb').forEach((b) =>
 all('input, select, textarea').forEach((el) =>
   el.addEventListener('change', () => {
     if (el.type === 'file') return;
+    if (el.id === 'uiLanguage') return; // its own listener below reloads instead
     read();
     paint();
     persist();
@@ -629,6 +635,18 @@ all('input, select, textarea').forEach((el) =>
 
 $('defaultVolume').addEventListener('input', () => {
   $('volLabel').textContent = `${$('defaultVolume').value}%`;
+});
+
+// A language switch touches every translated string on the page at once —
+// static markup, dynamic notes, list rows already rendered. Patching each of
+// those individually is how one gets missed; a reload re-runs init() and
+// gets all of them from a single source of truth instead. Awaiting persist()
+// (excluded from the generic wiring above) before reloading is what stops a
+// slow write from losing the choice on the next load.
+$('uiLanguage').addEventListener('change', async () => {
+  read();
+  await persist();
+  location.reload();
 });
 
 $('autoLogRefresh').addEventListener('click', loadAutoLog);
@@ -651,12 +669,12 @@ $('playTone').addEventListener('click', async () => {
       soundLength: 'once',
     },
   });
-  note.textContent = res?.ok ? '' : (res?.error || 'Could not play that sound');
+  note.textContent = res?.ok ? '' : (res?.error || t('settingsCouldNotPlaySound', 'Could not play that sound'));
 });
 
 $('exportUrls').addEventListener('click', () => {
   download('loop-autostart-urls.txt', (prefs.autoStartUrls || []).join('\n'), 'text/plain');
-  $('urlNote').textContent = 'Exported.';
+  $('urlNote').textContent = t('settingsExported', 'Exported.');
 });
 
 $('importUrls').addEventListener('click', () => $('importUrlsFile').click());
@@ -670,7 +688,7 @@ $('importUrlsFile').addEventListener('change', async (e) => {
   prefs.autoStartUrls = [...new Set([...(prefs.autoStartUrls || []), ...lines])];
   paint();
   await persist();
-  $('urlNote').textContent = `Imported ${lines.length}, ${prefs.autoStartUrls.length} total.`;
+  $('urlNote').textContent = t('settingsUrlsImported', 'Imported {count}, {total} total.', { count: lines.length, total: prefs.autoStartUrls.length });
 });
 
 $('addSound').addEventListener('click', () => $('soundFile').click());
@@ -689,7 +707,7 @@ $('hookAdd').addEventListener('click', () => {
   const name = $('hookName').value.trim() || 'Webhook';
   const url = $('hookUrl').value.trim();
   if (!/^https?:\/\//i.test(url)) {
-    $('hookNote').textContent = 'Enter a full http(s) URL.';
+    $('hookNote').textContent = t('settingsHookEnterUrl', 'Enter a full http(s) URL.');
     return;
   }
   prefs.webhooks = prefs.webhooks || [];
@@ -699,7 +717,7 @@ $('hookAdd').addEventListener('click', () => {
   resetHookForm();
   renderWebhooks();
   persist();
-  $('hookNote').textContent = 'Saved.';
+  $('hookNote').textContent = t('settingsHookSaved', 'Saved.');
 });
 
 $('openShortcuts').addEventListener('click', () =>
@@ -714,13 +732,13 @@ $('importFile').addEventListener('change', (e) => {
 });
 
 $('reset').addEventListener('click', async () => {
-  if (!confirm('Delete every saved site, rule and preference? This cannot be undone.')) return;
+  if (!confirm(t('settingsResetConfirm', 'Delete every saved site, rule and preference? This cannot be undone.'))) return;
   await chrome.storage.local.clear();
   prefs = { ...DEFAULTS };
   await refreshToneOptions();
   paint();
   await Promise.all([loadRules(), loadSites(), loadSounds()]);
-  $('dataNote').textContent = 'Everything reset.';
+  $('dataNote').textContent = t('settingsEverythingReset', 'Everything reset.');
 });
 
 // Support stays a real <a href="mailto:">, set once up front — it's the
@@ -740,21 +758,21 @@ let reportKind = null;
 
 function openReport(kind, prompt) {
   reportKind = kind;
-  $('reportTitle').textContent = kind === 'bug' ? 'Report a bug' : 'Request a feature';
+  $('reportTitle').textContent = kind === 'bug' ? t('settingsReportBug', 'Report a bug') : t('settingsRequestFeature', 'Request a feature');
   $('reportBody').value = prompt;
   $('reportStatus').textContent = '';
   $('reportStatus').className = 'reportstatus';
   $('reportSend').disabled = false;
-  $('reportSend').textContent = 'Send';
+  $('reportSend').textContent = t('settingsReportSend', 'Send');
   $('reportOverlay').classList.remove('hidden');
   $('reportBody').focus();
   $('reportBody').setSelectionRange(prompt.length, prompt.length);
 }
 
 $('reportBugSettings').addEventListener('click', () => openReport('bug',
-  'What happened:\n\n\nWhat you expected instead:\n\n'));
+  t('settingsBugPrompt', 'What happened:\n\n\nWhat you expected instead:\n\n')));
 $('requestFeatureSettings').addEventListener('click', () => openReport('feature',
-  'What should Loop do:\n\n'));
+  t('settingsFeaturePrompt', 'What should Loop do:\n\n')));
 
 $('reportCancel').addEventListener('click', () => $('reportOverlay').classList.add('hidden'));
 $('reportOverlay').addEventListener('click', (e) => {
@@ -769,38 +787,47 @@ document.addEventListener('keydown', (e) => {
 $('reportSend').addEventListener('click', async () => {
   const body = $('reportBody').value.trim();
   if (!body) {
-    $('reportStatus').textContent = 'Write something first.';
+    $('reportStatus').textContent = t('settingsReportWriteFirst', 'Write something first.');
     $('reportStatus').className = 'reportstatus err';
     return;
   }
   $('reportSend').disabled = true;
-  $('reportSend').textContent = 'Sending…';
+  $('reportSend').textContent = t('settingsReportSending', 'Sending…');
   $('reportStatus').textContent = '';
   $('reportStatus').className = 'reportstatus';
   const res = await send({ type: 'reportIssue', kind: reportKind, body });
   if (res?.ok) {
-    $('reportStatus').textContent = 'Sent — thank you!';
+    $('reportStatus').textContent = t('settingsReportSent', 'Sent — thank you!');
     $('reportStatus').className = 'reportstatus good';
     setTimeout(() => $('reportOverlay').classList.add('hidden'), 1100);
   } else {
-    $('reportStatus').textContent = res?.error || 'Could not send — try again.';
+    $('reportStatus').textContent = res?.error || t('settingsReportCouldNotSend', 'Could not send — try again.');
     $('reportStatus').className = 'reportstatus err';
     $('reportSend').disabled = false;
-    $('reportSend').textContent = 'Send';
+    $('reportSend').textContent = t('settingsReportSend', 'Send');
   }
 });
 
 // --------------------------------------------------------------------- init
 
 (async function init() {
+  const preload = await chrome.storage.local.get('settings');
+  await i18nInit(preload.settings?.uiLanguage);
+  i18nApplyDom();
+
   const m = chrome.runtime.getManifest();
+  // getManifest() returns the raw manifest — it never resolves __MSG_ name
+  // placeholders (only the browser's own UI does that) — and even
+  // chrome.i18n.getMessage() would follow the *browser's* language, not the
+  // in-app picker below. t() with the English source as fallback keeps this
+  // line in step with whatever language the rest of the page is showing.
   $('ver').textContent = m.version;
   $('aboutName').textContent = m.short_name || 'Loop';
-  $('aboutVer').textContent = `${m.name} · version ${m.version}`;
+  $('aboutVer').textContent = t('settingsNameVersion', '{name} · version {v}',
+    { name: t('extName', 'Auto Refresh, Click & Page Monitor — Loop'), v: m.version });
   $('support').href = mailtoHref('jubayedsr@gmail.com', 'support');
 
-  const got = await chrome.storage.local.get('settings');
-  prefs = { ...DEFAULTS, ...(got.settings || {}) };
+  prefs = { ...DEFAULTS, ...(preload.settings || {}) };
   await refreshToneOptions();   // before paint, so the saved tone can be selected
   paint();
   renderWebhooks();

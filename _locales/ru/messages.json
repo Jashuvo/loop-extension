@@ -1,0 +1,1514 @@
+{
+  "bgAlertSoundError": {
+    "message": "Звук оповещения: {msg}"
+  },
+  "bgErrClickingDisabled": {
+    "message": "В этой сборке автоклик отключен (нет разрешения отладчика)."
+  },
+  "bgErrCouldNotAttachDebugger": {
+    "message": "Не удалось подключить отладчик: {msg}"
+  },
+  "bgErrCouldNotLocateElement": {
+    "message": "Не удалось найти элемент"
+  },
+  "bgErrCouldNotPlayAlert": {
+    "message": "Не удалось воспроизвести оповещение"
+  },
+  "bgErrCustomSoundGone": {
+    "message": "Этот пользовательский звук больше не сохранен"
+  },
+  "bgErrElementNoSize": {
+    "message": "Элемент имеет нулевой размер"
+  },
+  "bgErrEnableSomething": {
+    "message": "Включите автообновление, автоклик или мониторинг страницы."
+  },
+  "bgErrInternalPage": {
+    "message": "Chrome блокирует автоматизацию на внутренних страницах. Откройте обычную страницу http(s)."
+  },
+  "bgErrInvalidRegexKw": {
+    "message": "Недопустимое регулярное выражение: {kw}"
+  },
+  "bgErrInvalidSelector": {
+    "message": "Недопустимый селектор"
+  },
+  "bgErrInvalidSelectorKw": {
+    "message": "Недопустимый селектор: {kw}"
+  },
+  "bgErrMonitorAreaNotFound": {
+    "message": "Область мониторинга не найдена: {scope}"
+  },
+  "bgErrMonitorUnreadable": {
+    "message": "Мониторинг не смог прочитать страницу"
+  },
+  "bgErrNoAudioApi": {
+    "message": "В этом браузере нет API воспроизведения звука для оповещений."
+  },
+  "bgErrNoWebhookUrl": {
+    "message": "URL вебхука не указан"
+  },
+  "bgErrPickSoundUrl": {
+    "message": "Сначала выберите URL аудиофайла"
+  },
+  "bgErrSelectorNoMatch": {
+    "message": "Селектор не нашел совпадений"
+  },
+  "bgErrUnknownMessage": {
+    "message": "Неизвестное сообщение: {type}"
+  },
+  "bgErrWeb3FormsHttp": {
+    "message": "Web3Forms вернул HTTP {status}"
+  },
+  "bgNotifyCaptchaDetected": {
+    "message": "Обнаружена капча"
+  },
+  "bgNotifyErrorPageDetected": {
+    "message": "Обнаружена страница с ошибкой"
+  },
+  "bgNotifyMatch": {
+    "message": "Совпадение: {list}"
+  },
+  "bgNotifyOnHost": {
+    "message": "на {host}"
+  },
+  "bgNotifyPageChanged": {
+    "message": "Страница изменилась"
+  },
+  "bgNotifyWatchedPageTriggered": {
+    "message": "Отслеживаемая страница сработала"
+  },
+  "bgReasonCountdownFinished": {
+    "message": "Обратный отсчет завершен"
+  },
+  "bgReasonDebuggerDetached": {
+    "message": "Отладчик отключен ({reason}) — клики остановлены"
+  },
+  "bgReasonMatched": {
+    "message": "Найдено «{match}» — остановлено"
+  },
+  "bgReasonOutsideSchedule": {
+    "message": "Вне запланированного времени"
+  },
+  "bgReasonStoppedAfterReloads": {
+    "message": "Остановлено после {n} перезагрузок"
+  },
+  "bgReasonStoppedAll": {
+    "message": "Все остановлены"
+  },
+  "bgReasonStoppedByShortcut": {
+    "message": "Остановлено горячей клавишей"
+  },
+  "bgReasonStoppedInteraction": {
+    "message": "Остановлено: вы начали использовать страницу"
+  },
+  "bgReasonStoppedManually": {
+    "message": "Остановлено вручную"
+  },
+  "bgReasonTabClosed": {
+    "message": "Вкладка закрыта"
+  },
+  "bgWebhookFailed": {
+    "message": "Вебхук «{name}» не сработал: {msg}"
+  },
+  "cmdPauseJob": {
+    "message": "Приостановить или возобновить текущую вкладку"
+  },
+  "cmdSilenceAlerts": {
+    "message": "Заглушить оповещения"
+  },
+  "cmdToggleJob": {
+    "message": "Запустить или остановить на текущей вкладке"
+  },
+  "commonAdd": {
+    "message": "Добавить"
+  },
+  "commonAllText": {
+    "message": "Весь текст"
+  },
+  "commonAnyChange": {
+    "message": "Любое изменение"
+  },
+  "commonCancel": {
+    "message": "Отмена"
+  },
+  "commonClearAll": {
+    "message": "очистить все"
+  },
+  "commonClearAll2": {
+    "message": "Очистить все"
+  },
+  "commonCompact": {
+    "message": "Компактный"
+  },
+  "commonDark": {
+    "message": "Темная"
+  },
+  "commonDismiss": {
+    "message": "Закрыть"
+  },
+  "commonDuration": {
+    "message": "Длительность"
+  },
+  "commonFor": {
+    "message": "в течение"
+  },
+  "commonFor2": {
+    "message": "Для"
+  },
+  "commonFound": {
+    "message": "Найдено"
+  },
+  "commonHours": {
+    "message": "часов"
+  },
+  "commonHrs": {
+    "message": "ч"
+  },
+  "commonHtml": {
+    "message": "HTML"
+  },
+  "commonInterval": {
+    "message": "Интервал"
+  },
+  "commonLight": {
+    "message": "Светлая"
+  },
+  "commonLost": {
+    "message": "Исчезновение"
+  },
+  "commonMin": {
+    "message": "мин"
+  },
+  "commonNothing": {
+    "message": "Ничего"
+  },
+  "commonOff": {
+    "message": "выкл"
+  },
+  "commonOn": {
+    "message": "вкл"
+  },
+  "commonOnce": {
+    "message": "Один раз"
+  },
+  "commonPause": {
+    "message": "Пауза"
+  },
+  "commonPick": {
+    "message": "Выбрать…"
+  },
+  "commonPick2": {
+    "message": "Выбрать…"
+  },
+  "commonPlay": {
+    "message": "Воспроизвести"
+  },
+  "commonRegex": {
+    "message": "Регулярное выражение"
+  },
+  "commonRemove": {
+    "message": "Удалить"
+  },
+  "commonReset": {
+    "message": "Сбросить"
+  },
+  "commonRestart": {
+    "message": "Перезапуск"
+  },
+  "commonResume": {
+    "message": "Продолжить"
+  },
+  "commonSec": {
+    "message": "с"
+  },
+  "commonSeconds": {
+    "message": "секунд"
+  },
+  "commonSeconds2": {
+    "message": "секунд"
+  },
+  "commonSelector": {
+    "message": "Селектор"
+  },
+  "commonSend": {
+    "message": "Отправить"
+  },
+  "commonStop": {
+    "message": "Стоп"
+  },
+  "commonText": {
+    "message": "Текст"
+  },
+  "commonUntilDismissed": {
+    "message": "До закрытия"
+  },
+  "commonVisible": {
+    "message": "Видимый"
+  },
+  "extActionTitle": {
+    "message": "Автокликер и автообновление вкладок"
+  },
+  "extDescription": {
+    "message": "Автоматическое обновление вкладок, клики с эмуляцией мыши и оповещения при появлении нужного текста на странице."
+  },
+  "extDescriptionFirefox": {
+    "message": "Автоматическое обновление вкладок и оповещения при появлении нужного текста на странице."
+  },
+  "extName": {
+    "message": "Автообновление, клики и мониторинг страниц — Loop"
+  },
+  "extNameFirefox": {
+    "message": "Автообновление и мониторинг страниц — Loop"
+  },
+  "popupActionOnDetection": {
+    "message": "Действие при обнаружении"
+  },
+  "popupAddAnother": {
+    "message": "Добавить еще…"
+  },
+  "popupAddYourOwn": {
+    "message": "Добавить свой…"
+  },
+  "popupAfterEachLoad": {
+    "message": "После каждой загрузки"
+  },
+  "popupAlarmCaptcha": {
+    "message": "Сигнал при капче"
+  },
+  "popupAlarmCaptchaNote": {
+    "message": "Оповещать при появлении капчи"
+  },
+  "popupAlarmError": {
+    "message": "Сигнал при ошибке"
+  },
+  "popupAlarmErrorNote": {
+    "message": "Оповещать при кодах 4xx/5xx или недоступности страницы"
+  },
+  "popupAlertOnFirstScan": {
+    "message": "Оповещать при первом сканировании"
+  },
+  "popupAlertOnFirstScanNote": {
+    "message": "Оповещать, если ключевое слово уже есть, не дожидаясь перезагрузки"
+  },
+  "popupAlertSettings": {
+    "message": "Настройки оповещений"
+  },
+  "popupAlerts": {
+    "message": "Оповещения"
+  },
+  "popupAlertsSilenced": {
+    "message": "Оповещения заглушены."
+  },
+  "popupAlreadyOnPage": {
+    "message": "Ключевое слово уже есть на странице, поэтому оповещать не о чем. Оповещение сработает при повторном появлении после перезагрузки."
+  },
+  "popupAppearance": {
+    "message": "Оформление"
+  },
+  "popupArea": {
+    "message": "Область"
+  },
+  "popupAutoClickTargets": {
+    "message": "Цели автоклика"
+  },
+  "popupAutoClickTargetsNote": {
+    "message": "Реальные события мыши"
+  },
+  "popupAutoReload": {
+    "message": "Автообновление"
+  },
+  "popupAutoReloadNote": {
+    "message": "Обновлять эту вкладку с заданным интервалом"
+  },
+  "popupAutoStartNoteX": {
+    "message": "Запускать автоматически при открытии {path}"
+  },
+  "popupAutostartOnRunning": {
+    "message": "Автозапуск включен — выполняется."
+  },
+  "popupAutostartRemoved": {
+    "message": "Автозапуск для этой страницы удален."
+  },
+  "popupAutostartSavedNotStarted": {
+    "message": "Автозапуск сохранен, но вкладка не смогла запуститься."
+  },
+  "popupAutostartThisPage": {
+    "message": "Автозапуск для этой страницы"
+  },
+  "popupBottomLeft": {
+    "message": "Снизу слева"
+  },
+  "popupBottomRight": {
+    "message": "Снизу справа"
+  },
+  "popupBuyCoffee": {
+    "message": "☕ Купить кофе автору"
+  },
+  "popupCaseSensitive": {
+    "message": "С учетом регистра"
+  },
+  "popupCaseSensitiveNote": {
+    "message": "Различать заглавные и строчные буквы"
+  },
+  "popupCentre": {
+    "message": "По центру"
+  },
+  "popupCheckBeforeReload": {
+    "message": "Проверять перед каждым обновлением"
+  },
+  "popupCheckBeforeReloadNote": {
+    "message": "Оповестить до перезагрузки, пока страница активна"
+  },
+  "popupClickAutomation": {
+    "message": "Автоматизация кликов"
+  },
+  "popupClickFailed": {
+    "message": "Клик не удался"
+  },
+  "popupClickOnMatch": {
+    "message": "Клик при совпадении"
+  },
+  "popupClickOnMatchNote": {
+    "message": "Кликать только при обнаружении совпадения"
+  },
+  "popupClickSent": {
+    "message": "Клик выполнен."
+  },
+  "popupClickUnavailable": {
+    "message": "Автоклик недоступен в Firefox (требуется API отладчика Chrome)."
+  },
+  "popupClicksLabel": {
+    "message": "Клики"
+  },
+  "popupCoffee": {
+    "message": "Поддержать"
+  },
+  "popupCoordinates": {
+    "message": "Координаты"
+  },
+  "popupCouldNotOpenPicker": {
+    "message": "Не удалось открыть инструмент выбора"
+  },
+  "popupCouldNotPlaySound": {
+    "message": "Не удалось воспроизвести звук"
+  },
+  "popupCouldNotSend": {
+    "message": "Не удалось отправить — повторите попытку."
+  },
+  "popupCouldNotStart": {
+    "message": "Не удалось запустить"
+  },
+  "popupCountdownDuration": {
+    "message": "Длительность отсчета"
+  },
+  "popupCountdownTimer": {
+    "message": "Таймер обратного отсчета"
+  },
+  "popupCountsDownNote": {
+    "message": "Обратный отсчет начнется после запуска на этой вкладке."
+  },
+  "popupCustom": {
+    "message": "Свой интервал"
+  },
+  "popupCustomDuration": {
+    "message": "Пользовательская длительность"
+  },
+  "popupDateTime": {
+    "message": "Дата и время"
+  },
+  "popupDecrease": {
+    "message": "Уменьшить"
+  },
+  "popupDensity": {
+    "message": "Плотность интерфейса"
+  },
+  "popupDensityRoomy": {
+    "message": "Просторный"
+  },
+  "popupDesktopNotification": {
+    "message": "Системное уведомление"
+  },
+  "popupDesktopNotificationNote": {
+    "message": "Нажмите, чтобы перейти к вкладке"
+  },
+  "popupDetailAfterDur": {
+    "message": "через {dur}"
+  },
+  "popupDetailAfterEachLoad": {
+    "message": "после каждой загрузки"
+  },
+  "popupDetailAfterReloads": {
+    "message": "после {n} перезагрузок"
+  },
+  "popupDetailAlertAnyChange": {
+    "message": "оповещение при любом изменении"
+  },
+  "popupDetailAlertIfFound": {
+    "message": "оповещение при обнаружении"
+  },
+  "popupDetailAlertIfLost": {
+    "message": "оповещение при исчезновении"
+  },
+  "popupDetailAtSetTime": {
+    "message": "в заданное время"
+  },
+  "popupDetailClick": {
+    "message": "Клик"
+  },
+  "popupDetailEveryDur": {
+    "message": "каждые {dur}"
+  },
+  "popupDetailEveryRandom": {
+    "message": "каждые {min}–{max} с (случайно)"
+  },
+  "popupDetailEverySecs": {
+    "message": "каждые {sec} с"
+  },
+  "popupDetailNever": {
+    "message": "никогда"
+  },
+  "popupDetailOnlyOnMatch": {
+    "message": "только при совпадении"
+  },
+  "popupDetailPage": {
+    "message": "Страница"
+  },
+  "popupDetailReload": {
+    "message": "Обновление"
+  },
+  "popupDetailStops": {
+    "message": "Остановка"
+  },
+  "popupDetailWatch": {
+    "message": "Мониторинг"
+  },
+  "popupDetectionBehaviour": {
+    "message": "Поведение при обнаружении"
+  },
+  "popupEvery": {
+    "message": "Каждые"
+  },
+  "popupExtensionSettings": {
+    "message": "Настройки расширения"
+  },
+  "popupFeature": {
+    "message": "Идея функции"
+  },
+  "popupFixed": {
+    "message": "Фиксированный"
+  },
+  "popupFocusMode": {
+    "message": "Режим фокуса"
+  },
+  "popupFocusTheTab": {
+    "message": "Фокусировать вкладку"
+  },
+  "popupFocusTheTabNote": {
+    "message": "Вывести вкладку на передний план"
+  },
+  "popupFollowIt": {
+    "message": "Следовать за URL"
+  },
+  "popupGlidePointer": {
+    "message": "Плавное движение мыши"
+  },
+  "popupGlidePointerNote": {
+    "message": "Активировать состояния наведения (hover)"
+  },
+  "popupGoBackFirstUrl": {
+    "message": "Вернуться к первому URL"
+  },
+  "popupGoToTab": {
+    "message": "Перейти к вкладке"
+  },
+  "popupHardRefresh": {
+    "message": "Жесткая перезагрузка"
+  },
+  "popupHardRefreshNote": {
+    "message": "Очищать кэш при каждой перезагрузке"
+  },
+  "popupHideSettings": {
+    "message": "Скрыть настройки"
+  },
+  "popupHowLong": {
+    "message": "Как долго"
+  },
+  "popupIgnoreTyping": {
+    "message": "Игнорировать ввод текста"
+  },
+  "popupIgnoreTypingNote": {
+    "message": "Ввод текста не считается активностью"
+  },
+  "popupImmediately": {
+    "message": "мгновенно"
+  },
+  "popupIncrease": {
+    "message": "Увеличить"
+  },
+  "popupInteractNotePause": {
+    "message": "Клик или нажатие клавиши ставит задачу на паузу до возобновления."
+  },
+  "popupInteractNoteRestart": {
+    "message": "Клик или нажатие клавиши сбрасывает таймер на полный интервал."
+  },
+  "popupInteractNoteStop": {
+    "message": "Клик или нажатие клавиши полностью останавливает задачу."
+  },
+  "popupJitter": {
+    "message": "Случайный разброс"
+  },
+  "popupJitterNote": {
+    "message": "Случайное отклонение интервала на ±%"
+  },
+  "popupKeepAwake": {
+    "message": "Не спящий режим"
+  },
+  "popupKeepAwakeNote": {
+    "message": "Предотвращать переход компьютера в спящий режим во время работы"
+  },
+  "popupKeepGoing": {
+    "message": "Продолжать работу"
+  },
+  "popupKeywordPlaceholder": {
+    "message": "слово, regex или селектор"
+  },
+  "popupLastCheckedNotStarted": {
+    "message": "Последняя проверка {when}: не запущено — {detail}"
+  },
+  "popupLastCheckedStarted": {
+    "message": "Последняя проверка {when}: запущено."
+  },
+  "popupLengthNoteOnce": {
+    "message": "Воспроизводит сигнал один раз и останавливается."
+  },
+  "popupLengthNoteSeconds": {
+    "message": "Повторяет воспроизведение заданное количество секунд."
+  },
+  "popupLengthNoteUntil": {
+    "message": "Повторяет воспроизведение, пока вы не закроете уведомление."
+  },
+  "popupMatchSystem": {
+    "message": "Как в системе"
+  },
+  "popupMatchedX": {
+    "message": "Найдено: {match}"
+  },
+  "popupMaxReloads": {
+    "message": "Максимум перезагрузок"
+  },
+  "popupMaxReloadsNote": {
+    "message": "Остановить после заданного числа"
+  },
+  "popupModeNoteChanged": {
+    "message": "Оповещает о любых изменениях в отслеживаемой области — ключевые слова не требуются."
+  },
+  "popupModeNoteFound": {
+    "message": "Оповещает в момент появления ключевого слова."
+  },
+  "popupModeNoteLost": {
+    "message": "Оповещает, когда присутствовавшее ключевое слово исчезает."
+  },
+  "popupMonitoredArea": {
+    "message": "Отслеживаемая область"
+  },
+  "popupMonitoringMode": {
+    "message": "Режим мониторинга"
+  },
+  "popupNext": {
+    "message": "следующее"
+  },
+  "popupNextClick": {
+    "message": "следующий клик"
+  },
+  "popupNextReload": {
+    "message": "следующая перезагрузка"
+  },
+  "popupNextScan": {
+    "message": "следующая проверка"
+  },
+  "popupNoAlertsYet": {
+    "message": "Оповещений пока нет"
+  },
+  "popupNoAlertsYetNote": {
+    "message": "Здесь собираются совпадения со всех отслеживаемых вкладок."
+  },
+  "popupNoEndpointsYet": {
+    "message": "Эндпоинты не настроены — добавьте их в Настройках"
+  },
+  "popupNoKeywordsPresent": {
+    "message": "В данный момент ключевые слова не найдены"
+  },
+  "popupNoKeywordsYet": {
+    "message": "Ключевых слов пока нет — добавьте хотя бы одно для начала мониторинга."
+  },
+  "popupNoStopCondition": {
+    "message": "Для текущей задачи условие остановки не задано."
+  },
+  "popupNoTabsRefreshing": {
+    "message": "Нет обновляемых вкладок"
+  },
+  "popupNoTabsRefreshingNote": {
+    "message": "Нажмите Старт на любой вкладке, и она появится здесь."
+  },
+  "popupNotNow": {
+    "message": "Не сейчас"
+  },
+  "popupOnATimer": {
+    "message": "По таймеру"
+  },
+  "popupOpenSchedules": {
+    "message": "Открыть расписания"
+  },
+  "popupOptions": {
+    "message": "Опции"
+  },
+  "popupOutlineMatch": {
+    "message": "Выделить совпадение"
+  },
+  "popupOutlineMatchNote": {
+    "message": "Подсвечивать элемент рамкой на 8 с"
+  },
+  "popupPauseTitle": {
+    "message": "Пауза"
+  },
+  "popupPaused": {
+    "message": "На паузе"
+  },
+  "popupPausedLower": {
+    "message": "на паузе"
+  },
+  "popupPerFire": {
+    "message": "за срабатывание"
+  },
+  "popupPickDateTime": {
+    "message": "Выберите дату и время."
+  },
+  "popupPosition": {
+    "message": "Положение"
+  },
+  "popupPresentNow": {
+    "message": "Сейчас найдено: {list}"
+  },
+  "popupRandom": {
+    "message": "Случайный"
+  },
+  "popupRandomRange": {
+    "message": "Случайный диапазон"
+  },
+  "popupRateLoop": {
+    "message": "Оценить Loop"
+  },
+  "popupRateNudge": {
+    "message": "Нравится Loop? Оценка в магазине поможет другим найти расширение!"
+  },
+  "popupRecheck": {
+    "message": "Повторная проверка"
+  },
+  "popupRecheckOffNote": {
+    "message": "Не используется: «Проверять перед каждым обновлением» сканирует один раз за цикл."
+  },
+  "popupRecheckUnit": {
+    "message": "с (0 = при каждой загрузке)"
+  },
+  "popupRefreshing": {
+    "message": "Обновление"
+  },
+  "popupReloadsBetween": {
+    "message": "Обновление в интервале от {lo} до {hi} с."
+  },
+  "popupReloadsEvery": {
+    "message": "Обновление каждые {dur}."
+  },
+  "popupRemaining": {
+    "message": "Осталось"
+  },
+  "popupReportBug": {
+    "message": "Сообщить об ошибке"
+  },
+  "popupReportBugPrompt": {
+    "message": "Что произошло:\n\n\nЧто ожидалось вместо этого:\n\n"
+  },
+  "popupReportBugTitle": {
+    "message": "Сообщить об ошибке"
+  },
+  "popupRequestFeaturePrompt": {
+    "message": "Что должен делать Loop:\n\n"
+  },
+  "popupRunsUntilStopped": {
+    "message": "Работает до принудительной остановки."
+  },
+  "popupScanFailed": {
+    "message": "Сканирование не удалось"
+  },
+  "popupScanMethod": {
+    "message": "Метод сканирования"
+  },
+  "popupScanNoteHtml": {
+    "message": "Исходный HTML-код, включая скрытые узлы и атрибуты."
+  },
+  "popupScanNoteText": {
+    "message": "Считывает все текстовые узлы страницы, включая скрытые и прокрученные блоки."
+  },
+  "popupScanNoteVisible": {
+    "message": "Только текст, который фактически отображается на экране."
+  },
+  "popupSchedules": {
+    "message": "Расписания"
+  },
+  "popupSchedulesNote": {
+    "message": "Автоматический запуск в заданные дни и часы. Расписания привязаны к правилам автозапуска — управляйте ими в Настройках."
+  },
+  "popupScopeOnNote": {
+    "message": "Вкл: все страницы этого сайта используют эти настройки"
+  },
+  "popupScrollRestore": {
+    "message": "Сохранять позицию прокрутки"
+  },
+  "popupScrollRestoreNote": {
+    "message": "Возвращаться к месту чтения после каждой перезагрузки"
+  },
+  "popupSecAfterLoad": {
+    "message": "с после загрузки"
+  },
+  "popupSecondsOfQuiet": {
+    "message": "секунд покоя перед стартом"
+  },
+  "popupSelectorPlaceholder": {
+    "message": "напр. #price, .status-badge"
+  },
+  "popupSendWebhooks": {
+    "message": "Отправлять вебхуки"
+  },
+  "popupSendingEllipsis": {
+    "message": "Отправка…"
+  },
+  "popupSentThankYou": {
+    "message": "Отправлено — спасибо!"
+  },
+  "popupSetDurationAboveZero": {
+    "message": "Укажите длительность больше нуля."
+  },
+  "popupSettingsTitle": {
+    "message": "Настройки"
+  },
+  "popupShowSettings": {
+    "message": "Показать настройки"
+  },
+  "popupSilenceAlertsTitle": {
+    "message": "Заглушить оповещения"
+  },
+  "popupSkipRepeated": {
+    "message": "Пропускать повторные совпадения"
+  },
+  "popupSkipRepeatedNote": {
+    "message": "Игнорировать уже найденные ключевые слова"
+  },
+  "popupSound": {
+    "message": "Звуковой сигнал"
+  },
+  "popupSoundNote": {
+    "message": "Воспроизводить звук при совпадении"
+  },
+  "popupSoundUnavailable": {
+    "message": "Аудиооповещения недоступны в этой среде."
+  },
+  "popupSoundUrlPlaceholder": {
+    "message": "https://example.com/alert.mp3"
+  },
+  "popupStart": {
+    "message": "Старт"
+  },
+  "popupStatClicks": {
+    "message": "кликов"
+  },
+  "popupStatMatches": {
+    "message": "совпадений"
+  },
+  "popupStatReloads": {
+    "message": "перезагрузок"
+  },
+  "popupStopAll": {
+    "message": "Остановить все"
+  },
+  "popupStopAt": {
+    "message": "Остановить в"
+  },
+  "popupStopsAfter": {
+    "message": "Остановка через {dur}."
+  },
+  "popupStopsAt": {
+    "message": "Остановка в {when}."
+  },
+  "popupTabInterval": {
+    "message": "Интервал"
+  },
+  "popupTabMonitor": {
+    "message": "Мониторинг"
+  },
+  "popupTabN": {
+    "message": "вкладка {id}"
+  },
+  "popupTabTabs": {
+    "message": "Вкладки"
+  },
+  "popupTabTimer": {
+    "message": "Таймер"
+  },
+  "popupTestClickOnce": {
+    "message": "Тестовый клик один раз"
+  },
+  "popupTestMatchNow": {
+    "message": "Проверить совпадение сейчас"
+  },
+  "popupTimerPosition": {
+    "message": "Положение таймера"
+  },
+  "popupTo": {
+    "message": "до"
+  },
+  "popupToneAlarm": {
+    "message": "Сирена"
+  },
+  "popupToneBuzz": {
+    "message": "Зуммер"
+  },
+  "popupToneChime": {
+    "message": "Колокольчик"
+  },
+  "popupToneFromUrl": {
+    "message": "По ссылке…"
+  },
+  "popupTonePing": {
+    "message": "Пинг"
+  },
+  "popupTopLeft": {
+    "message": "Сверху слева"
+  },
+  "popupTopRight": {
+    "message": "Сверху справа"
+  },
+  "popupTurnOnNotification": {
+    "message": "Включите системные уведомления, иначе звук не к чему будет привязать."
+  },
+  "popupUiCosmetics": {
+    "message": "Внешний вид интерфейса"
+  },
+  "popupUnsupportedPage": {
+    "message": "неподдерживаемая страница"
+  },
+  "popupUrlChanges": {
+    "message": "При смене URL"
+  },
+  "popupUrlModeFollow": {
+    "message": "Продолжает обновление на конечном адресе при перенаправлении"
+  },
+  "popupUrlModeOriginal": {
+    "message": "Возвращается к начальному URL, на котором был запущен"
+  },
+  "popupVisualTimer": {
+    "message": "Таймер на странице"
+  },
+  "popupVisualTimerNote": {
+    "message": "Отображать плавающий обратный отсчет прямо на странице"
+  },
+  "popupWait": {
+    "message": "Ожидание"
+  },
+  "popupWaitFor": {
+    "message": "Ждать"
+  },
+  "popupWebhooksLink": {
+    "message": "Вебхуки"
+  },
+  "popupWhenYouUsePage": {
+    "message": "При использовании страницы"
+  },
+  "popupWhenYouUsePageNote": {
+    "message": "Не обновлять страницу во время чтения"
+  },
+  "popupWholePage": {
+    "message": "вся страница"
+  },
+  "popupWholeSite": {
+    "message": "Для всего сайта"
+  },
+  "popupWholeSiteNote": {
+    "message": "Выкл: настройки применяются только к этой странице"
+  },
+  "popupWriteSomethingFirst": {
+    "message": "Сначала напишите текст."
+  },
+  "popupXY": {
+    "message": "X / Y"
+  },
+  "settingsAddSound": {
+    "message": "Добавить звук"
+  },
+  "settingsAddWebhook": {
+    "message": "Добавить вебхук"
+  },
+  "settingsAlertOnFirstScanNote": {
+    "message": "Срабатывать, даже если текст уже присутствует при первом открытии"
+  },
+  "settingsAtTime": {
+    "message": "в заданное время"
+  },
+  "settingsAutoFailed": {
+    "message": "Не удалось запустить"
+  },
+  "settingsAutoLogEmpty": {
+    "message": "Пока ничего не проверено. Откройте страницу, которая должна запускаться автоматически."
+  },
+  "settingsAutoNoMatch": {
+    "message": "Нет совпадений"
+  },
+  "settingsAutoOff": {
+    "message": "Отключено"
+  },
+  "settingsAutoScrollRestore": {
+    "message": "Восстановление прокрутки"
+  },
+  "settingsAutoScrollRestoreNote": {
+    "message": "Возвращать позицию прокрутки после каждого обновления страницы"
+  },
+  "settingsAutoSkipped": {
+    "message": "Не запущено"
+  },
+  "settingsAutoStartUrls": {
+    "message": "URL-адреса для автозапуска"
+  },
+  "settingsAutoStartUrlsNote": {
+    "message": "По одному URL или маске на строку (например: <code>https://example.com/*</code>)"
+  },
+  "settingsAutoStartUrlsPlaceholder": {
+    "message": "https://example.com/tickets/*\nhttps://shop.com/product/123"
+  },
+  "settingsAutoStarted": {
+    "message": "Запущено"
+  },
+  "settingsAutostartLead": {
+    "message": "Автоматический запуск задач при открытии определенных страниц."
+  },
+  "settingsBugPrompt": {
+    "message": "Что произошло:\n\n\nЧто ожидалось вместо этого:\n\n"
+  },
+  "settingsChangeShortcuts": {
+    "message": "Изменить горячие клавиши"
+  },
+  "settingsCheckJustBeforeReload": {
+    "message": "Проверка перед обновлением"
+  },
+  "settingsCheckJustBeforeReloadNote": {
+    "message": "Сканировать страницу непосредственно перед выполнением перезагрузки"
+  },
+  "settingsClickingUsesDebugger": {
+    "message": "Автокликер использует Chrome Debugger API для отправки реальных событий мыши."
+  },
+  "settingsCmdPauseNote": {
+    "message": "Приостанавливает обратный отсчет с сохранением настроек"
+  },
+  "settingsCmdSilenceNote": {
+    "message": "Заглушает сигнал, звучащий до закрытия уведомления"
+  },
+  "settingsCmdToggleNote": {
+    "message": "Применяется к текущей активной вкладке"
+  },
+  "settingsCoffeeAppreciated": {
+    "message": "Если Loop экономит ваше время, вы можете угостить разработчика кофе!"
+  },
+  "settingsComfortable": {
+    "message": "Комфортный"
+  },
+  "settingsCouldNotPlay": {
+    "message": "Не удалось воспроизвести."
+  },
+  "settingsCouldNotPlaySound": {
+    "message": "Не удалось воспроизвести этот звук"
+  },
+  "settingsCouldNotSave": {
+    "message": "Не удалось сохранить: {msg}"
+  },
+  "settingsCount": {
+    "message": "Количество"
+  },
+  "settingsCountdownLead": {
+    "message": "Настройки визуального таймера и индикации обратного отсчета."
+  },
+  "settingsCountdownOnIcon": {
+    "message": "Отсчет на иконке"
+  },
+  "settingsCountdownOnIconNote": {
+    "message": "Показывать секунды до обновления на значке расширения"
+  },
+  "settingsCustomSounds": {
+    "message": "Пользовательские звуки"
+  },
+  "settingsCustomSoundsNote": {
+    "message": "Загрузите свои аудиофайлы в формате MP3, WAV или OGG (до 1 МБ)."
+  },
+  "settingsDataLead": {
+    "message": "Экспорт и импорт настроек, профилей и правил."
+  },
+  "settingsDefaultNotValue": {
+    "message": "Значение по умолчанию"
+  },
+  "settingsDefaultNotValueNote": {
+    "message": "Значение, применяемое для новых сайтов"
+  },
+  "settingsDensityNote": {
+    "message": "Размер элементов и отступы в интерфейсе"
+  },
+  "settingsEndpointUrl": {
+    "message": "URL эндпоинта"
+  },
+  "settingsEverythingReset": {
+    "message": "Все настройки сброшены."
+  },
+  "settingsExactDomain": {
+    "message": "Точный домен"
+  },
+  "settingsExactSubdomain": {
+    "message": "С поддоменами"
+  },
+  "settingsExportSettings": {
+    "message": "Экспорт всех настроек"
+  },
+  "settingsExportUrls": {
+    "message": "Экспорт списка URL"
+  },
+  "settingsExported": {
+    "message": "Экспортировано."
+  },
+  "settingsFeaturePrompt": {
+    "message": "Что должен делать Loop:\n\n"
+  },
+  "settingsFocusModeNote": {
+    "message": "Скрыть дополнительные элементы и оставить только самое главное"
+  },
+  "settingsFocusTheTabNote": {
+    "message": "Переключаться на вкладку при обнаружении совпадения"
+  },
+  "settingsFollow": {
+    "message": "Следовать за URL"
+  },
+  "settingsFontLicense": {
+    "message": "Шрифты предоставлены по лицензии Open Font License."
+  },
+  "settingsFoundProblem": {
+    "message": "Нашли проблему?"
+  },
+  "settingsFoundProblemNote": {
+    "message": "Сообщите об ошибке или предложите новую функцию."
+  },
+  "settingsGroupApplication": {
+    "message": "Приложение"
+  },
+  "settingsGroupExtension": {
+    "message": "Настройки расширения"
+  },
+  "settingsHardRefreshNote": {
+    "message": "Принудительное обновление без использования кэша браузера"
+  },
+  "settingsHookCustomUrl": {
+    "message": "Пользовательский URL"
+  },
+  "settingsHookEndpointReplied": {
+    "message": "{name}: эндпоинт ответил {status}"
+  },
+  "settingsHookEnterUrl": {
+    "message": "Введите полный URL-адрес http(s)."
+  },
+  "settingsHookFailed": {
+    "message": "{name}: {msg}"
+  },
+  "settingsHookFailedGeneric": {
+    "message": "ошибка"
+  },
+  "settingsHookNamePlaceholder": {
+    "message": "например: Telegram, Discord, Рабочий вебхук"
+  },
+  "settingsHookSaveChanges": {
+    "message": "Сохранить изменения"
+  },
+  "settingsHookSaved": {
+    "message": "Сохранено."
+  },
+  "settingsHookTest": {
+    "message": "Тест"
+  },
+  "settingsHookTesting": {
+    "message": "…"
+  },
+  "settingsHotkeyUnassigned": {
+    "message": "не назначено"
+  },
+  "settingsHotkeysLead": {
+    "message": "Управление горячими клавишами для быстрого запуска, паузы и остановки."
+  },
+  "settingsHowLongNote": {
+    "message": "Как долго должен звучать сигнал оповещения"
+  },
+  "settingsIgnoreTypingNote": {
+    "message": "Не сбрасывать таймер при наборе текста в полях ввода"
+  },
+  "settingsImportEllipsis": {
+    "message": "Импорт…"
+  },
+  "settingsImportFailed": {
+    "message": "Ошибка импорта: {msg}"
+  },
+  "settingsImportUrls": {
+    "message": "Импорт списка URL"
+  },
+  "settingsImported": {
+    "message": "Импортировано."
+  },
+  "settingsIntervalLead": {
+    "message": "Параметры интервала обновления по умолчанию для новых страниц."
+  },
+  "settingsJitterNote": {
+    "message": "Добавляет случайное отклонение к интервалу (±%) для имитации действий человека"
+  },
+  "settingsKeepAwakeNote": {
+    "message": "Не давать компьютеру уходить в спящий режим во время работы задач"
+  },
+  "settingsLanguage": {
+    "message": "Язык"
+  },
+  "settingsLanguageAuto": {
+    "message": "Как в браузере"
+  },
+  "settingsLanguageNote": {
+    "message": "Если перевод для строки отсутствует, будет показан английский вариант."
+  },
+  "settingsLengthNoteOnce": {
+    "message": "Сигнал воспроизводится один раз и останавливается."
+  },
+  "settingsLengthNoteSeconds": {
+    "message": "Сигнал повторяется указанное количество секунд."
+  },
+  "settingsLengthNoteUntil": {
+    "message": "Сигнал звучит до тех пор, пока уведомление не будет закрыто."
+  },
+  "settingsLoopSavingClicking": {
+    "message": "Loop помогает автоматизировать рутинные задачи обновления и мониторинга."
+  },
+  "settingsMatchType": {
+    "message": "Тип поиска"
+  },
+  "settingsMatchTypeNote": {
+    "message": "Обычный текст или регулярное выражение (RegEx)"
+  },
+  "settingsMode": {
+    "message": "Режим поиска"
+  },
+  "settingsModeNote": {
+    "message": "Срабатывать при появлении или исчезновении текста"
+  },
+  "settingsMonitorLead": {
+    "message": "Параметры отслеживания изменений на страницах по умолчанию."
+  },
+  "settingsName": {
+    "message": "Название"
+  },
+  "settingsNameVersion": {
+    "message": "{name} · версия {v}"
+  },
+  "settingsNavAbout": {
+    "message": "О программе"
+  },
+  "settingsNavAppearance": {
+    "message": "Внешний вид"
+  },
+  "settingsNavAutostart": {
+    "message": "Автозапуск"
+  },
+  "settingsNavCountdown": {
+    "message": "Таймер"
+  },
+  "settingsNavData": {
+    "message": "Данные"
+  },
+  "settingsNavHotkeys": {
+    "message": "Горячие клавиши"
+  },
+  "settingsNavInterval": {
+    "message": "Интервал"
+  },
+  "settingsNavMonitor": {
+    "message": "Мониторинг"
+  },
+  "settingsNavNotify": {
+    "message": "Оповещения"
+  },
+  "settingsNavSites": {
+    "message": "Сохраненные сайты"
+  },
+  "settingsNever": {
+    "message": "Никогда"
+  },
+  "settingsNoSitesSaved": {
+    "message": "Сохраненных сайтов пока нет"
+  },
+  "settingsNoSitesSavedNote": {
+    "message": "Измените любую настройку во всплывающем окне, и сайт сохранится здесь."
+  },
+  "settingsNoUrlRules": {
+    "message": "Нет правил URL"
+  },
+  "settingsNoUrlRulesNote": {
+    "message": "Правила импортируются вместе с файлом настроек. Для большинства задач достаточно шаблонов в поле «URL-адреса для автозапуска» выше."
+  },
+  "settingsNoWebhooksYet": {
+    "message": "Вебхуков пока нет. Добавьте вебхук ниже, чтобы получать POST-запрос при каждом совпадении."
+  },
+  "settingsNotAnExport": {
+    "message": "Этот файл не является файлом экспорта настроек"
+  },
+  "settingsNotifyLead": {
+    "message": "Действия при обнаружении совпадения на отслеживаемой странице."
+  },
+  "settingsOutlineMatchNote": {
+    "message": "Подсвечивать элемент рамкой на 8 секунд"
+  },
+  "settingsPlayFor": {
+    "message": "Воспроизводить"
+  },
+  "settingsPlayForNote": {
+    "message": "Количество секунд для повтора сигнала"
+  },
+  "settingsPresetButtons": {
+    "message": "Кнопки быстрых интервалов"
+  },
+  "settingsPresetButtonsNote": {
+    "message": "Значения в секундах через запятую для быстрых кнопок в окне расширения"
+  },
+  "settingsPresetsPlaceholder": {
+    "message": "5, 10, 30, 60, 300"
+  },
+  "settingsRefresh": {
+    "message": "Обновить"
+  },
+  "settingsRefreshOnRestart": {
+    "message": "Запуск при старте браузера"
+  },
+  "settingsRefreshOnRestartNote": {
+    "message": "Автоматически открывать и запускать эти страницы при запуске браузера"
+  },
+  "settingsRefreshOnUrlOpen": {
+    "message": "Запуск при открытии страницы"
+  },
+  "settingsRefreshOnUrlOpenNote": {
+    "message": "Автоматически начинать работу при переходе по совпадающему URL"
+  },
+  "settingsReloadBehaviour": {
+    "message": "Поведение при перезагрузке"
+  },
+  "settingsReloadBehaviourNote": {
+    "message": "Особенности обработки страницы при каждом обновлении."
+  },
+  "settingsReportBug": {
+    "message": "Сообщить об ошибке"
+  },
+  "settingsReportCouldNotSend": {
+    "message": "Не удалось отправить — повторите попытку."
+  },
+  "settingsReportSend": {
+    "message": "Отправить"
+  },
+  "settingsReportSending": {
+    "message": "Отправка…"
+  },
+  "settingsReportSent": {
+    "message": "Отправлено — спасибо!"
+  },
+  "settingsReportWriteFirst": {
+    "message": "Сначала напишите текст."
+  },
+  "settingsRequestFeature": {
+    "message": "Предложить функцию"
+  },
+  "settingsResetConfirm": {
+    "message": "Удалить все сохраненные сайты, правила и настройки? Это действие нельзя отменить."
+  },
+  "settingsResetEverything": {
+    "message": "Сбросить все настройки"
+  },
+  "settingsRuleClick": {
+    "message": "клик"
+  },
+  "settingsRuleEveryDay": {
+    "message": "каждый день"
+  },
+  "settingsRuleNothing": {
+    "message": "ничего"
+  },
+  "settingsRuleReload": {
+    "message": "перезагрузка"
+  },
+  "settingsRuleSelectedDays": {
+    "message": "выбранные дни"
+  },
+  "settingsRuleWatch": {
+    "message": "мониторинг"
+  },
+  "settingsSaved": {
+    "message": "Сохранено"
+  },
+  "settingsScanMethodNote": {
+    "message": "«Весь текст» включает скрытые и прокрученные блоки; «Видимый текст» — только то, что отображается на экране."
+  },
+  "settingsSecondsBetweenReloads": {
+    "message": "Секунды между перезагрузками страницы"
+  },
+  "settingsSiteNoActions": {
+    "message": "нет активных действий"
+  },
+  "settingsSiteReload": {
+    "message": "перезагрузка каждые {sec} с"
+  },
+  "settingsSiteWatch": {
+    "message": "мониторинг {n} ключевых слов"
+  },
+  "settingsSitesLead": {
+    "message": "Индивидуальные настройки для каждого домена."
+  },
+  "settingsSkipRepeats": {
+    "message": "Пропускать повторы"
+  },
+  "settingsSkipRepeatsNote": {
+    "message": "Заглушать ключевое слово после первого оповещения"
+  },
+  "settingsSoundAdded": {
+    "message": "{name} добавлен."
+  },
+  "settingsSoundFileUrl": {
+    "message": "URL звукового файла"
+  },
+  "settingsSoundFileUrlNote": {
+    "message": "Любой аудиофайл, поддерживаемый Chrome (кэшируется при первом использовании)"
+  },
+  "settingsSoundLength": {
+    "message": "Длительность звучания"
+  },
+  "settingsSoundLimitReached": {
+    "message": "Уже сохранено {n} звуков — сначала удалите один."
+  },
+  "settingsSoundTooLarge": {
+    "message": "Слишком большой: {size} КБ, лимит 1 МБ."
+  },
+  "settingsStayFirstUrl": {
+    "message": "Оставаться на начальном URL"
+  },
+  "settingsStopAfterMatching": {
+    "message": "Остановить после совпадения"
+  },
+  "settingsStopAfterMatchingNote": {
+    "message": "Завершить задачу сразу после срабатывания"
+  },
+  "settingsStopCondition": {
+    "message": "Условие остановки"
+  },
+  "settingsStopConditionNote": {
+    "message": "Применяется к новым настраиваемым сайтам"
+  },
+  "settingsSupport": {
+    "message": "Поддержка"
+  },
+  "settingsSupportedFormats": {
+    "message": "Поддерживаемые форматы"
+  },
+  "settingsSystemTitle": {
+    "message": "Система"
+  },
+  "settingsTheme": {
+    "message": "Тема оформления"
+  },
+  "settingsThemeNote": {
+    "message": "Светлая, темная или как в операционной системе"
+  },
+  "settingsTone": {
+    "message": "Сигнал"
+  },
+  "settingsToneFromUrl": {
+    "message": "По ссылке"
+  },
+  "settingsToneNote": {
+    "message": "Синтезированный звук, аудиофайлы не требуются"
+  },
+  "settingsUrlChanges": {
+    "message": "Перенаправления и смена URL"
+  },
+  "settingsUrlChangesNote": {
+    "message": "Что делать, если страница перенаправляет на другой адрес"
+  },
+  "settingsUrlRules": {
+    "message": "Правила URL"
+  },
+  "settingsUrlRulesNote": {
+    "message": "Правила содержат собственные настройки и расписание по дням и часам (например, запуск только в рабочее время)."
+  },
+  "settingsUrlsImported": {
+    "message": "Импортировано {count}, всего {total}."
+  },
+  "settingsVisualTimer": {
+    "message": "Визуальный таймер"
+  },
+  "settingsVisualTimerNote": {
+    "message": "Отображать плавающий обратный отсчет прямо на странице"
+  },
+  "settingsVolume": {
+    "message": "Громкость"
+  },
+  "settingsWaitBeforeRestarting": {
+    "message": "Пауза перед перезапуском"
+  },
+  "settingsWaitBeforeRestartingNote": {
+    "message": "Время тишины в секундах перед возобновлением отсчета после активности пользователя"
+  },
+  "settingsWebhookDefault": {
+    "message": "Вебхук"
+  },
+  "settingsWebhooksNote": {
+    "message": "Каждый активный вебхук получает POST-запрос с ключевым словом, типом и URL. Содержимое страниц никогда не передается."
+  },
+  "settingsWhenYouUsePageNote": {
+    "message": "Реакция таймера на движения мыши и нажатия клавиш на странице"
+  },
+  "settingsWhyAutostart": {
+    "message": "Причины срабатывания автозапуска"
+  },
+  "settingsWhyAutostartNote": {
+    "message": "История последних проверенных страниц. Если автозапуск не работает как ожидалось, причина указана здесь."
+  },
+  "settingsWildcardPath": {
+    "message": "путь с маской"
+  },
+  "settingsWildcardSubdomainPath": {
+    "message": "поддомен + путь с маской"
+  },
+  "unitClick": {
+    "message": "клик"
+  },
+  "unitClicks": {
+    "message": "кликов"
+  },
+  "unitEndpoint": {
+    "message": "эндпоинт"
+  },
+  "unitEndpoints": {
+    "message": "эндпоинтов"
+  },
+  "unitMatch": {
+    "message": "совпадение"
+  },
+  "unitMatches": {
+    "message": "совпадений"
+  },
+  "unitReload": {
+    "message": "перезагрузка"
+  },
+  "unitReloads": {
+    "message": "перезагрузок"
+  }
+}

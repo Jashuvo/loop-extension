@@ -3,6 +3,32 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 5.1.8
+
+Added
+- **Nine translations** — Spanish, Portuguese (Brazil), French, German,
+  Italian, Japanese, Korean, Chinese (Simplified) and Russian — plus a
+  Language picker in Settings and the popup header menu (`auto` follows the
+  browser's own UI language). The manifest's store-facing name, description
+  and shortcut labels are now `__MSG_*__` keys resolved from `_locales/`, so
+  the Chrome Web Store and AMO listings localize too; the Firefox build's own
+  (shorter) name and description got their own keys rather than reusing
+  Chrome's, since that build can't click. English never touches a fetched
+  file or a translation file at all — the shipped markup and source strings
+  *are* the English fallback, so a slow/missing/broken locale file degrades
+  to exactly what shipped before, never a blank string.
+
+Fixed
+- **The watcher could stop alerting on single-page apps after navigating
+  back and reloading.** A route change and a real reload arriving close
+  together could leave the job comparing the reload against a stale route
+  URL, so a same-page reload was classified as "arrived somewhere new" and
+  re-baselined instead of re-arming the edge trigger — a keyword sitting on
+  the reloaded page then never alerted. The job now tracks the URL of the
+  last genuine document separately from route changes, so a reload of the
+  page the job is already on always re-arms, while a true navigation to a
+  configured URL still adopts that URL's settings.
+
 ## 5.1.7
 
 Fixed
