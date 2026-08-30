@@ -47,13 +47,14 @@ const DEFAULTS = {
   webhooks: [],
   refreshOnUrlOpen: true,
   refreshOnRestart: false,
+  syncSettings: false,
 };
 
 const BOOLS = [
   'focusMode', 'badgeCountdown', 'defaultBypass', 'defaultKeepAwake',
   'defaultVisualTimer', 'defaultSkipRepeat', 'defaultAlertOnFirstScan', 'defaultScanBeforeReload', 'defaultStopOnMatch',
   'defaultNotify', 'defaultSound', 'defaultFocus', 'defaultHighlight',
-  'refreshOnUrlOpen', 'refreshOnRestart',
+  'refreshOnUrlOpen', 'refreshOnRestart', 'syncSettings',
   'defaultScrollRestore', 'defaultIgnoreInputs',
 ];
 const NUMS = ['defaultInterval', 'defaultJitter', 'defaultVolume',

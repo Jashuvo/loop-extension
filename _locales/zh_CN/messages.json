@@ -35,6 +35,9 @@
   "bgErrInvalidSelectorKw": {
     "message": "无效的选择器：{kw}"
   },
+  "bgErrInvalidXPathKw": {
+    "message": "无效的 XPath：{kw}"
+  },
   "bgErrMonitorAreaNotFound": {
     "message": "未找到监控区域：{scope}"
   },
@@ -245,6 +248,9 @@
   "commonVisible": {
     "message": "可见"
   },
+  "commonXPath": {
+    "message": "XPath"
+  },
   "extActionTitle": {
     "message": "自动刷新与鼠标点击器"
   },
@@ -364,6 +370,12 @@
   },
   "popupClickFailed": {
     "message": "点击失败"
+  },
+  "popupClickMatchConfigured": {
+    "message": "已配置的目标"
+  },
+  "popupClickMatchElement": {
+    "message": "匹配到的元素"
   },
   "popupClickOnMatch": {
     "message": "仅匹配时点击"
@@ -545,6 +557,12 @@
   "popupIncrease": {
     "message": "增加"
   },
+  "popupInstantDetection": {
+    "message": "即时检测(实验性)"
+  },
+  "popupInstantDetectionNote": {
+    "message": "页面自行发生变化时立即扫描，无需等待下一次刷新"
+  },
   "popupInteractNotePause": {
     "message": "点击或按键将暂停任务，直到手动恢复。"
   },
@@ -590,6 +608,9 @@
   "popupMatchSystem": {
     "message": "跟随系统"
   },
+  "popupMatchTypeNoteXPath": {
+    "message": "开头的 // 会搜索整个文档，而不仅仅是下面的区域——这是 XPath 的工作方式，不是错误。"
+  },
   "popupMatchedX": {
     "message": "已匹配：{match}"
   },
@@ -619,6 +640,9 @@
   },
   "popupNextClick": {
     "message": "下次点击"
+  },
+  "popupNextIn": {
+    "message": "{t} 后"
   },
   "popupNextReload": {
     "message": "下次刷新"
@@ -817,6 +841,12 @@
   },
   "popupStart": {
     "message": "开始"
+  },
+  "popupStartDelay": {
+    "message": "首次刷新前的延迟"
+  },
+  "popupStartDelayNote": {
+    "message": "点击“开始”后，在正常间隔开始前等待的秒数"
   },
   "popupStatClicks": {
     "message": "次点击"
@@ -1047,7 +1077,7 @@
     "message": "上传 MP3、WAV 或 OGG 格式的声音文件（最大 1 MB）。"
   },
   "settingsDataLead": {
-    "message": "备份、导出或导入您的所有设置与规则。"
+    "message": "默认情况下，一切都保存在本机上。除非你在下面开启同步，否则不会上传任何内容，无论如何都不需要账户。"
   },
   "settingsDefaultNotValue": {
     "message": "默认值"
@@ -1179,7 +1209,7 @@
     "message": "跟随浏览器"
   },
   "settingsLanguageNote": {
-    "message": "如果某个文本缺少翻译，将自动回退显示为英文。"
+    "message": "如果某个文本缺少翻译，将自动回退显示为英文。欧洲葡萄牙语和繁体中文暂不支持——选择“跟随浏览器”时会改为显示巴西葡萄牙语/简体中文。"
   },
   "settingsLengthNoteOnce": {
     "message": "提示音播放一次后即停止。"
@@ -1417,6 +1447,12 @@
   },
   "settingsSupportedFormats": {
     "message": "支持的格式"
+  },
+  "settingsSyncSettings": {
+    "message": "跨设备同步设置"
+  },
+  "settingsSyncSettingsNote": {
+    "message": "使用你浏览器自身的登录同步功能——不是 Loop 账户。任务配置、提醒记录和各站点设置仍保留在本地。"
   },
   "settingsSystemTitle": {
     "message": "系统"

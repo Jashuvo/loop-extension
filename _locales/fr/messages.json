@@ -35,6 +35,9 @@
   "bgErrInvalidSelectorKw": {
     "message": "Sélecteur invalide : {kw}"
   },
+  "bgErrInvalidXPathKw": {
+    "message": "XPath invalide : {kw}"
+  },
   "bgErrMonitorAreaNotFound": {
     "message": "Zone à surveiller introuvable : {scope}"
   },
@@ -245,6 +248,9 @@
   "commonVisible": {
     "message": "Visible"
   },
+  "commonXPath": {
+    "message": "XPath"
+  },
   "extActionTitle": {
     "message": "Clic automatique et rechargement d'onglets"
   },
@@ -364,6 +370,12 @@
   },
   "popupClickFailed": {
     "message": "Le clic a échoué"
+  },
+  "popupClickMatchConfigured": {
+    "message": "Cible configurée"
+  },
+  "popupClickMatchElement": {
+    "message": "L'élément trouvé"
   },
   "popupClickOnMatch": {
     "message": "Cliquer sur correspondance de mot-clé"
@@ -545,6 +557,12 @@
   "popupIncrease": {
     "message": "Augmenter"
   },
+  "popupInstantDetection": {
+    "message": "Détection instantanée (expérimental)"
+  },
+  "popupInstantDetectionNote": {
+    "message": "Analyse dès que la page change d'elle-même, sans attendre le prochain rechargement"
+  },
   "popupInteractNotePause": {
     "message": "Un clic ou une touche met le travail en pause jusqu'à ce que vous le repreniez."
   },
@@ -590,6 +608,9 @@
   "popupMatchSystem": {
     "message": "Suivre le système"
   },
+  "popupMatchTypeNoteXPath": {
+    "message": "Un // en début de motif recherche dans tout le document, pas seulement dans la zone ci-dessous — c'est ainsi que XPath fonctionne, ce n'est pas un bug."
+  },
   "popupMatchedX": {
     "message": "Correspondance : {match}"
   },
@@ -619,6 +640,9 @@
   },
   "popupNextClick": {
     "message": "prochain clic"
+  },
+  "popupNextIn": {
+    "message": "prochain dans {t}"
   },
   "popupNextReload": {
     "message": "prochain rechargement"
@@ -817,6 +841,12 @@
   },
   "popupStart": {
     "message": "Démarrer"
+  },
+  "popupStartDelay": {
+    "message": "Délai avant le premier rechargement"
+  },
+  "popupStartDelayNote": {
+    "message": "Secondes d'attente après Démarrer, avant que l'intervalle normal ne commence"
   },
   "popupStatClicks": {
     "message": "clics"
@@ -1047,7 +1077,7 @@
     "message": "Ajoutez votre propre audio et il apparaît dans la liste des tonalités ici et dans la fenêtre Loop. Stocké sur cet ordinateur, jusqu'à <b id=\"soundLimit\">1 Mo</b> chacun et <b id=\"soundMax\">5</b> au total — Chrome limite ce qu'une extension peut garder localement."
   },
   "settingsDataLead": {
-    "message": "Tout reste sur cet ordinateur. Rien n'est envoyé, et il n'y a pas de compte."
+    "message": "Par défaut, tout reste sur cet ordinateur. Rien n'est envoyé sauf si vous activez la synchronisation ci-dessous, et il n'y a de toute façon pas de compte."
   },
   "settingsDefaultNotValue": {
     "message": "Ceci définit la valeur par défaut, pas la valeur elle-même."
@@ -1179,7 +1209,7 @@
     "message": "Selon le navigateur"
   },
   "settingsLanguageNote": {
-    "message": "Le texte traduit revient à l'anglais partout où une chaîne manque"
+    "message": "Le texte traduit revient à l'anglais partout où une chaîne manque. Le portugais européen et le chinois traditionnel ne sont pas encore disponibles — « Détection automatique » affiche le portugais brésilien / le chinois simplifié à la place."
   },
   "settingsLengthNoteOnce": {
     "message": "La tonalité joue une fois puis s'arrête."
@@ -1417,6 +1447,12 @@
   },
   "settingsSupportedFormats": {
     "message": "Formats pris en charge"
+  },
+  "settingsSyncSettings": {
+    "message": "Synchroniser les paramètres entre appareils"
+  },
+  "settingsSyncSettingsNote": {
+    "message": "Utilise la synchronisation de connexion de votre navigateur — pas de compte Loop. Les profils de tâche, l'historique des alertes et les paramètres par site restent locaux."
   },
   "settingsSystemTitle": {
     "message": "Système"

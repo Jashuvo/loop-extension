@@ -319,6 +319,13 @@
             <div class="otxt"><b data-i18n="popupMaxReloads">Set refresh number</b><span data-i18n="popupMaxReloadsNote">Stop after a fixed count</span></div>
             <input type="number" id="maxReloads" min="0" step="1" class="num sm" />
           </div>
+          <div class="orow">
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path
+              d="M12 8v4l3 3M12 3a9 9 0 1 0 8.94 10"/><path d="M17 3v4h4"/></svg></div>
+            <div class="otxt"><b data-i18n="popupStartDelay">Delay before first reload</b><span data-i18n="popupStartDelayNote">Seconds to wait after Start, before the normal interval begins</span></div>
+            <input type="number" id="startDelay" min="0" step="1" class="num sm" />
+          </div>
           <!-- Switch and its dependent setting share one container, so the
                position reads as part of the timer rather than a sibling row. -->
           <div class="ostack">
@@ -530,7 +537,9 @@
               <button type="button" class="segb" data-v="text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg><span data-i18n="commonText">Text</span></button>
               <button type="button" class="segb" data-v="regex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v8M8.5 6l7 4M15.5 6l-7 4"/><circle cx="6" cy="18" r="2"/></svg><span data-i18n="commonRegex">Regex</span></button>
               <button type="button" class="segb" data-v="selector"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H6a2 2 0 0 0-2 2v2M16 4h2a2 2 0 0 1 2 2v2M8 20H6a2 2 0 0 1-2-2v-2M16 20h2a2 2 0 0 0 2-2v-2"/><circle cx="12" cy="12" r="2"/></svg><span data-i18n="commonSelector">Selector</span></button>
+              <button type="button" class="segb" data-v="xpath"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 16M20 4l-8 16M6 9h5M13 9h5"/></svg><span data-i18n="commonXPath">XPath</span></button>
             </div>
+            <div class="note" id="matchTypeNote"></div>
             <div class="row">
               <input type="text" id="kwInput" class="wide mono"
                      placeholder="keyword, regex or selector" data-i18n-placeholder="popupKeywordPlaceholder" />
@@ -707,6 +716,12 @@
             <label class="sw"><input type="checkbox" id="scanBeforeReload" /><span></span></label>
           </div>
           <div class="orow">
+            <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4.5 13H11l-1 9 8.5-11H12l1-9z"/><circle cx="19" cy="5" r="2"/></svg></div>
+            <div class="otxt"><b data-i18n="popupInstantDetection">Instant detection (experimental)</b>
+              <span data-i18n="popupInstantDetectionNote">Scan as soon as the page changes on its own, without waiting for the next reload</span></div>
+            <label class="sw"><input type="checkbox" id="instantDetection" /><span></span></label>
+          </div>
+          <div class="orow">
             <div class="oico"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h8M4 17h12"
               fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
             <div class="otxt"><b data-i18n="popupCaseSensitive">Case sensitive</b><span data-i18n="popupCaseSensitiveNote">Match exact letter case</span></div>
@@ -791,12 +806,20 @@
               <div class="otxt"><b data-i18n="popupGlidePointer">Glide pointer</b><span data-i18n="popupGlidePointerNote">Fire hover states on the way in</span></div>
               <label class="sw"><input type="checkbox" id="humanMove" /><span></span></label>
             </div>
+            <div class="ostack">
             <div class="orow">
               <div class="oico"><svg viewBox="0 0 24 24"><path d="M9 11l3 3 6-6" fill="none"
                 stroke="currentColor" stroke-width="2" stroke-linecap="round"
                 stroke-linejoin="round"/></svg></div>
               <div class="otxt"><b data-i18n="popupClickOnMatch">Click on keyword match</b><span data-i18n="popupClickOnMatchNote">Also fire when the watch triggers</span></div>
               <label class="sw"><input type="checkbox" id="clickOnMatch" /><span></span></label>
+            </div>
+            <div class="osub gated" data-for="clickOnMatch">
+              <div class="seg" data-group="clickMatchTarget">
+                <button type="button" class="segb" data-v="configured"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg><span data-i18n="popupClickMatchConfigured">Configured target</span></button>
+                <button type="button" class="segb" data-v="element"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h6l8 8-6 6-8-8V5z"/><path d="M14 6l4 4"/></svg><span data-i18n="popupClickMatchElement">The matched element</span></button>
+              </div>
+            </div>
             </div>
             <button type="button" id="test" class="ghost full" data-i18n="popupTestClickOnce">Test click once</button>
           </div>

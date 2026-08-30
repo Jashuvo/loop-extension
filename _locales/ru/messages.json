@@ -35,6 +35,9 @@
   "bgErrInvalidSelectorKw": {
     "message": "Недопустимый селектор: {kw}"
   },
+  "bgErrInvalidXPathKw": {
+    "message": "Недопустимый XPath: {kw}"
+  },
   "bgErrMonitorAreaNotFound": {
     "message": "Область мониторинга не найдена: {scope}"
   },
@@ -245,6 +248,9 @@
   "commonVisible": {
     "message": "Видимый"
   },
+  "commonXPath": {
+    "message": "XPath"
+  },
   "extActionTitle": {
     "message": "Автокликер и автообновление вкладок"
   },
@@ -364,6 +370,12 @@
   },
   "popupClickFailed": {
     "message": "Клик не удался"
+  },
+  "popupClickMatchConfigured": {
+    "message": "Настроенная цель"
+  },
+  "popupClickMatchElement": {
+    "message": "Найденный элемент"
   },
   "popupClickOnMatch": {
     "message": "Клик при совпадении"
@@ -545,6 +557,12 @@
   "popupIncrease": {
     "message": "Увеличить"
   },
+  "popupInstantDetection": {
+    "message": "Мгновенное обнаружение (экспериментально)"
+  },
+  "popupInstantDetectionNote": {
+    "message": "Сканирует, как только страница меняется сама по себе, не дожидаясь следующей перезагрузки"
+  },
   "popupInteractNotePause": {
     "message": "Клик или нажатие клавиши ставит задачу на паузу до возобновления."
   },
@@ -590,6 +608,9 @@
   "popupMatchSystem": {
     "message": "Как в системе"
   },
+  "popupMatchTypeNoteXPath": {
+    "message": "// в начале ищет по всему документу, а не только в области ниже — так устроен XPath, это не ошибка."
+  },
   "popupMatchedX": {
     "message": "Найдено: {match}"
   },
@@ -619,6 +640,9 @@
   },
   "popupNextClick": {
     "message": "следующий клик"
+  },
+  "popupNextIn": {
+    "message": "следующий через {t}"
   },
   "popupNextReload": {
     "message": "следующая перезагрузка"
@@ -817,6 +841,12 @@
   },
   "popupStart": {
     "message": "Старт"
+  },
+  "popupStartDelay": {
+    "message": "Задержка перед первой перезагрузкой"
+  },
+  "popupStartDelayNote": {
+    "message": "Сколько секунд ждать после запуска, прежде чем начнётся обычный интервал"
   },
   "popupStatClicks": {
     "message": "кликов"
@@ -1047,7 +1077,7 @@
     "message": "Загрузите свои аудиофайлы в формате MP3, WAV или OGG (до 1 МБ)."
   },
   "settingsDataLead": {
-    "message": "Экспорт и импорт настроек, профилей и правил."
+    "message": "По умолчанию всё хранится только на этом устройстве. Ничего не отправляется, пока вы не включите синхронизацию ниже, а учётной записи в любом случае нет."
   },
   "settingsDefaultNotValue": {
     "message": "Значение по умолчанию"
@@ -1179,7 +1209,7 @@
     "message": "Как в браузере"
   },
   "settingsLanguageNote": {
-    "message": "Если перевод для строки отсутствует, будет показан английский вариант."
+    "message": "Если перевод для строки отсутствует, будет показан английский вариант. Европейский португальский и традиционный китайский пока недоступны — при выборе «Как в браузере» вместо них будет показан бразильский португальский / упрощённый китайский."
   },
   "settingsLengthNoteOnce": {
     "message": "Сигнал воспроизводится один раз и останавливается."
@@ -1417,6 +1447,12 @@
   },
   "settingsSupportedFormats": {
     "message": "Поддерживаемые форматы"
+  },
+  "settingsSyncSettings": {
+    "message": "Синхронизировать настройки между устройствами"
+  },
+  "settingsSyncSettingsNote": {
+    "message": "Использует встроенную синхронизацию входа в браузер — без учётной записи Loop. Профили заданий, история оповещений и настройки для отдельных сайтов остаются локальными."
   },
   "settingsSystemTitle": {
     "message": "Система"

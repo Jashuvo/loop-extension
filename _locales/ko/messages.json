@@ -35,6 +35,9 @@
   "bgErrInvalidSelectorKw": {
     "message": "선택자가 올바르지 않습니다: {kw}"
   },
+  "bgErrInvalidXPathKw": {
+    "message": "잘못된 XPath: {kw}"
+  },
   "bgErrMonitorAreaNotFound": {
     "message": "모니터링 영역을 찾을 수 없습니다: {scope}"
   },
@@ -245,6 +248,9 @@
   "commonVisible": {
     "message": "화면에 보이는 것만"
   },
+  "commonXPath": {
+    "message": "XPath"
+  },
   "extActionTitle": {
     "message": "마우스 클리커 & 탭 새로고침"
   },
@@ -364,6 +370,12 @@
   },
   "popupClickFailed": {
     "message": "클릭에 실패했습니다"
+  },
+  "popupClickMatchConfigured": {
+    "message": "설정된 대상"
+  },
+  "popupClickMatchElement": {
+    "message": "일치한 요소"
   },
   "popupClickOnMatch": {
     "message": "키워드 일치 시 클릭"
@@ -545,6 +557,12 @@
   "popupIncrease": {
     "message": "늘리기"
   },
+  "popupInstantDetection": {
+    "message": "즉시 감지 (실험적 기능)"
+  },
+  "popupInstantDetectionNote": {
+    "message": "다음 새로고침을 기다리지 않고 페이지가 스스로 변경되는 즉시 스캔합니다"
+  },
   "popupInteractNotePause": {
     "message": "클릭이나 키 입력 시 다시 재개할 때까지 작업이 일시정지됩니다."
   },
@@ -590,6 +608,9 @@
   "popupMatchSystem": {
     "message": "시스템과 동일하게"
   },
+  "popupMatchTypeNoteXPath": {
+    "message": "맨 앞의 //는 아래 영역이 아니라 문서 전체를 검색합니다 — 이는 XPath의 동작 방식이며 버그가 아닙니다."
+  },
   "popupMatchedX": {
     "message": "일치: {match}"
   },
@@ -619,6 +640,9 @@
   },
   "popupNextClick": {
     "message": "다음 클릭"
+  },
+  "popupNextIn": {
+    "message": "다음까지 {t}"
   },
   "popupNextReload": {
     "message": "다음 새로고침"
@@ -817,6 +841,12 @@
   },
   "popupStart": {
     "message": "시작"
+  },
+  "popupStartDelay": {
+    "message": "첫 새로고침 전 지연"
+  },
+  "popupStartDelayNote": {
+    "message": "시작 후 일반 간격이 시작되기 전까지 대기할 초"
   },
   "popupStatClicks": {
     "message": "클릭"
@@ -1047,7 +1077,7 @@
     "message": "직접 오디오를 추가하면 여기와 팝업의 톤 목록에 표시됩니다. 이 기기에 저장되며, 개당 <b id=\"soundLimit\">1MB</b>, 총 <b id=\"soundMax\">5</b>개까지 가능합니다 — Chrome이 확장 프로그램의 로컬 저장 용량을 제한합니다."
   },
   "settingsDataLead": {
-    "message": "모든 것이 이 기기에만 저장됩니다. 아무것도 업로드되지 않으며 계정도 없습니다."
+    "message": "기본적으로 모든 것이 이 기기에만 저장됩니다. 아래에서 동기화를 켜지 않는 한 아무것도 업로드되지 않으며, 어느 쪽이든 계정은 없습니다."
   },
   "settingsDefaultNotValue": {
     "message": "이것은 기본값을 설정하는 것이지, 값 자체가 아닙니다."
@@ -1179,7 +1209,7 @@
     "message": "브라우저와 동일하게"
   },
   "settingsLanguageNote": {
-    "message": "번역된 문자열이 없는 곳은 영어로 표시됩니다"
+    "message": "번역된 문자열이 없는 곳은 영어로 표시됩니다. 유럽 포르투갈어와 번체 중국어는 아직 지원되지 않습니다 — \"브라우저 언어 사용\"을 선택하면 대신 브라질 포르투갈어 / 간체 중국어가 표시됩니다."
   },
   "settingsLengthNoteOnce": {
     "message": "톤이 한 번 재생되고 멈춥니다."
@@ -1417,6 +1447,12 @@
   },
   "settingsSupportedFormats": {
     "message": "지원되는 형식"
+  },
+  "settingsSyncSettings": {
+    "message": "기기 간 설정 동기화"
+  },
+  "settingsSyncSettingsNote": {
+    "message": "Loop 계정이 아니라 브라우저 자체의 로그인 동기화를 사용합니다. 작업 프로필, 알림 기록, 사이트별 설정은 로컬에 남습니다."
   },
   "settingsSystemTitle": {
     "message": "시스템"

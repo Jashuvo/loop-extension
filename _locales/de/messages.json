@@ -35,6 +35,9 @@
   "bgErrInvalidSelectorKw": {
     "message": "Ungültiger Selektor: {kw}"
   },
+  "bgErrInvalidXPathKw": {
+    "message": "Ungültiger XPath: {kw}"
+  },
   "bgErrMonitorAreaNotFound": {
     "message": "Überwachungsbereich nicht gefunden: {scope}"
   },
@@ -245,6 +248,9 @@
   "commonVisible": {
     "message": "Sichtbar"
   },
+  "commonXPath": {
+    "message": "XPath"
+  },
   "extActionTitle": {
     "message": "Maus-Klicker & Tab-Neulader"
   },
@@ -364,6 +370,12 @@
   },
   "popupClickFailed": {
     "message": "Klick fehlgeschlagen"
+  },
+  "popupClickMatchConfigured": {
+    "message": "Konfiguriertes Ziel"
+  },
+  "popupClickMatchElement": {
+    "message": "Das gefundene Element"
   },
   "popupClickOnMatch": {
     "message": "Bei Stichwort-Treffer klicken"
@@ -545,6 +557,12 @@
   "popupIncrease": {
     "message": "Erhöhen"
   },
+  "popupInstantDetection": {
+    "message": "Soforterkennung (experimentell)"
+  },
+  "popupInstantDetectionNote": {
+    "message": "Scannt, sobald sich die Seite von selbst ändert, ohne auf das nächste Neuladen zu warten"
+  },
   "popupInteractNotePause": {
     "message": "Ein Klick oder Tastendruck pausiert den Job, bis du ihn fortsetzt."
   },
@@ -590,6 +608,9 @@
   "popupMatchSystem": {
     "message": "Systemeinstellung folgen"
   },
+  "popupMatchTypeNoteXPath": {
+    "message": "Ein führendes // durchsucht das gesamte Dokument, nicht nur den Bereich unten — so funktioniert XPath, das ist kein Fehler."
+  },
   "popupMatchedX": {
     "message": "Treffer: {match}"
   },
@@ -619,6 +640,9 @@
   },
   "popupNextClick": {
     "message": "nächster Klick"
+  },
+  "popupNextIn": {
+    "message": "nächste in {t}"
   },
   "popupNextReload": {
     "message": "nächstes Neuladen"
@@ -817,6 +841,12 @@
   },
   "popupStart": {
     "message": "Start"
+  },
+  "popupStartDelay": {
+    "message": "Verzögerung vor dem ersten Neuladen"
+  },
+  "popupStartDelayNote": {
+    "message": "Sekunden Wartezeit nach dem Start, bevor das normale Intervall beginnt"
   },
   "popupStatClicks": {
     "message": "Klicks"
@@ -1047,7 +1077,7 @@
     "message": "Füge eigenes Audio hinzu — es erscheint in der Tonliste hier und im Loop-Fenster. Wird auf diesem Gerät gespeichert, bis zu <b id=\"soundLimit\">1 MB</b> pro Datei und <b id=\"soundMax\">5</b> insgesamt — Chrome begrenzt, wie viel eine Erweiterung lokal speichern darf."
   },
   "settingsDataLead": {
-    "message": "Alles bleibt auf diesem Gerät. Es wird nichts hochgeladen, und es gibt kein Konto."
+    "message": "Standardmäßig bleibt alles auf diesem Gerät. Es wird nichts hochgeladen, es sei denn, du aktivierst unten die Synchronisierung — ein Konto gibt es so oder so nicht."
   },
   "settingsDefaultNotValue": {
     "message": "Dies legt den Standardwert fest, nicht den eigentlichen Wert."
@@ -1179,7 +1209,7 @@
     "message": "Wie im Browser"
   },
   "settingsLanguageNote": {
-    "message": "Übersetzter Text weicht auf Englisch aus, wo eine Zeichenkette fehlt"
+    "message": "Übersetzter Text weicht auf Englisch aus, wo eine Zeichenkette fehlt. Europäisches Portugiesisch und traditionelles Chinesisch sind noch nicht verfügbar — „Browsersprache verwenden\" zeigt stattdessen brasilianisches Portugiesisch bzw. vereinfachtes Chinesisch."
   },
   "settingsLengthNoteOnce": {
     "message": "Der Ton spielt einmal und stoppt."
@@ -1417,6 +1447,12 @@
   },
   "settingsSupportedFormats": {
     "message": "Unterstützte Formate"
+  },
+  "settingsSyncSettings": {
+    "message": "Einstellungen geräteübergreifend synchronisieren"
+  },
+  "settingsSyncSettingsNote": {
+    "message": "Nutzt die eigene Anmeldesynchronisierung deines Browsers — kein Loop-Konto. Auftragsprofile, Warnverlauf und seitenspezifische Einstellungen bleiben lokal."
   },
   "settingsSystemTitle": {
     "message": "System"

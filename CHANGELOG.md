@@ -3,6 +3,48 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 5.2.0
+
+Added
+- **Delay before the first reload.** `startDelay` waits N seconds after Start
+  before the countdown begins — every reload after the first still uses the
+  normal interval, so it does not repeat.
+- **XPath** as a fourth match type alongside text, regex and CSS selector. A
+  leading `//` searches the whole document rather than being confined to a
+  configured monitor area — that is how XPath itself works, not a Loop
+  limitation, and the popup says so next to the picker.
+- **Click the matched element.** `clickMatchTarget: 'element'` clicks wherever
+  the keyword was actually found, reusing the same "prefer what's on screen"
+  locator the highlight already uses, instead of always clicking a fixed
+  configured target. The configured target stays the default.
+- **Instant detection (experimental).** An opt-in `MutationObserver` reports a
+  scan opportunity the moment the page changes on its own, instead of waiting
+  for the next reload. This is deliberately not the `monitorInterval` polling
+  this codebase already tried and reverted (see CLAUDE.md) — a DOM change
+  within a fraction of a second of a click, keydown, wheel or typed input is
+  dropped, and mutations under Loop's own overlays (the visual timer, the
+  match highlight) are ignored outright, so it cannot reintroduce "fires on
+  your own click." The cycle-based scan before each reload is unaffected and
+  stays the default.
+- **Sync settings across devices** (Settings → Data), via `chrome.storage.sync`
+  — your browser's own sign-in sync, no account with Loop, off by default.
+  Turning it on adopts whatever's already there from another device, or seeds
+  sync from this one if nothing is. Only the global settings object syncs;
+  job profiles, alert history and per-site settings stay local.
+- The Tabs panel now shows time to the next reload per job, using data
+  `listJobs()` already computed but never displayed.
+
+Fixed
+- **The Tabs panel's own counts could go stale mid-scan.** `instantDetection`
+  and the existing cycle/after-load scans could now land at genuinely
+  overlapping moments; two scans racing the same job's edge-triggered state is
+  the exact bug a timer-based poll shipped once (see CLAUDE.md). Every
+  `runMonitor()` call site is now serialized per job — a second scan arriving
+  while one is in flight is skipped rather than raced.
+- A leftover `.acc` selector in the popup's accordion wiring matched nothing —
+  every accordion button carries class `grp` after an earlier rename. Harmless
+  (`grp` alone already covered every case), but confusing to read.
+
 ## 5.1.9
 
 Fixed

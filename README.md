@@ -26,7 +26,8 @@ Open the target page, click the toolbar icon.
 **Auto-reload tab** — **Fixed** reloads every N seconds; **Random** picks a
 fresh delay in a min–max range each cycle. `Stop after` caps the run; `0` runs
 until you stop it. `Hard reload` bypasses the cache. `Jitter` adds ±N% wobble
-to every interval in every section.
+to every interval in every section. `Delay before first reload` only governs
+the very first cycle — every reload after it uses the normal interval.
 
 **Auto-click in page** — pick a target two ways:
 
@@ -64,13 +65,23 @@ Watches the page and alerts you. Three modes:
 - **Any change** — fire when the watched region changes at all, keywords not
   required. The first scan only sets a baseline.
 
-Keywords go one per line and are matched as plain **Text**, a **Regex**, or a
-CSS **Selector** (which fires when the element exists). `Area` narrows the
-search to one CSS selector — leave it blank for the whole page, or hit **Pick…**
-to choose the region by clicking it. **Visible text** scans rendered text;
-**HTML source** scans markup, so it can see attributes and hidden nodes.
-`Re-check` sets a scan interval; `0` scans once per page load, which is what you
-want when the watch is paired with auto-reload.
+Keywords go one per line and are matched as plain **Text**, a **Regex**, a CSS
+**Selector** (which fires when the element exists), or **XPath** (a leading
+`//` searches the whole document, not just `Area` below — that's how XPath
+works, not a bug). `Area` narrows the search to one CSS selector — leave it
+blank for the whole page, or hit **Pick…** to choose the region by clicking
+it. **Visible text** scans rendered text; **HTML source** scans markup, so it
+can see attributes and hidden nodes. `Re-check` sets a scan interval; `0`
+scans once per page load, which is what you want when the watch is paired
+with auto-reload.
+
+**Instant detection** (experimental, off by default) adds a `MutationObserver`
+that reports a scan opportunity the moment the page changes on its own,
+instead of waiting for the next reload. It is not the same as polling: any DOM
+change within a fraction of a second of a click, keypress, wheel or typed
+input is ignored, specifically so it can't fire on your own interaction the
+way an earlier, reverted mechanism in this codebase once did. The cycle-based
+scan before each reload stays the default and keeps working alongside it.
 
 Alerts are **edge-triggered** — you get one alert on the transition, not one per
 scan while the condition holds, and it re-arms once the condition clears.
@@ -78,8 +89,11 @@ scan while the condition holds, and it re-arms once the condition clears.
 **On match** can raise a desktop notification (clicking it jumps to the tab),
 play a synthesised tone (Chime/Alarm/Ping/Buzz, repeatable — no audio files
 involved), bring the tab to the front, outline the matched element for eight
-seconds, click your configured click target, and/or stop the job. **Test match
-now** scans immediately and reports what it found, without starting anything.
+seconds, click a target, and/or stop the job. That click target is either your
+configured coordinates/selector, or — with `clickMatchTarget` set to "the
+matched element" — wherever the keyword itself was actually found, reusing the
+same locator as the highlight. **Test match now** scans immediately and
+reports what it found, without starting anything.
 
 ## Rules
 
@@ -127,6 +141,19 @@ The gear in the popup header opens a full settings page: defaults for new
 sites, the Autostart URL list, keyboard shortcuts, theme and density, saved
 sites, and JSON export/import. Sites you have already configured keep their own
 settings — the defaults only seed new ones.
+
+**Sync settings across devices** (Settings → Data, off by default) uses
+`chrome.storage.sync` — your browser's own sign-in sync, no account with Loop.
+Turning it on adopts whatever is already there if another device set it up
+first, otherwise it seeds sync from this device. Only the global `settings`
+object syncs (theme, defaults, autostart URLs, webhooks, language); job
+profiles, alert history and per-site settings stay local, and a very large
+autostart/webhook list can still exceed sync's per-item quota.
+
+The **Language** picker (Settings, and the popup's header menu) covers nine
+languages plus "Match browser". English text lives directly in the markup and
+source, so a slow or missing translation file always falls back to it rather
+than showing a blank string.
 
 ## Tests
 

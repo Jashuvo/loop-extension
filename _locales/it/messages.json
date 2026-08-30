@@ -35,6 +35,9 @@
   "bgErrInvalidSelectorKw": {
     "message": "Selettore non valido: {kw}"
   },
+  "bgErrInvalidXPathKw": {
+    "message": "XPath non valido: {kw}"
+  },
   "bgErrMonitorAreaNotFound": {
     "message": "Area da monitorare non trovata: {scope}"
   },
@@ -245,6 +248,9 @@
   "commonVisible": {
     "message": "Visibile"
   },
+  "commonXPath": {
+    "message": "XPath"
+  },
   "extActionTitle": {
     "message": "Clic automatico e ricarica delle schede"
   },
@@ -364,6 +370,12 @@
   },
   "popupClickFailed": {
     "message": "Clic non riuscito"
+  },
+  "popupClickMatchConfigured": {
+    "message": "Obiettivo configurato"
+  },
+  "popupClickMatchElement": {
+    "message": "L'elemento trovato"
   },
   "popupClickOnMatch": {
     "message": "Clic alla corrispondenza di una parola chiave"
@@ -545,6 +557,12 @@
   "popupIncrease": {
     "message": "Aumenta"
   },
+  "popupInstantDetection": {
+    "message": "Rilevamento istantaneo (sperimentale)"
+  },
+  "popupInstantDetectionNote": {
+    "message": "Esegue la scansione non appena la pagina cambia da sola, senza attendere il prossimo ricaricamento"
+  },
   "popupInteractNotePause": {
     "message": "Un clic o un tasto mette in pausa il lavoro finché non lo riprendi."
   },
@@ -590,6 +608,9 @@
   "popupMatchSystem": {
     "message": "Segui il sistema"
   },
+  "popupMatchTypeNoteXPath": {
+    "message": "Un // iniziale cerca in tutto il documento, non solo nell'area sottostante — è così che funziona XPath, non è un bug."
+  },
   "popupMatchedX": {
     "message": "Corrispondenza: {match}"
   },
@@ -619,6 +640,9 @@
   },
   "popupNextClick": {
     "message": "prossimo clic"
+  },
+  "popupNextIn": {
+    "message": "prossimo tra {t}"
   },
   "popupNextReload": {
     "message": "prossima ricarica"
@@ -817,6 +841,12 @@
   },
   "popupStart": {
     "message": "Avvia"
+  },
+  "popupStartDelay": {
+    "message": "Ritardo prima del primo ricaricamento"
+  },
+  "popupStartDelayNote": {
+    "message": "Secondi di attesa dopo Avvia, prima che inizi l'intervallo normale"
   },
   "popupStatClicks": {
     "message": "clic"
@@ -1047,7 +1077,7 @@
     "message": "Aggiungi il tuo audio e comparirà nell'elenco dei toni qui e nella finestra di Loop. Salvato su questo computer, fino a <b id=\"soundLimit\">1 MB</b> ciascuno e <b id=\"soundMax\">5</b> in totale — Chrome limita quanto un'estensione può conservare localmente."
   },
   "settingsDataLead": {
-    "message": "Tutto resta su questo computer. Nulla viene caricato online, e non esiste alcun account."
+    "message": "Per impostazione predefinita, tutto resta su questo computer. Nulla viene caricato a meno che tu non attivi la sincronizzazione qui sotto, e in ogni caso non esiste alcun account."
   },
   "settingsDefaultNotValue": {
     "message": "Questo imposta il valore predefinito, non il valore stesso."
@@ -1179,7 +1209,7 @@
     "message": "Come il browser"
   },
   "settingsLanguageNote": {
-    "message": "Il testo tradotto torna all'inglese ovunque manchi una stringa"
+    "message": "Il testo tradotto torna all'inglese ovunque manchi una stringa. Il portoghese europeo e il cinese tradizionale non sono ancora disponibili — \"Rileva automaticamente\" mostra invece portoghese brasiliano / cinese semplificato."
   },
   "settingsLengthNoteOnce": {
     "message": "Il tono suona una volta e si ferma."
@@ -1417,6 +1447,12 @@
   },
   "settingsSupportedFormats": {
     "message": "Formati supportati"
+  },
+  "settingsSyncSettings": {
+    "message": "Sincronizza le impostazioni tra i dispositivi"
+  },
+  "settingsSyncSettingsNote": {
+    "message": "Usa la sincronizzazione dell'accesso del tuo browser — nessun account Loop. I profili dei lavori, la cronologia degli avvisi e le impostazioni per sito restano locali."
   },
   "settingsSystemTitle": {
     "message": "Sistema"

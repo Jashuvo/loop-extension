@@ -257,7 +257,7 @@ def overlay_count():
 
 # Segmented controls are <div data-group="key"><button data-v="value">.
 SEG_GROUPS = ["intervalMode", "stopMode", "clickMode", "clickTrigger",
-              "monitorMode", "matchType", "matchSource", "onDetect"]
+              "monitorMode", "matchType", "matchSource", "onDetect", "clickMatchTarget"]
 
 POPUP_SET = """
 (() => {
@@ -994,10 +994,18 @@ check(r.get("hits") == ["outside-the-area-marker"], "and finds it without a scop
 r = scan(keywords=["#status"], matchType="selector")
 check(r.get("hits") == ["#status"], "selector match type finds the element")
 
+r = scan(keywords=['//*[@id="status"]'], matchType="xpath")
+check(r.get("hits") == ['//*[@id="status"]'], f"xpath match type finds the element: {r}")
+r = scan(keywords=['//*[@id="does-not-exist"]'], matchType="xpath")
+check(r.get("hits") == [], "and correctly does not for one that is not there")
+
 r = scan(keywords=["("], matchType="regex")
 # scanPage runs in the page and can only return stable codes; the worker's
 # scanErrorMessage() turns them into text, and suite 16 covers that path.
 check(r.get("error") == "invalid-regex", f"bad regex reports cleanly: {r.get('error')}")
+
+r = scan(keywords=["#status"], matchType="xpath")
+check(r.get("error") == "invalid-xpath", f"a CSS selector is not valid xpath, reported cleanly: {r.get('error')}")
 
 r = scan(keywords=["x"], scope="#nope")
 check(r.get("error") == "no-area",
@@ -3286,6 +3294,120 @@ if check(st_t is not None, "settings page opened"):
 sw.evaluate(f"chrome.tabs.remove({settings_href}).catch(()=>0)")
 
 sw.evaluate("chrome.storage.local.remove('reviewPrompt')")
+
+suite("47. delay before the first reload")
+reset_page()
+start({"reloadEnabled": True, "startDelay": 3, "reloadInterval": 1, "jitter": 0,
+       "clickEnabled": False, "monitorEnabled": False})
+st = job_status()
+check(st["nextReloadIn"] > 2500, f"the first countdown honours startDelay ({st['nextReloadIn']}ms)")
+time.sleep(3.4)
+repage()
+check(job_status()["reloads"] == 1, f"exactly one reload happened around the delay ({job_status()['reloads']})")
+time.sleep(1.3)
+repage()
+check(job_status()["reloads"] == 2,
+      f"every reload after the first uses the normal interval, not startDelay again ({job_status()['reloads']})")
+stop()
+reset_page()
+
+suite("48. click the matched element, not just the configured target")
+# clickMode: 'selector' rather than coordinates picked in this process — the
+# debugger attaching (clickOnMatch needs it) reflows the page by ~28px, and a
+# point captured beforehand would land low, same hazard as suite 3.
+# 'selector' re-resolves fresh at click time, same as locateMatchPoint() does
+# for clickMatchTarget: 'element' — neither side of this test is stale.
+reset_page()
+check(page.evaluate("window.__reset()"), "counters cleared")
+start({"reloadEnabled": False, "clickEnabled": False, "monitorEnabled": True,
+       "keywords": ["Second target"], "monitorMode": "found", "alertOnFirstScan": True,
+       "clickOnMatch": True, "clickMatchTarget": "element",
+       "clickMode": "selector", "selector": "#btn",
+       "alertSound": False, "alertNotify": False, "alertHighlight": False,
+       "stopOnMatch": False, "jitter": 0})
+time.sleep(1.2)
+s = stats()
+check(s["farClicks"] == 1 and s["clicks"] == 0,
+      f"clickMatchTarget: 'element' clicks #far (where the text is), not the configured #btn ({s})")
+stop()
+
+reset_page()
+check(page.evaluate("window.__reset()"), "counters cleared")
+start({"reloadEnabled": False, "clickEnabled": False, "monitorEnabled": True,
+       "keywords": ["Second target"], "monitorMode": "found", "alertOnFirstScan": True,
+       "clickOnMatch": True, "clickMatchTarget": "configured",
+       "clickMode": "selector", "selector": "#btn",
+       "alertSound": False, "alertNotify": False, "alertHighlight": False,
+       "stopOnMatch": False, "jitter": 0})
+time.sleep(1.2)
+s = stats()
+check(s["clicks"] == 1 and s["farClicks"] == 0,
+      f"clickMatchTarget: 'configured' (the default) still clicks where it always did ({s})")
+stop()
+reset_page()
+
+suite("49. instant detection")
+# reloadInterval is minutes away on purpose: with scanBeforeReload on and
+# reloadEnabled on, the cycle scan only runs right before that reload and
+# monitorInterval's legacy poll is switched off entirely (see the comment in
+# scheduleMonitor) — so within this suite's few seconds, an alert can only
+# have come from instantDetection's own MutationObserver trigger.
+INSTANT = {"reloadEnabled": True, "reloadInterval": 9999, "scanBeforeReload": True,
+           "clickEnabled": False, "monitorEnabled": True, "instantDetection": True,
+           "monitorMode": "found", "alertSound": False, "alertNotify": False,
+           "alertHighlight": False, "stopOnMatch": True, "jitter": 0}
+reset_page()
+set_status("idle")
+start({**INSTANT, "keywords": ["JACKPOT"]})
+time.sleep(1.2)  # let the baseline settle and watchDom() get injected
+set_status("JACKPOT is here")
+time.sleep(1.5)
+check(job_status()["running"] is False,
+      "a real page-driven change is caught without waiting for the 9999s reload")
+stop()
+
+reset_page()
+set_status("idle")
+start({**INSTANT, "keywords": ["SNEAKY"]})
+time.sleep(1.2)
+# Same shape as the bug this is designed not to repeat: a gesture on the page
+# that itself adds the text a moment later — a menu expanding, a tab switching.
+page.evaluate(
+    "document.body.dispatchEvent(new MouseEvent('mousedown', {bubbles:true}));"
+    "window.__setStatus('SNEAKY is here');")
+time.sleep(1.5)
+st = job_status()
+check(st["running"] is True and st.get("matches", 0) == 0,
+      f"a change caused by the user's own gesture does not alert ({st.get('running')}, matches={st.get('matches')})")
+stop()
+reset_page()
+
+suite("50. settings sync")
+sw.evaluate("chrome.storage.sync.remove('settings')")
+sw.evaluate("chrome.storage.local.remove('settings')")  # a clean baseline: syncSettings starts false
+time.sleep(0.3)
+sw.evaluate("chrome.storage.local.set({settings:{syncSettings:true,theme:'system'}})")
+time.sleep(1.3)  # syncSettingsOut()'s own 800ms debounce
+synced = sw.evaluate("chrome.storage.sync.get('settings').then(r=>JSON.stringify(r.settings||null))")
+check(synced and json.loads(synced) is not None,
+      f"turning sync on with nothing there yet seeds sync from local ({synced})")
+
+# A "remote device" pushes a change straight to sync, bypassing this
+# extension's own write path entirely.
+sw.evaluate("chrome.storage.sync.set({settings:{syncSettings:true,theme:'dark'}})")
+time.sleep(0.6)
+local1 = sw.evaluate("chrome.storage.local.get('settings').then(r=>r.settings.theme)")
+check(local1 == "dark", f"an incoming sync change merges into local ({local1})")
+
+time.sleep(1.5)  # long enough for an echo loop to have made at least one extra round trip
+local2 = sw.evaluate("chrome.storage.local.get('settings').then(r=>r.settings.theme)")
+sync2 = sw.evaluate("chrome.storage.sync.get('settings').then(r=>r.settings.theme)")
+check(local2 == "dark" and sync2 == "dark",
+      f"and it settles rather than ping-ponging between local and sync ({local2}, {sync2})")
+
+sw.evaluate("chrome.storage.local.set({settings:{}})")
+sw.evaluate("chrome.storage.sync.remove('settings')")
+time.sleep(0.3)
 
 # ------------------------------------------------------------------- report
 

@@ -73,6 +73,10 @@ const DEFAULTS = {
   keepAwake: false,
   visualTimer: false,
   scrollRestore: true,
+  // Seconds before the *first* reload only. 0 behaves exactly as before —
+  // every reload after the first always uses the normal interval regardless
+  // of this value; see the comment in startJob().
+  startDelay: 0,
   // 'follow' keeps reloading wherever the page ended up; 'original' returns to
   // the URL the job was started on after any redirect or in-page navigation.
   urlMode: 'follow',
@@ -105,7 +109,7 @@ const DEFAULTS = {
   // watching
   monitorEnabled: false,
   keywords: [],
-  matchType: 'text', // 'text' | 'regex' | 'selector'
+  matchType: 'text', // 'text' | 'regex' | 'selector' | 'xpath'
   monitorMode: 'found', // 'found' | 'lost' | 'changed'
   monitorScope: '',
   matchSource: 'text', // 'text' (all DOM text) | 'visible' | 'html'
@@ -113,6 +117,12 @@ const DEFAULTS = {
   // 0 = do not poll at all. Polling is what makes the watcher react to the
   // user's own clicks, so the cycle-based scan below is the default instead.
   monitorInterval: 0,
+  // Opt-in, off by default: a MutationObserver in the page reports a scan
+  // opportunity between reloads instead of waiting for the next cycle. It is
+  // NOT the same mechanism `monitorInterval` polling used to be — see
+  // watchDom()'s own comment for how it specifically avoids firing on the
+  // user's own clicks, which is the exact bug that killed timer-based polling.
+  instantDetection: false,
   // Check the page immediately before each reload, and alert *then* — so the
   // highlight is on screen while you can still see it, and the reload follows.
   scanBeforeReload: true,
@@ -138,6 +148,7 @@ const DEFAULTS = {
   onDetect: 'stop', // 'continue' | 'stop' | 'pause'
   stopOnMatch: true, // legacy mirror of onDetect === 'stop'
   clickOnMatch: false,
+  clickMatchTarget: 'configured', // 'configured' | 'element' — see fireAlert()
   alarmOnCaptcha: false,
   alarmOnError: false,
   // Endpoints live in Settings and are shared; this only says whether *this*
@@ -198,6 +209,10 @@ const PREF_DEFAULTS = {
   webhooks: [],
   refreshOnUrlOpen: true,
   refreshOnRestart: false,
+  // Off by default: syncing is a behaviour change (settings now travel to
+  // every signed-in Chrome, silently) that deserves an explicit opt-in rather
+  // than happening the moment someone updates.
+  syncSettings: false,
 };
 
 let prefs = { ...PREF_DEFAULTS };
@@ -208,10 +223,64 @@ async function loadPrefs() {
   return prefs;
 }
 
+/**
+ * Pushes the current settings to chrome.storage.sync, debounced so a burst of
+ * edits — the popup applies on every keystroke — coalesces into one write
+ * instead of one per keystroke, and so the echo this write produces (see the
+ * 'sync' branch below) lands after `prefs` has already settled rather than
+ * racing a change made in between.
+ */
+let syncPushTimer = null;
+function syncSettingsOut(settings) {
+  if (!settings.syncSettings) return;
+  clearTimeout(syncPushTimer);
+  syncPushTimer = setTimeout(() => {
+    // chrome.storage.sync caps a single item at 8KB and the whole store at
+    // ~100KB — real limits `settings` (which carries autoStartUrls, webhooks,
+    // presets) can hit for a heavy user. Failing here must not touch the
+    // local copy that already saved; this is best-effort propagation, not
+    // the source of truth.
+    chrome.storage.sync.set({ settings }).catch((e) => {
+      console.warn('settings sync failed:', e?.message || e);
+    });
+  }, 800);
+}
+
+/** Turning sync on: adopt whatever's already there (a second device joining
+ * a setup the first one made) rather than silently overwriting it. */
+async function pullSettingsFromSync() {
+  try {
+    const got = await chrome.storage.sync.get('settings');
+    if (got.settings && Object.keys(got.settings).length) {
+      prefs = { ...PREF_DEFAULTS, ...got.settings, syncSettings: true };
+      await chrome.storage.local.set({ settings: prefs });
+      i18nInit(prefs.uiLanguage);
+      paintBadges();
+    } else {
+      syncSettingsOut(prefs); // nothing there yet: seed it with what we have
+    }
+  } catch (e) {
+    console.warn('settings sync pull failed:', e?.message || e);
+  }
+}
+
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes.settings) {
+    const wasSyncing = prefs.syncSettings;
     prefs = { ...PREF_DEFAULTS, ...(changes.settings.newValue || {}) };
     i18nInit(prefs.uiLanguage); // async; a notification mid-fetch just uses the outgoing locale
+    paintBadges();
+    if (prefs.syncSettings && !wasSyncing) pullSettingsFromSync();
+    else syncSettingsOut(prefs);
+  } else if (area === 'sync' && changes.settings && prefs.syncSettings) {
+    const incoming = { ...PREF_DEFAULTS, ...(changes.settings.newValue || {}), syncSettings: true };
+    // Our own push above echoes back through this same listener; `prefs` has
+    // already moved to this exact value by the time it arrives, so this is
+    // what stops that echo turning into a write-back loop.
+    if (JSON.stringify(incoming) === JSON.stringify(prefs)) return;
+    prefs = incoming;
+    chrome.storage.local.set({ settings: prefs });
+    i18nInit(prefs.uiLanguage);
     paintBadges();
   }
 });
@@ -382,6 +451,8 @@ function normalise(cfg = {}) {
     out.interactionAction = 'off';
   }
   out.interactionDelay = clamp(Math.round(finite(out.interactionDelay, 0)), 0, 3600);
+  out.startDelay = clamp(Math.round(finite(out.startDelay, 0)), 0, 86400);
+  if (!['configured', 'element'].includes(out.clickMatchTarget)) out.clickMatchTarget = 'configured';
   return out;
 }
 
@@ -599,8 +670,15 @@ async function moveTo(job, x, y) {
   job.mouse = { x, y };
 }
 
-/** Resolve the click target to viewport CSS pixels. */
-async function resolvePoint(job, overrideSelector) {
+/**
+ * Resolve the click target to viewport CSS pixels. `overridePoint` — an
+ * already-known {x,y}, from locateMatchPoint() — skips selector/coords
+ * resolution entirely; it exists for clickMatchTarget: 'element', where the
+ * point to click was already found while locating the match, not read from
+ * job.cfg at all.
+ */
+async function resolvePoint(job, overrideSelector, overridePoint) {
+  if (overridePoint) return overridePoint;
   const sel = (overrideSelector
     ?? (job.cfg.clickMode === 'selector' ? job.cfg.selector : '')).trim();
   if (!sel) return { x: job.cfg.x, y: job.cfg.y };
@@ -638,10 +716,10 @@ async function resolvePoint(job, overrideSelector) {
   return { x: Math.round(res.x), y: Math.round(res.y) };
 }
 
-async function doClick(job, overrideSelector) {
+async function doClick(job, overrideSelector, overridePoint) {
   await ensureAttached(job);
 
-  let pt = await resolvePoint(job, overrideSelector);
+  let pt = await resolvePoint(job, overrideSelector, overridePoint);
   if (job.cfg.humanMove) {
     pt = { x: pt.x + Math.round(rand(-2, 2)), y: pt.y + Math.round(rand(-2, 2)) };
   }
@@ -665,6 +743,85 @@ async function doClick(job, overrideSelector) {
   job.lastClickAt = Date.now();
   job.lastError = null;
   job.lastErrorSource = null;
+}
+
+/**
+ * Where a matched keyword sits, for clickMatchTarget: 'element' — a natural
+ * extension of the highlight, which already has to find the same element.
+ * Deliberately its own injected function rather than a shared one:
+ * chrome.scripting.executeScript serializes `func` and re-runs it standalone
+ * in the page, so it cannot call out to highlightMatch's own `locate()` — the
+ * "prefer what's on screen" rule below is duplicated from there on purpose,
+ * not drifted from it.
+ */
+async function locateMatchPoint(job, keyword) {
+  const cfg = job.cfg;
+  const [hit] = await chrome.scripting.executeScript({
+    target: { tabId: job.tabId },
+    func: (opts) => {
+      const root = opts.scope ? document.querySelector(opts.scope) : document.body;
+      if (!root) return null;
+
+      if (opts.matchType === 'selector' || opts.matchType === 'xpath') {
+        let el;
+        try {
+          el = opts.matchType === 'selector'
+            ? root.querySelector(opts.keyword)
+            : document.evaluate(opts.keyword, root, null,
+              XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue;
+        } catch {
+          return null;
+        }
+        if (!el || !el.getBoundingClientRect) return null;
+        const r = el.getBoundingClientRect();
+        return (r.width || r.height) ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+      }
+
+      const flags = opts.caseSensitive ? 'g' : 'gi';
+      const re = opts.matchType === 'regex'
+        ? new RegExp(opts.keyword, flags)
+        : new RegExp(opts.keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), flags);
+      const SKIP = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEMPLATE: 1, HEAD: 1 };
+      const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode: (n) => (SKIP[n.parentNode && n.parentNode.nodeName]
+          ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+      });
+      let best = null;
+      let scanned = 0;
+      for (let n = walk.nextNode(); n && scanned < 400; n = walk.nextNode()) {
+        re.lastIndex = 0;
+        const m = re.exec(n.nodeValue);
+        if (!m || !m[0]) continue;
+        scanned++;
+        const host = n.parentElement;
+        if (!host) continue;
+        if (host.checkVisibility
+          && !host.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+        const hr = host.getBoundingClientRect();
+        if (hr.width < 1 || hr.height < 1) continue;
+        const range = document.createRange();
+        try {
+          range.setStart(n, m.index);
+          range.setEnd(n, m.index + m[0].length);
+        } catch {
+          continue;
+        }
+        const r = range.getClientRects()[0];
+        if (!r || (!r.width && !r.height)) continue;
+        const pt = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        best = best || pt;
+        const onScreen = r.bottom > 0 && r.top < innerHeight
+          && r.right > 0 && r.left < innerWidth;
+        if (onScreen) return pt;
+      }
+      return best;
+    },
+    args: [{
+      keyword, matchType: cfg.matchType, scope: cfg.monitorScope,
+      caseSensitive: cfg.caseSensitive,
+    }],
+  }).catch(() => [null]);
+  return hit?.result || null;
 }
 
 // ------------------------------------------------------- on-page count-down
@@ -811,6 +968,66 @@ function pushInteractionWatcher(job) {
   }).catch(() => {});
 }
 
+/**
+ * Runs inside the page: reports "something changed here, and not from you" so
+ * an `instantDetection` job can scan between reloads instead of only right
+ * before the next one.
+ *
+ * This is deliberately not the `monitorInterval` polling this codebase
+ * already tried and reverted (see the scanBeforeReload comment in
+ * scheduleReload) — that failed because a timer cannot tell the user's own
+ * click from the page changing itself. A MutationObserver has the identical
+ * blind spot on its own, so two things compensate for it: mutations under our
+ * own `__mcr_*` overlays are ignored outright, since the visual timer redraws
+ * itself every 250ms and the match highlight re-measures on the same cadence
+ * — without this exclusion, either feature turns "instant detection" into a
+ * quarter-second poll of nothing; and any mutation within `SUPPRESS_MS` of a
+ * click/keydown/wheel/input is dropped, which is exactly the menu-expands-
+ * and-adds-text case that broke polling. Neither guarantee is perfect — a fetch
+ * a click merely started could still resolve outside that window — but the
+ * cycle-based scan stays the safety net regardless, since this is additive.
+ */
+function watchDom() {
+  if (window.__mcrWatchingDom) return;
+  window.__mcrWatchingDom = true;
+
+  const SUPPRESS_MS = 800;
+  const QUIET_MS = 400;
+  let lastInput = 0;
+  const noteInput = () => { lastInput = Date.now(); };
+  addEventListener('mousedown', noteInput, true);
+  addEventListener('keydown', noteInput, true);
+  addEventListener('input', noteInput, true);
+  addEventListener('wheel', noteInput, { capture: true, passive: true });
+
+  const ours = (n) => {
+    const el = n.nodeType === 1 ? n : n.parentElement;
+    return !!el?.closest?.('[id^="__mcr_"]');
+  };
+
+  let quiet = null;
+  new MutationObserver((records) => {
+    if (records.every((r) => ours(r.target))) return;
+    clearTimeout(quiet);
+    quiet = setTimeout(() => {
+      if (Date.now() - lastInput < SUPPRESS_MS) return; // likely the user's own doing
+      try {
+        chrome.runtime.sendMessage({ type: 'domActivity' });
+      } catch {
+        /* worker asleep; the next mutation (or the cycle scan) will catch it */
+      }
+    }, QUIET_MS);
+  }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+}
+
+function pushDomWatcher(job) {
+  if (!job.cfg.monitorEnabled || !job.cfg.instantDetection) return;
+  chrome.scripting.executeScript({
+    target: { tabId: job.tabId },
+    func: watchDom,
+  }).catch(() => {});
+}
+
 function pushOverlay(job, remove = false) {
   if (!job.cfg.visualTimer && !remove) return;
   chrome.scripting.executeScript({
@@ -864,6 +1081,17 @@ function scanPage(opts) {
       } catch {
         return { error: 'invalid-selector', kw };
       }
+    } else if (opts.matchType === 'xpath') {
+      // Unlike the selector branch above, `root` only sets the context node —
+      // a leading `//` in XPath means "from the document root" regardless of
+      // it, so a monitor area scope does not actually confine a `//` query.
+      // That is XPath, not a bug here; a relative expression (`.//div`) does
+      // stay scoped.
+      try {
+        hit = !!document.evaluate(kw, root, null, XPathResult.BOOLEAN_TYPE, null).booleanValue;
+      } catch {
+        return { error: 'invalid-xpath', kw };
+      }
     } else if (opts.matchType === 'regex') {
       try {
         hit = new RegExp(kw, opts.caseSensitive ? '' : 'i').test(raw);
@@ -906,6 +1134,7 @@ function scanErrorMessage(out) {
     case 'no-area': return t('bgErrMonitorAreaNotFound', 'Monitor area not found: {scope}', { scope: out.scope });
     case 'invalid-selector': return t('bgErrInvalidSelectorKw', 'Invalid selector: {kw}', { kw: out.kw });
     case 'invalid-regex': return t('bgErrInvalidRegexKw', 'Invalid regex: {kw}', { kw: out.kw });
+    case 'invalid-xpath': return t('bgErrInvalidXPathKw', 'Invalid XPath: {kw}', { kw: out.kw });
     default: return out.error;
   }
 }
@@ -1186,7 +1415,14 @@ async function fireAlert(job, hits, why) {
   // The click has to come first: stopping detaches the debugger it needs.
   if (cfg.clickOnMatch) {
     try {
-      await doClick(job);
+      // 'changed'/'lost'/captcha/error alerts carry no specific keyword to
+      // locate, and a vanished element by the time we get here is a real
+      // possibility either way — both fall back to the configured target
+      // rather than clicking nothing.
+      const point = cfg.clickMatchTarget === 'element' && hits.length
+        ? await locateMatchPoint(job, hits[0])
+        : null;
+      await doClick(job, undefined, point || undefined);
     } catch (e) {
       job.lastError = String(e?.message || e);
       job.lastErrorSource = 'click';
@@ -1289,6 +1525,23 @@ async function fireAlert(job, hits, why) {
 }
 
 /**
+ * Serialises runMonitor() per job. Two scans landing in each other's gap is
+ * exactly the bug a timer-based poll shipped once (see the scanBeforeReload
+ * comment below): one of them clears `job.lastCondition` synchronously before
+ * its own await, and whichever scan finishes second sees that undefined edge
+ * and alerts on whatever is already on the page. `instantDetection` adds a
+ * trigger that can land at genuinely arbitrary times, including mid-scan, so
+ * this now matters in a way it did not when every call site fired on its own
+ * fixed schedule.
+ */
+function beginScan(job) {
+  if (job.scanBusy) return false;
+  job.scanBusy = true;
+  return true;
+}
+function endScan(job) { job.scanBusy = false; }
+
+/**
  * `complete` fires when the document finished loading, but a single-page app
  * fetches its content immediately afterwards — so one scan at that moment sees
  * an empty shell and nothing more ever fires. Re-scan a few times over the
@@ -1301,6 +1554,7 @@ function sweepAfterLoad(job) {
     const t = setTimeout(async () => {
       job.sweeps.delete(t);
       if (!job.running || job.paused || !job.cfg.monitorEnabled) return;
+      if (!beginScan(job)) return; // another scan already owns this moment
       try {
         await runMonitor(job);
       } catch (e) {
@@ -1309,6 +1563,8 @@ function sweepAfterLoad(job) {
           job.lastError = String(e?.message || e);
           job.lastErrorSource = 'monitor';
         }
+      } finally {
+        endScan(job);
       }
     }, delay);
     job.sweeps.add(t);
@@ -1469,13 +1725,22 @@ function scheduleReload(job, explicitDelay) {
       // interval later and is the check the user is waiting on. Holding the
       // first cycle back meant stop-on-match reloaded once before saying
       // anything, which is the opposite of alerting before the reload.
-      job.lastCondition = undefined;
       job.scanned = true;
-      try {
-        await runMonitor(job);
-      } catch (e) {
-        job.lastError = String(e?.message || e);
-        job.lastErrorSource = 'monitor';
+      // Reset only if this scan actually runs — an instantDetection scan that
+      // happens to be mid-flight right now owns `lastCondition` already, and
+      // clearing it out from under that scan reintroduces the exact bug this
+      // mutex exists to prevent. Skipping the cycle's own scan this one time
+      // is fine: the reload still happens, and the next cycle catches up.
+      if (beginScan(job)) {
+        job.lastCondition = undefined;
+        try {
+          await runMonitor(job);
+        } catch (e) {
+          job.lastError = String(e?.message || e);
+          job.lastErrorSource = 'monitor';
+        } finally {
+          endScan(job);
+        }
       }
       // The match may have stopped or paused the job, or held the reload back
       // so its highlight can be read.
@@ -1543,11 +1808,15 @@ function scheduleMonitor(job, explicitDelay) {
 
   job.timers.monitor = setTimeout(async () => {
     if (!job.running || job.paused) return;
-    try {
-      await runMonitor(job);
-    } catch (e) {
-      job.lastError = String(e?.message || e);
-      job.lastErrorSource = 'monitor';
+    if (beginScan(job)) {
+      try {
+        await runMonitor(job);
+      } catch (e) {
+        job.lastError = String(e?.message || e);
+        job.lastErrorSource = 'monitor';
+      } finally {
+        endScan(job);
+      }
     }
     if (!job.running) return; // a match may have stopped us
     scheduleMonitor(job, nextDelay(due, () => jitterMs(job.cfg.monitorInterval, job.cfg.jitter)));
@@ -1666,20 +1935,28 @@ async function startJob(tabId, rawCfg, { auto = false } = {}) {
   // scheduled: fired and forgotten, a slow scan resolves after the first real
   // one and overwrites the edge state, losing the alert entirely.
   if (cfg.monitorEnabled) {
-    try {
-      await runMonitor(job, { baseline: true });
-    } catch (e) {
-      job.lastError = String(e?.message || e);
-      job.lastErrorSource = 'monitor';
+    if (beginScan(job)) {
+      try {
+        await runMonitor(job, { baseline: true });
+      } catch (e) {
+        job.lastError = String(e?.message || e);
+        job.lastErrorSource = 'monitor';
+      } finally {
+        endScan(job);
+      }
     }
     if (!job.running) return status(tabId); // stopped while we were scanning
   }
 
-  scheduleReload(job);
+  // startDelay only ever governs *this* first call — every reload after it is
+  // scheduled from inside scheduleReload's own timeout with no explicit delay,
+  // so it always falls back to the normal reloadDelay(cfg).
+  scheduleReload(job, cfg.startDelay > 0 ? cfg.startDelay * 1000 : undefined);
   scheduleClick(job);
   scheduleMonitor(job);
   scheduleDeadline(job);
   pushInteractionWatcher(job);
+  pushDomWatcher(job);
 
   updateKeepalive();
   updateSystemWakeLock();
@@ -1729,13 +2006,19 @@ async function baselineHere(job) {
   // land between the clear and this scan finishing, and an undefined edge state
   // is exactly what makes it alert — `runMonitor(baseline)` sets both the
   // condition and the fingerprint itself, atomically as far as the scans are
-  // concerned.
-  try {
-    await runMonitor(job, { baseline: true });
-  } catch (e) {
-    job.lastError = String(e?.message || e);
-    job.lastErrorSource = 'monitor';
-    job.lastCondition = undefined;
+  // concerned. beginScan() covers the rest of that same hazard: runMonitor
+  // itself awaits mid-way through, and an instantDetection scan landing in
+  // that gap would read and write `lastCondition` right alongside this one.
+  if (beginScan(job)) {
+    try {
+      await runMonitor(job, { baseline: true });
+    } catch (e) {
+      job.lastError = String(e?.message || e);
+      job.lastErrorSource = 'monitor';
+      job.lastCondition = undefined;
+    } finally {
+      endScan(job);
+    }
   }
 }
 
@@ -1922,6 +2205,10 @@ async function applyConfig(tabId, rawCfg, { restart = false } = {}) {
 
   job.cfg = cfg;
   clearTimers(job);
+  // Idempotent (watchDom's own __mcrWatchingDom guard no-ops a repeat
+  // injection), so this can run on every settings change and still leave
+  // turning instantDetection on take effect without a reload or navigation.
+  pushDomWatcher(job);
   if (wantsDebugger && !job.attached) {
     try {
       await ensureAttached(job);
@@ -2532,6 +2819,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   watchRoutes(tabId);  // it died with the old document
   job.mouse = null; // pointer position is meaningless on a fresh document
   pushOverlay(job); // the overlay died with the old document
+  pushDomWatcher(job); // the observer died with the old document too
   job.docUrl = tab.url; // this IS the document the job is now on
 
   // With the cycle scan on, the scan before the *next* reload is the only one.
@@ -2830,6 +3118,37 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
               if (job.running && !job.paused) scheduleReload(job);
             }, Math.max(0, wait));
             job.nextReloadAt = Date.now() + Math.max(0, wait) + reloadDelay(job.cfg);
+          }
+          sendResponse({ ok: true });
+          break;
+        }
+
+        case 'domActivity': {
+          // Sent from the page by watchDom() — never msg.tabId, same reasoning
+          // as userInteraction above.
+          const tabId = sender.tab?.id;
+          const job = tabId != null && jobs.get(tabId);
+          if (job && job.running && !job.paused
+              && job.cfg.monitorEnabled && job.cfg.instantDetection) {
+            // watchDom()'s own 400ms debounce already coalesces one burst of
+            // mutations; this stops two separate bursts a moment apart from
+            // queuing two scans back to back for no benefit — one covers both.
+            const now = Date.now();
+            if (!job.lastInstantScanAt || now - job.lastInstantScanAt > 1000) {
+              job.lastInstantScanAt = now;
+              if (beginScan(job)) {
+                try {
+                  await runMonitor(job);
+                } catch (e) {
+                  if (!/Frame with ID|No frame with id|No tab with id/i.test(String(e?.message || e))) {
+                    job.lastError = String(e?.message || e);
+                    job.lastErrorSource = 'monitor';
+                  }
+                } finally {
+                  endScan(job);
+                }
+              }
+            }
           }
           sendResponse({ ok: true });
           break;

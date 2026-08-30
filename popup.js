@@ -24,7 +24,7 @@ function gateUnavailableFeatures() {
 
 const NUMBERS = [
   'reloadInterval', 'reloadMin', 'reloadMax', 'customH', 'customM', 'customS',
-  'maxReloads', 'stopAfterH', 'stopAfterM', 'stopAfterS',
+  'maxReloads', 'stopAfterH', 'stopAfterM', 'stopAfterS', 'startDelay',
   'x', 'y', 'clickInterval', 'clickDelay', 'clickCount',
   'monitorInterval', 'alertRepeat', 'jitter', 'soundSeconds', 'interactionDelay',
 ];
@@ -34,7 +34,7 @@ const BOOLS = [
   'alertNotify', 'alertSound', 'alertFocus', 'alertHighlight',
   'clickOnMatch', 'alarmOnCaptcha', 'alarmOnError',
   'scrollRestore', 'ignoreInputs', 'webhookEnabled', 'alertOnFirstScan',
-  'scanBeforeReload',
+  'scanBeforeReload', 'instantDetection',
 ];
 const TEXTS = ['selector', 'monitorScope', 'stopAt', 'soundUrl'];
 
@@ -42,7 +42,7 @@ const TEXTS = ['selector', 'monitorScope', 'stopAt', 'soundUrl'];
 const SEG_KEYS = [
   'intervalMode', 'stopMode', 'clickMode', 'clickTrigger',
   'monitorMode', 'matchType', 'matchSource', 'onDetect', 'timerPosition',
-  'soundLength', 'urlMode', 'interactionAction',
+  'soundLength', 'urlMode', 'interactionAction', 'clickMatchTarget',
 ];
 
 // Looked up through t() rather than read directly, so a translation can
@@ -80,6 +80,11 @@ const MODE_NOTE = {
   found: ['popupModeNoteFound', 'Alerts the moment a keyword shows up.'],
   lost: ['popupModeNoteLost', 'Alerts when a keyword that was there disappears.'],
   changed: ['popupModeNoteChanged', 'Alerts on any change in the watched area — no keywords needed.'],
+};
+
+const MATCH_TYPE_NOTE = {
+  xpath: ['popupMatchTypeNoteXPath',
+    'A leading // searches the whole document, not just the area below — that is how XPath works, not a bug.'],
 };
 
 /** Resolves one of the lookup tables above through t(), defaulting to ''. */
@@ -215,6 +220,7 @@ function sync() {
   $('kwBlock').classList.toggle('hidden', seg.monitorMode === 'changed');
   $('posName').textContent = note(POS_NAME, seg.timerPosition) || note(POS_NAME, 'bottomRight');
   $('modeNote').textContent = note(MODE_NOTE, seg.monitorMode);
+  $('matchTypeNote').textContent = note(MATCH_TYPE_NOTE, seg.matchType);
   $('scanNote').textContent = note(SCAN_NOTE, seg.matchSource);
   $('scopeNote').textContent = $('scopeSite').checked
     ? t('popupScopeOnNote', 'On: every page on this site shares these settings')
@@ -468,9 +474,14 @@ async function loadTabs() {
   $('jobCount').textContent = (jr?.data || []).length;
   $('stopAll').disabled = !(jr?.data || []).length;
   for (const j of (jr?.data || [])) {
+    // Same source nextFireIn() feeds the toolbar badge with: the reload, not
+    // whichever of reload/click/monitor happens to be soonest — a 5m reload
+    // beside a 5s scan must not read as "cycling every 5s" here either.
+    const nextBit = !j.paused && j.nextIn != null
+      ? ` · ${t('popupNextIn', 'next in {t}', { t: fmt(j.nextIn) })}` : '';
     const d = row(j.host || t('popupTabN', 'tab {id}', { id: j.tabId }),
       `${plural(j.reloads, 'reload')} · ${plural(j.clicks, 'click')} · `
-      + `${plural(j.matches, 'match')}${j.paused ? ` · ${t('popupPausedLower', 'paused')}` : ''}`);
+      + `${plural(j.matches, 'match')}${j.paused ? ` · ${t('popupPausedLower', 'paused')}` : ''}${nextBit}`);
     const detail = jobDetail(j);
     const isOpen = expandedJobs.has(j.tabId);
     detail.classList.toggle('hidden', !isOpen);
@@ -542,7 +553,9 @@ all('.seg:not(.mseg)').forEach((g) =>
       persist();
     })));
 
-all('.acc, .grp').forEach((a) =>
+// Every accordion toggle in the current markup carries class="grp"; ".acc"
+// was a leftover from before that rename and matched nothing here.
+all('.grp').forEach((a) =>
   a.addEventListener('click', () => {
     a.classList.toggle('open');
     $(a.dataset.acc).classList.toggle('open');

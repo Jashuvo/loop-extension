@@ -35,6 +35,9 @@
   "bgErrInvalidSelectorKw": {
     "message": "セレクターが無効です: {kw}"
   },
+  "bgErrInvalidXPathKw": {
+    "message": "無効なXPath: {kw}"
+  },
   "bgErrMonitorAreaNotFound": {
     "message": "監視対象の領域が見つかりません: {scope}"
   },
@@ -245,6 +248,9 @@
   "commonVisible": {
     "message": "表示中のみ"
   },
+  "commonXPath": {
+    "message": "XPath"
+  },
   "extActionTitle": {
     "message": "マウスクリッカー & タブリローダー"
   },
@@ -364,6 +370,12 @@
   },
   "popupClickFailed": {
     "message": "クリックに失敗しました"
+  },
+  "popupClickMatchConfigured": {
+    "message": "設定したターゲット"
+  },
+  "popupClickMatchElement": {
+    "message": "一致した要素"
   },
   "popupClickOnMatch": {
     "message": "キーワード一致時にクリック"
@@ -545,6 +557,12 @@
   "popupIncrease": {
     "message": "増やす"
   },
+  "popupInstantDetection": {
+    "message": "即時検出(実験的機能)"
+  },
+  "popupInstantDetectionNote": {
+    "message": "次の再読み込みを待たずに、ページ自体が変化した瞬間にスキャンします"
+  },
   "popupInteractNotePause": {
     "message": "クリックまたはキー操作でジョブが一時停止し、再開するまで待機します。"
   },
@@ -590,6 +608,9 @@
   "popupMatchSystem": {
     "message": "システムに合わせる"
   },
+  "popupMatchTypeNoteXPath": {
+    "message": "先頭の // はドキュメント全体を検索します。下の領域だけではありません — これはXPathの仕様であり、不具合ではありません。"
+  },
   "popupMatchedX": {
     "message": "一致: {match}"
   },
@@ -619,6 +640,9 @@
   },
   "popupNextClick": {
     "message": "次のクリック"
+  },
+  "popupNextIn": {
+    "message": "次まで {t}"
   },
   "popupNextReload": {
     "message": "次のリロード"
@@ -817,6 +841,12 @@
   },
   "popupStart": {
     "message": "開始"
+  },
+  "popupStartDelay": {
+    "message": "最初の再読み込みまでの遅延"
+  },
+  "popupStartDelayNote": {
+    "message": "開始後、通常の間隔が始まるまで待機する秒数"
   },
   "popupStatClicks": {
     "message": "クリック"
@@ -1047,7 +1077,7 @@
     "message": "独自の音声を追加すると、こことポップアップの両方のトーン一覧に表示されます。この端末に保存され、1つあたり<b id=\"soundLimit\">1 MB</b>まで、合計<b id=\"soundMax\">5</b>個まで — Chromeが拡張機能のローカル保存量を制限しています。"
   },
   "settingsDataLead": {
-    "message": "すべてこの端末内に保存されます。何もアップロードされず、アカウントもありません。"
+    "message": "既定ではすべてこの端末内に保存されます。下のスイッチで同期をオンにしない限り何もアップロードされず、いずれにせよアカウントはありません。"
   },
   "settingsDefaultNotValue": {
     "message": "これは初期値を設定するもので、値そのものではありません。"
@@ -1179,7 +1209,7 @@
     "message": "ブラウザに合わせる"
   },
   "settingsLanguageNote": {
-    "message": "翻訳文字列がない箇所は英語で表示されます"
+    "message": "翻訳文字列がない箇所は英語で表示されます。ヨーロッパポルトガル語と繁体字中国語はまだ利用できません —「ブラウザに合わせる」を選ぶと、代わりにブラジルポルトガル語または簡体字中国語が表示されます。"
   },
   "settingsLengthNoteOnce": {
     "message": "トーンを1回再生して停止します。"
@@ -1417,6 +1447,12 @@
   },
   "settingsSupportedFormats": {
     "message": "対応形式"
+  },
+  "settingsSyncSettings": {
+    "message": "デバイス間で設定を同期"
+  },
+  "settingsSyncSettingsNote": {
+    "message": "Loopのアカウントではなく、ご利用のブラウザ自体のサインイン同期を使用します。ジョブのプロファイル、アラート履歴、サイトごとの設定はローカルのまま保持されます。"
   },
   "settingsSystemTitle": {
     "message": "システム"
