@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>screenshot</title>
+    <link rel="stylesheet" href="callouts.css" />
+    <style>
+      #frame { left: 740px; top: 33px; width: 500px; height: 733px; }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <div class="kicker">
+        <span class="badge">Loop 5.3.0</span>
+        <h1>Real clicks.<br/>Not synthetic events.</h1>
+        <p>Fires input through Chrome's own debugger protocol, so pages see
+          a genuine, trusted mouse click — not a script pretending to be one.</p>
+      </div>
+
+      <img id="frame" class="frame" src="popup-mock-click.png" alt="" />
+
+      <svg class="wires" id="wires"></svg>
+
+      <div class="callout" id="c-auto" style="left:56px; top:180px;">
+        <b>isTrusted: true</b>
+        <span>Clicks go through chrome.debugger, the same input path DevTools uses — pages can't tell it from your own mouse.</span>
+      </div>
+
+      <div class="callout" id="c-mode" style="left:56px; top:340px;">
+        <b>Coordinates or a selector</b>
+        <span>Pick an exact point, or target an element by selector so it still lands after the page reflows.</span>
+      </div>
+
+      <div class="callout" id="c-trigger" style="left:56px; top:492px;">
+        <b>On a timer, or after every load</b>
+        <span>Click on a recurring interval, once per reload, or the moment a watched keyword matches.</span>
+      </div>
+
+      <div class="callout" id="c-glide" style="left:56px; top:644px;">
+        <b>Glide pointer</b>
+        <span>Moves in over several eased steps instead of teleporting, so hover-triggered menus open the way they would for a person.</span>
+      </div>
+    </div>
+
+    <script src="callouts.js"></script>
+    <script>
+      drawCallouts({
+        auto: [250, 225],
+        mode: [250, 294],
+        trigger: [250, 423],
+        glide: [250, 607],
+      }, [
+        ['c-auto', 'auto'],
+        ['c-mode', 'mode'],
+        ['c-trigger', 'trigger'],
+        ['c-glide', 'glide'],
+      ]);
+    </script>
+  </body>
+</html>

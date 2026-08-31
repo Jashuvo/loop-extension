@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>screenshot</title>
+    <link rel="stylesheet" href="callouts.css" />
+    <style>
+      #frame { left: 740px; top: 15px; width: 500px; height: 771px; }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <div class="kicker">
+        <span class="badge">Loop 5.3.0</span>
+        <h1>Set an interval.<br/>Press Start.</h1>
+        <p>One job per tab — reload, click, or watch.</p>
+      </div>
+
+      <img id="frame" class="frame" src="popup-mock-interval.png" alt="" />
+
+      <svg class="wires" id="wires"></svg>
+
+      <div class="callout" id="c-mode" style="left:56px; top:210px;">
+        <b>Three ways to time it</b>
+        <span>A fixed number, a random range, or a custom hours/minutes/seconds duration.</span>
+      </div>
+
+      <div class="callout" id="c-hero" style="left:56px; top:348px;">
+        <b>One field, any unit</b>
+        <span>Type a number or tap a preset — the presets themselves are editable in Settings.</span>
+      </div>
+
+      <div class="callout" id="c-delay" style="left:56px; top:500px;">
+        <b class="new">Delay before the first reload</b>
+        <span>Wait N seconds after Start before the countdown begins — every reload after the first still uses the normal interval.</span>
+      </div>
+
+      <div class="callout" id="c-stop" style="left:56px; top:652px;">
+        <b>Stop conditions</b>
+        <span>A reload count, a duration, or a wall-clock time — or just let it run until you press Stop.</span>
+      </div>
+    </div>
+
+    <script src="callouts.js"></script>
+    <script>
+      drawCallouts({
+        mode: [250, 198],
+        hero: [250, 237],
+        delay: [250, 592],
+        stop: [250, 678],
+      }, [
+        ['c-mode', 'mode'],
+        ['c-hero', 'hero'],
+        ['c-delay', 'delay'],
+        ['c-stop', 'stop'],
+      ]);
+    </script>
+  </body>
+</html>

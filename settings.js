@@ -34,6 +34,8 @@ const DEFAULTS = {
   defaultSkipRepeat: false,
   defaultAlertOnFirstScan: false,
   defaultScanBeforeReload: true,
+  defaultAfterLoadScanDelay: 0,
+  defaultMatchLogic: 'any',
   defaultNotify: true,
   defaultSound: true,
   defaultFocus: false,
@@ -45,8 +47,10 @@ const DEFAULTS = {
   presets: [5, 10, 30, 60, 300, 600, 1800],
   autoStartUrls: [],
   webhooks: [],
+  keywordTemplates: [],
   refreshOnUrlOpen: true,
   refreshOnRestart: false,
+  keepAutoStartOpen: false,
   syncSettings: false,
 };
 
@@ -54,15 +58,15 @@ const BOOLS = [
   'focusMode', 'badgeCountdown', 'defaultBypass', 'defaultKeepAwake',
   'defaultVisualTimer', 'defaultSkipRepeat', 'defaultAlertOnFirstScan', 'defaultScanBeforeReload', 'defaultStopOnMatch',
   'defaultNotify', 'defaultSound', 'defaultFocus', 'defaultHighlight',
-  'refreshOnUrlOpen', 'refreshOnRestart', 'syncSettings',
+  'refreshOnUrlOpen', 'refreshOnRestart', 'keepAutoStartOpen', 'syncSettings',
   'defaultScrollRestore', 'defaultIgnoreInputs',
 ];
 const NUMS = ['defaultInterval', 'defaultJitter', 'defaultVolume',
-  'defaultSoundSeconds', 'defaultInteractionDelay'];
+  'defaultSoundSeconds', 'defaultInteractionDelay', 'defaultAfterLoadScanDelay'];
 const SEGS = [
   'theme', 'density', 'defaultStopMode', 'defaultMonitorMode',
   'defaultMatchType', 'defaultMatchSource', 'defaultSoundLength',
-  'defaultUrlMode', 'defaultInteractionAction',
+  'defaultUrlMode', 'defaultInteractionAction', 'defaultMatchLogic',
 ];
 
 let prefs = { ...DEFAULTS };
@@ -591,20 +595,28 @@ all('.sideb').forEach((b) =>
       s.classList.toggle('hidden', s.dataset.sec !== b.dataset.sec));
     if (b.dataset.sec === 'hotkeys') loadCommands();
     if (b.dataset.sec === 'notify') { loadSounds(); renderWebhooks(); }
+    if (b.dataset.sec === 'monitor') renderTemplates();
     if (b.dataset.sec === 'sites') loadSites();
     if (b.dataset.sec === 'autostart') { loadRules(); loadAutoLog(); }
   }));
 
 /**
- * `#webhooks` from the popup: open the section, scroll the block into view and
- * ring it. Landing at the top of a settings page and being told to go find
- * something is the thing this is meant to avoid.
+ * `#webhooks`/`#templates` from the popup: open the section, scroll the
+ * block into view and ring it. Landing at the top of a settings page and
+ * being told to go find something is the thing this is meant to avoid.
  */
+const DEEP_LINKS = {
+  webhooks: ['notify', 'hookBlock'],
+  templates: ['monitor', 'templateBlock'],
+};
+
 function openDeepLink() {
   const target = location.hash.replace('#', '');
-  if (target !== 'webhooks') return;
-  document.querySelector('.sideb[data-sec="notify"]')?.click();
-  const block = $('hookBlock');
+  const link = DEEP_LINKS[target];
+  if (!link) return;
+  const [sec, blockId] = link;
+  document.querySelector(`.sideb[data-sec="${sec}"]`)?.click();
+  const block = $(blockId);
   if (!block) return;
   // Not requestAnimationFrame: it does not fire while the tab is in the
   // background, so opening settings behind the current tab would land with no
@@ -719,6 +731,112 @@ $('hookAdd').addEventListener('click', () => {
   renderWebhooks();
   persist();
   $('hookNote').textContent = t('settingsHookSaved', 'Saved.');
+});
+
+// -------------------------------------------------------- keyword templates
+
+/**
+ * Named, reusable keyword sets, distinct from a site's own saved keywords —
+ * a global pref like webhooks/autoStartUrls, so it needs its own editing
+ * index rather than sharing `editing` with the webhook form above.
+ */
+let editingTemplate = -1;
+
+const MATCH_TYPE_LABEL = {
+  text: ['commonText', 'Text'], regex: ['commonRegex', 'Regex'],
+  selector: ['commonSelector', 'Selector'], xpath: ['commonXPath', 'XPath'],
+};
+
+function renderTemplates() {
+  const box = $('templateList');
+  box.textContent = '';
+  const templates = prefs.keywordTemplates || [];
+
+  if (!templates.length) {
+    const empty = document.createElement('div');
+    empty.className = 'hookempty';
+    empty.textContent = t('settingsNoTemplatesYet', 'No templates yet. Add one below to reuse it on any site.');
+    box.appendChild(empty);
+    return;
+  }
+
+  templates.forEach((tpl, i) => {
+    const row = document.createElement('div');
+    row.className = 'hookrow';
+
+    const main = document.createElement('div');
+    main.className = 'hookmain';
+    const name = document.createElement('div');
+    name.className = 'hookname';
+    name.textContent = tpl.name || t('settingsTemplateDefault', 'Template');
+    const meta = document.createElement('div');
+    meta.className = 'hookmeta';
+    const kind = document.createElement('b');
+    const [key, fallback] = MATCH_TYPE_LABEL[tpl.matchType] || MATCH_TYPE_LABEL.text;
+    kind.textContent = t(key, fallback);
+    meta.append(kind, document.createTextNode(` · ${plural((tpl.keywords || []).length, 'keyword')}`));
+    main.append(name, meta);
+
+    const acts = document.createElement('div');
+    acts.className = 'hookacts';
+    acts.append(
+      iconBtn(PENCIL, 'Edit', '', () => {
+        $('templateName').value = tpl.name || '';
+        $('templateMatchType').value = tpl.matchType || 'text';
+        $('templateKeywords').value = (tpl.keywords || []).join('\n');
+        editingTemplate = i;
+        $('templateAddLabel').textContent = t('settingsHookSaveChanges', 'Save changes');
+        $('templateCancel').classList.remove('hidden');
+        $('templateName').focus();
+      }),
+      iconBtn(TRASH, 'Delete', 'danger', () => {
+        prefs.keywordTemplates.splice(i, 1);
+        if (editingTemplate === i) resetTemplateForm();
+        renderTemplates();
+        persist();
+      }),
+    );
+
+    row.append(main, acts);
+    box.appendChild(row);
+  });
+}
+
+/** Same helper settings.js doesn't have yet but popup.js does — plural(n, 'word') -> "1 word" / "2 words". */
+function plural(n, word) {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
+function resetTemplateForm() {
+  editingTemplate = -1;
+  $('templateName').value = '';
+  $('templateMatchType').value = 'text';
+  $('templateKeywords').value = '';
+  $('templateAddLabel').textContent = t('settingsAddTemplate', 'Add template');
+  $('templateCancel').classList.add('hidden');
+}
+
+$('templateCancel').addEventListener('click', () => {
+  resetTemplateForm();
+  $('templateNote').textContent = '';
+});
+
+$('templateAdd').addEventListener('click', () => {
+  const name = $('templateName').value.trim() || t('settingsTemplateDefault', 'Template');
+  const matchType = $('templateMatchType').value;
+  const keywords = $('templateKeywords').value.split('\n').map((k) => k.trim()).filter(Boolean);
+  if (!keywords.length) {
+    $('templateNote').textContent = t('settingsTemplateEnterKeyword', 'Add at least one keyword.');
+    return;
+  }
+  prefs.keywordTemplates = prefs.keywordTemplates || [];
+  const tpl = { name, matchType, keywords };
+  if (editingTemplate >= 0) prefs.keywordTemplates[editingTemplate] = tpl;
+  else prefs.keywordTemplates.push(tpl);
+  resetTemplateForm();
+  renderTemplates();
+  persist();
+  $('templateNote').textContent = t('settingsHookSaved', 'Saved.');
 });
 
 $('openShortcuts').addEventListener('click', () =>

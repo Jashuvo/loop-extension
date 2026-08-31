@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>screenshot</title>
+    <link rel="stylesheet" href="callouts.css" />
+    <style>
+      #frame { left: 456px; top: 70px; width: 768px; height: 453px; }
+      .callout { width: 300px; }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <div class="kicker">
+        <span class="badge">Loop 5.3.0</span>
+        <h1>A full settings page,<br/>not a cramped popup.</h1>
+        <p>Defaults for new sites, autostart rules, hotkeys, appearance — every
+          setting gets room to breathe.</p>
+      </div>
+
+      <img id="frame" class="frame" src="settings-mock-data.png" alt="" />
+
+      <svg class="wires" id="wires"></svg>
+
+      <div class="callout" id="c-nav" style="left:56px; top:230px;">
+        <b>Nine sections, one page</b>
+        <span>Interval, autostart, monitoring, notifications, hotkeys, appearance, saved sites and data — each with its own defaults.</span>
+      </div>
+
+      <div class="callout" id="c-sync" style="left:56px; top:400px;">
+        <b class="new">Sync across devices</b>
+        <span>Your browser's own sign-in sync, no Loop account. Off by default — job profiles and alert history always stay local.</span>
+      </div>
+
+      <div class="callout" id="c-io" style="left:56px; top:552px;">
+        <b>Export, import, or reset</b>
+        <span>A JSON backup of every default and rule you've configured — move it between machines, or start clean.</span>
+      </div>
+    </div>
+
+    <script src="callouts.js"></script>
+    <script>
+      // Logical coordinates on settings-mock-data.html (rendered at 1000x590)
+      // scaled by 0.768 to match this frame's displayed 768px width.
+      drawCallouts({
+        nav: [112, 76],
+        sync: [392, 152],
+        io: [392, 240],
+      }, [
+        ['c-nav', 'nav'],
+        // sync/io sit in the main column, east of the sidebar — route the
+        // elbow's vertical run at frame.left+210 (just past the sidebar's
+        // ~200px scaled width) or the final approach cuts across it.
+        ['c-sync', 'sync', 456 + 232],
+        ['c-io', 'io', 456 + 232],
+      ]);
+    </script>
+  </body>
+</html>

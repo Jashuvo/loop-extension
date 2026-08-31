@@ -29,6 +29,19 @@ until you stop it. `Hard reload` bypasses the cache. `Jitter` adds ±N% wobble
 to every interval in every section. `Delay before first reload` only governs
 the very first cycle — every reload after it uses the normal interval.
 
+**Refresh type** — `Full page` (the default) is a genuine navigation:
+everything on the page restarts, exactly as if you'd pressed Chrome's own
+reload button. `Update in place` instead fetches the page's own URL and swaps
+fresh HTML into the live document, without navigating anywhere. It keeps your
+scroll position and any active click automation without either needing a
+special case, and it's faster since nothing else on the page has to restart —
+but it only redraws markup the *server* sends back. A chart, a live view, or
+anything else a page's own JavaScript draws will not update, because content
+inserted this way never executes its `<script>` tags — that's the browser's
+own behaviour, not a limitation Loop could lift. Leave `Only this part` blank
+to swap the whole page, or give it a CSS selector to update just one region
+and leave the rest — a sidebar, a header — untouched.
+
 **Auto-click in page** — pick a target two ways:
 
 - **Coordinates** — type X/Y, or hit **Pick…** and click the spot on the page.
@@ -104,6 +117,15 @@ Patterns match **anywhere** in the URL, so `example.com/queue` is enough — no
 scheme needed — and `*` stands for any run of characters. Pressing **Stop** on
 an auto-started job suppresses that rule for that tab until it navigates
 somewhere no rule covers, so a rule can't fight you.
+
+**Keep them open** (Settings → Autostart, off by default) does the same thing
+for the plain Autostart URL list, continuously rather than once. "Refresh on
+browser restart" reopens a closed URL exactly once, at launch; this checks
+every minute — the same sweep Rules already use — and reopens a wildcard-free
+URL any time nothing currently matches it, so a tab that gets closed mid-day
+comes back and starts refreshing again without you lifting a finger, and
+without waiting for Chrome to restart. Pressing Stop is still respected until
+you actually close that tab, exactly as it is for Rules.
 
 ## What to expect
 

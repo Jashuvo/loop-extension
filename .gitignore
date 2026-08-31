@@ -6,3 +6,4 @@ dist/
 Loop-*/
 loop-signing-key.pem
 *.pem
+.claude/settings.local.json

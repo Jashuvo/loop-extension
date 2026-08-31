@@ -70,6 +70,18 @@ const DEFAULTS = {
   customM: 5,
   customS: 0,
   bypassCache: false,
+  // 'full' is a real chrome.tabs.reload() — everything this codebase has
+  // ever assumed about a reload (isFreshDocument, scroll restore, the
+  // debugger reattaching) is built on that being a genuine navigation.
+  // 'xhr' instead fetches the page's own URL and swaps fresh markup into
+  // the live DOM in place — no navigation, so none of that machinery fires
+  // or needs to; see doXhrRefresh()'s own comment for exactly what that
+  // does and does not require redoing. Best for server-rendered content;
+  // a region a page's own script draws (a chart, a SPA view) will not
+  // redraw, because inserting a <script> tag via innerHTML never runs it.
+  reloadMode: 'full', // 'full' | 'xhr'
+  // Which part to swap in 'xhr' mode. Blank means the whole <body>.
+  xhrSelector: '',
   keepAwake: false,
   visualTimer: false,
   scrollRestore: true,
@@ -110,6 +122,13 @@ const DEFAULTS = {
   monitorEnabled: false,
   keywords: [],
   matchType: 'text', // 'text' | 'regex' | 'selector' | 'xpath'
+  // 'any' (OR, default) fires 'found' when at least one keyword is present
+  // and 'lost' when at least one is *not* (== all present is the baseline);
+  // 'all' (AND) requires every keyword present for 'found', and flips 'lost'
+  // to fire the moment even one goes missing rather than waiting for all of
+  // them to. Deliberately does not touch monitorMode: === 'changed', which
+  // has no keywords to combine.
+  matchLogic: 'any', // 'any' | 'all'
   monitorMode: 'found', // 'found' | 'lost' | 'changed'
   monitorScope: '',
   matchSource: 'text', // 'text' (all DOM text) | 'visible' | 'html'
@@ -126,6 +145,12 @@ const DEFAULTS = {
   // Check the page immediately before each reload, and alert *then* — so the
   // highlight is on screen while you can still see it, and the reload follows.
   scanBeforeReload: true,
+  // Shifts the whole AFTER_LOAD_SWEEP schedule later by N seconds. 0 (the
+  // default) leaves the sweep exactly as it was — a scan the instant the
+  // page reports 'complete'. A page whose real content only shows up well
+  // after that (a slow SPA fetch) wastes its early sweeps scanning an empty
+  // shell every single cycle; this skips straight to "wait, then look".
+  afterLoadScanDelay: 0,
   skipRepeat: false,
   // Off: a keyword already on the page when you press Start is the baseline and
   // raises nothing. On: the opening scan can alert like any other, which is
@@ -196,6 +221,8 @@ const PREF_DEFAULTS = {
   defaultSkipRepeat: false,
   defaultAlertOnFirstScan: false,
   defaultScanBeforeReload: true,
+  defaultAfterLoadScanDelay: 0,
+  defaultMatchLogic: 'any',
   defaultNotify: true,
   defaultSound: true,
   defaultFocus: false,
@@ -207,8 +234,14 @@ const PREF_DEFAULTS = {
   presets: [5, 10, 30, 60, 300, 600, 1800],
   autoStartUrls: [],
   webhooks: [],
+  keywordTemplates: [],
   refreshOnUrlOpen: true,
   refreshOnRestart: false,
+  // Distinct from refreshOnRestart: that one reopens a closed tab exactly
+  // once, at browser launch. This checks continuously (the same one-minute
+  // sweep as autostart/rules) and reopens it any time it isn't there —
+  // closed mid-session, crashed, whatever — without waiting for a restart.
+  keepAutoStartOpen: false,
   // Off by default: syncing is a behaviour change (settings now travel to
   // every signed-in Chrome, silently) that deserves an explicit opt-in rather
   // than happening the moment someone updates.
@@ -237,9 +270,9 @@ function syncSettingsOut(settings) {
   syncPushTimer = setTimeout(() => {
     // chrome.storage.sync caps a single item at 8KB and the whole store at
     // ~100KB — real limits `settings` (which carries autoStartUrls, webhooks,
-    // presets) can hit for a heavy user. Failing here must not touch the
-    // local copy that already saved; this is best-effort propagation, not
-    // the source of truth.
+    // presets, keywordTemplates) can hit for a heavy user. Failing here must
+    // not touch the local copy that already saved; this is best-effort
+    // propagation, not the source of truth.
     chrome.storage.sync.set({ settings }).catch((e) => {
       console.warn('settings sync failed:', e?.message || e);
     });
@@ -360,7 +393,16 @@ function shouldOfferReview() {
   if (Date.now() - reviewPrompt.installedAt < REVIEW_MIN_AGE_MS) return false;
   return reviewPrompt.reloads + reviewPrompt.clicks >= REVIEW_ACTION_THRESHOLD;
 }
-/** notificationId -> tabId, for click-through from a desktop notification. */
+/**
+ * notificationId -> { tabId, keyword, matchType, scope, caseSensitive }, for
+ * click-through from a desktop notification. The match fields are only set
+ * when the alert came with a specific keyword (not 'changed'/captcha/error) —
+ * clicking re-locates and re-highlights it, since by the time a
+ * `requireInteraction` notification actually gets clicked, the original
+ * highlight (bounded by HIGHLIGHT_MS, or already cleared by a reload) is
+ * very possibly long gone. Without this, "click it to jump to the tab" was
+ * the whole feature — you still had to find the word yourself.
+ */
 const notifTabs = new Map();
 let keepaliveTimer = null;
 let badgeTimer = null;
@@ -452,7 +494,11 @@ function normalise(cfg = {}) {
   }
   out.interactionDelay = clamp(Math.round(finite(out.interactionDelay, 0)), 0, 3600);
   out.startDelay = clamp(Math.round(finite(out.startDelay, 0)), 0, 86400);
+  out.afterLoadScanDelay = clamp(Math.round(finite(out.afterLoadScanDelay, 0)), 0, 60);
   if (!['configured', 'element'].includes(out.clickMatchTarget)) out.clickMatchTarget = 'configured';
+  if (!['any', 'all'].includes(out.matchLogic)) out.matchLogic = 'any';
+  if (!['full', 'xhr'].includes(out.reloadMode)) out.reloadMode = 'full';
+  out.xhrSelector = String(out.xhrSelector || '').trim();
   return out;
 }
 
@@ -1471,7 +1517,12 @@ async function fireAlert(job, hits, why) {
 
   if (cfg.alertNotify) {
     const id = `mcr-${job.tabId}-${Date.now()}`;
-    notifTabs.set(id, job.tabId);
+    notifTabs.set(id, {
+      tabId: job.tabId,
+      ...(hits.length ? {
+        keyword: hits[0], matchType: cfg.matchType, scope: cfg.monitorScope, caseSensitive: cfg.caseSensitive,
+      } : {}),
+    });
     chrome.notifications.create(id, {
       type: 'basic',
       iconUrl: 'icons/icon128.png',
@@ -1482,7 +1533,19 @@ async function fireAlert(job, hits, why) {
       message: host ? t('bgNotifyOnHost', 'on {host}', { host }) : t('bgNotifyWatchedPageTriggered', 'Watched page triggered'),
       priority: 2,
       requireInteraction: true,
-    }, () => void chrome.runtime.lastError);
+    }, () => {
+      // chrome.runtime.lastError here is Chrome refusing to create the
+      // notification (e.g. a bad icon path) — it is NOT set when the OS
+      // itself blocks it (macOS Focus/DND, or Chrome's notification
+      // permission off in System Settings), which fails silently by design
+      // on every extension, not just this one. Surfacing what we *can* see
+      // beats swallowing it outright, since "why didn't I get notified" had
+      // no trail to follow before this.
+      if (chrome.runtime.lastError) {
+        job.lastError = t('bgNotifyFailed', 'Notification failed: {msg}', { msg: chrome.runtime.lastError.message });
+        job.lastErrorSource = 'notify';
+      }
+    });
   }
 
   const hooks = cfg.webhookEnabled ? [
@@ -1550,6 +1613,7 @@ function endScan(job) { job.scanBusy = false; }
 const AFTER_LOAD_SWEEP = [0, 1200, 3000, 6000];
 
 function sweepAfterLoad(job) {
+  const wait = (job.cfg.afterLoadScanDelay || 0) * 1000;
   for (const delay of AFTER_LOAD_SWEEP) {
     const t = setTimeout(async () => {
       job.sweeps.delete(t);
@@ -1566,7 +1630,7 @@ function sweepAfterLoad(job) {
       } finally {
         endScan(job);
       }
-    }, delay);
+    }, wait + delay);
     job.sweeps.add(t);
   }
 }
@@ -1649,7 +1713,14 @@ async function runMonitor(job, { baseline = false } = {}) {
     ? out.hits.filter((k) => !job.seen.has(k))
     : out.hits;
 
-  const condition = wantFound ? fresh.length > 0 : out.hits.length === 0;
+  // 'any' (requiredHits=1) reproduces the exact pre-5.3 formulas below byte
+  // for byte — found: fresh.length>0, lost: hits.length===0 — so an existing
+  // profile with no matchLogic saved (normalise() defaults it to 'any')
+  // behaves identically to before this existed. 'all' requires every
+  // keyword present for 'found', and for 'lost' fires the moment even one
+  // goes missing rather than waiting for all of them to.
+  const requiredHits = cfg.matchLogic === 'all' ? cfg.keywords.length : 1;
+  const condition = wantFound ? fresh.length >= requiredHits : out.hits.length < requiredHits;
 
   // The very first scan of a job only records where things stand. Without
   // this, starting on a page that already contains the keyword fires an alert
@@ -1694,6 +1765,101 @@ function clearTimers(job) {
  */
 function nextDelay(due, computeMs) {
   return Math.max(200, computeMs() - (Date.now() - due));
+}
+
+/**
+ * Runs inside the page for 'xhr' reload mode: fetch this page's own URL and
+ * swap fresh markup into the live DOM, without a real navigation. Standalone
+ * on purpose — chrome.scripting.executeScript's `func` is serialised to a
+ * string and re-run in the page; it cannot close over or call another
+ * background.js function, so everything it needs is a page-native global.
+ * A <script> tag in the fetched HTML never runs — innerHTML does not execute
+ * script content — so this only actually redraws server-rendered markup, not
+ * a region a page's own script draws.
+ */
+function xhrRefresh(opts) {
+  return fetch(location.href, {
+    cache: opts.bypassCache ? 'reload' : 'default',
+    credentials: 'same-origin',
+  }).then((res) => {
+    if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+    return res.text().then((html) => {
+      const fresh = new DOMParser().parseFromString(html, 'text/html');
+      const sel = opts.selector && opts.selector.trim();
+      const target = sel ? document.querySelector(sel) : document.body;
+      const source = sel ? fresh.querySelector(sel) : fresh.body;
+      if (!target) return { ok: false, error: `Selector not found on this page: ${sel}` };
+      if (!source) return { ok: false, error: sel ? `Selector not found in the fetched page: ${sel}` : 'The fetched page has no <body>' };
+      target.innerHTML = source.innerHTML;
+      return { ok: true };
+    });
+  }).catch((e) => ({ ok: false, error: String(e?.message || e) }));
+}
+
+/** Runs xhrRefresh() in the tab and folds the result into the job's error state. */
+async function doXhrRefresh(job) {
+  let out;
+  try {
+    const [res] = await chrome.scripting.executeScript({
+      target: { tabId: job.tabId },
+      func: xhrRefresh,
+      args: [{ bypassCache: job.cfg.bypassCache, selector: job.cfg.xhrSelector }],
+    });
+    out = res?.result;
+  } catch (e) {
+    out = { ok: false, error: e.message };
+  }
+  if (!out?.ok) {
+    job.lastError = t('bgErrXhrRefreshFailed', 'Update in place failed: {msg}', { msg: out?.error || t('bgErrUnknownError', 'unknown error') });
+    job.lastErrorSource = 'reload';
+    return false;
+  }
+  // Only clear an error this action is responsible for — see the identical
+  // guard in runMonitor() for why a shared lastError slot needs this.
+  if (job.lastErrorSource === 'reload') {
+    job.lastError = null;
+    job.lastErrorSource = null;
+  }
+  return true;
+}
+
+/**
+ * The parts of "a fresh document arrived" that a real navigation and an
+ * 'xhr'-mode refresh both need — chrome.tabs.onUpdated below calls this for
+ * the former, scheduleReload()'s xhr branch for the latter, since XHR mode
+ * never fires onUpdated at all (nothing actually navigates).
+ *
+ * Deliberately NOT included: re-pushing the interaction watcher, the overlay,
+ * or the DOM mutation observer, and resetting scroll. All three watchers are
+ * anchored to `window`, `documentElement`, or a node reference that setting
+ * `body.innerHTML` does not actually destroy — document.body itself is the
+ * same node before and after, so a MutationObserver watching it with
+ * subtree:true keeps working, and window-level listeners were never touched.
+ * Re-pushing them anyway would not be wrong, just redundant. Scroll simply
+ * never moved, since nothing navigated.
+ */
+function rearmAfterRefresh(job) {
+  // Each reload is a new document, so a keyword found again is a new
+  // detection, not the same one still standing. Without this the watcher
+  // alerts once and then never again on a reloading page. Edge-triggering
+  // still suppresses repeats within a single document.
+  job.lastCondition = undefined;
+
+  if (job.cfg.clickEnabled && job.cfg.clickTrigger === 'afterLoad') {
+    if (job.timers.afterLoad) clearTimeout(job.timers.afterLoad);
+    job.timers.afterLoad = setTimeout(async () => {
+      if (!job.running || job.paused) return;
+      try {
+        await doClick(job);
+      } catch (e) {
+        job.lastError = String(e?.message || e);
+        job.lastErrorSource = 'click';
+      }
+      save();
+    }, job.cfg.clickDelay * 1000);
+  }
+
+  if (job.cfg.monitorEnabled && !job.paused) sweepAfterLoad(job);
 }
 
 function scheduleReload(job, explicitDelay) {
@@ -1749,13 +1915,26 @@ function scheduleReload(job, explicitDelay) {
     }
     job.scanned = false;
 
-    try {
-      // Captured before the reload, restored once the new document reports in.
-      job.scrollAt = job.cfg.scrollRestore ? await readScroll(job) : null;
-      await chrome.tabs.reload(job.tabId, { bypassCache: job.cfg.bypassCache });
+    if (job.cfg.reloadMode === 'xhr') {
+      // A failed fetch is not "the tab closed" — an unreachable webhook or a
+      // bad monitor scan doesn't stop the job either, and this is the same
+      // kind of transient failure. Try again next cycle instead.
+      if (!(await doXhrRefresh(job))) {
+        scheduleReload(job, nextDelay(due, () => reloadDelay(job.cfg)));
+        save();
+        return;
+      }
       job.reloads++;
-    } catch {
-      return stopJob(job.tabId, t('bgReasonTabClosed', 'Tab closed'));
+      rearmAfterRefresh(job);
+    } else {
+      try {
+        // Captured before the reload, restored once the new document reports in.
+        job.scrollAt = job.cfg.scrollRestore ? await readScroll(job) : null;
+        await chrome.tabs.reload(job.tabId, { bypassCache: job.cfg.bypassCache });
+        job.reloads++;
+      } catch {
+        return stopJob(job.tabId, t('bgReasonTabClosed', 'Tab closed'));
+      }
     }
     // A non-zero cap always applies, whichever stop condition is showing in the
     // UI — if two limits are set, the first one reached wins.
@@ -2329,6 +2508,8 @@ function profileSeed() {
     matchSource: prefs.defaultMatchSource,
     skipRepeat: prefs.defaultSkipRepeat,
     scanBeforeReload: prefs.defaultScanBeforeReload,
+    afterLoadScanDelay: prefs.defaultAfterLoadScanDelay,
+    matchLogic: prefs.defaultMatchLogic,
     alertOnFirstScan: prefs.defaultAlertOnFirstScan,
     alertTone: prefs.defaultTone,
     alertVolume: finite(prefs.defaultVolume, 100) / 100,
@@ -2504,9 +2685,55 @@ async function maybeAutoStart(tabId, url, knownRules) {
  * complaint. Sweeping every open tab covers all of them; it is one tabs.query
  * and `maybeAutoStart` already bails on tabs that have a job or are suppressed.
  */
+/**
+ * A pattern with no wildcard is a single concrete page — the only kind that
+ * can be *opened*, not just matched. Autostart entries are documented (and
+ * the Settings placeholder shows it) as not needing a scheme —
+ * `example.com/queue` is the encouraged form, matched fine by ruleMatches()
+ * elsewhere — but chrome.tabs.create({url}) needs a real, schemed URL. This
+ * used to just require the scheme already be there and silently open
+ * nothing otherwise, which meant the single most common way to write one of
+ * these never actually got reopened by "Refresh on browser restart" (or,
+ * now, "Keep them open") at all.
+ */
+function concreteAutoStartUrl(raw) {
+  const url = String(raw || '').trim();
+  if (!url || url.includes('*')) return null;
+  return /^https?:\/\//i.test(url) ? url : `https://${url}`;
+}
+
+/**
+ * "Keep them open": unlike openAutoStartUrls() below (a one-shot check at
+ * browser launch), this runs on the same one-minute sweep as autostart/rules
+ * and reopens a concrete URL any time nothing currently matches it — closed
+ * mid-session, crashed, whatever — without waiting for a restart. `tabs` is
+ * whatever sweepAutoStart() already fetched for this tick; querying twice a
+ * minute for the same thing would be pointless.
+ *
+ * Only opens the tab. Starting the job on it is maybeAutoStart()'s job
+ * either way — the normal onUpdated 'complete' listener fires the instant
+ * this new tab finishes loading, same as any other Autostart URL; this
+ * function does not need to (and must not) call startJob() itself.
+ */
+async function sweepKeepOpen(tabs) {
+  if (!prefs.keepAutoStartOpen) return;
+  for (const raw of (prefs.autoStartUrls || [])) {
+    const url = concreteAutoStartUrl(raw);
+    if (!url) continue; // a wildcard pattern has no single page to open
+    const alreadyOpen = tabs.some((tb) => ruleMatches({ pattern: url, enabled: true }, tb.url));
+    if (alreadyOpen) continue;
+    try {
+      await chrome.tabs.create({ url, active: false });
+    } catch (e) {
+      console.warn('could not reopen', url, e?.message || e);
+    }
+  }
+}
+
 async function sweepAutoStart() {
   const rules = await getRules();
-  if (!rules.length && !(prefs.refreshOnUrlOpen && (prefs.autoStartUrls || []).length)) return;
+  if (!rules.length && !(prefs.refreshOnUrlOpen && (prefs.autoStartUrls || []).length)
+    && !prefs.keepAutoStartOpen) return;
 
   let tabs = [];
   try {
@@ -2517,6 +2744,7 @@ async function sweepAutoStart() {
   for (const tab of tabs) {
     await maybeAutoStart(tab.id, tab.url, rules);
   }
+  await sweepKeepOpen(tabs);
 }
 
 /**
@@ -2526,9 +2754,9 @@ async function sweepAutoStart() {
  */
 async function openAutoStartUrls() {
   if (!prefs.refreshOnRestart) return;
-  for (const p of (prefs.autoStartUrls || [])) {
-    const url = String(p).trim();
-    if (!url || url.includes('*') || !/^https?:\/\//i.test(url)) continue;
+  for (const raw of (prefs.autoStartUrls || [])) {
+    const url = concreteAutoStartUrl(raw);
+    if (!url) continue;
     try {
       await chrome.tabs.create({ url, active: false });
     } catch (e) {
@@ -2832,27 +3060,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   if (job.cfg.scrollRestore) restoreScroll(job);
   else if (job.reloads > 0) resetScroll(job);
 
-  // Each reload is a new document, so a keyword found again is a new
-  // detection, not the same one still standing. Without this the watcher
-  // alerts once and then never again on a reloading page. Edge-triggering
-  // still suppresses repeats within a single document.
-  job.lastCondition = undefined;
-
-  if (job.cfg.clickEnabled && job.cfg.clickTrigger === 'afterLoad') {
-    if (job.timers.afterLoad) clearTimeout(job.timers.afterLoad);
-    job.timers.afterLoad = setTimeout(async () => {
-      if (!job.running || job.paused) return;
-      try {
-        await doClick(job);
-      } catch (e) {
-        job.lastError = String(e?.message || e);
-        job.lastErrorSource = 'click';
-      }
-      save();
-    }, job.cfg.clickDelay * 1000);
-  }
-
-  if (job.cfg.monitorEnabled && !job.paused) sweepAfterLoad(job);
+  rearmAfterRefresh(job);
 });
 
 // User hit "Cancel" on the "Chrome is being debugged" bar, or DevTools opened.
@@ -2885,11 +3093,26 @@ async function hushAlert() {
 
 chrome.notifications.onClicked.addListener((id) => {
   hushAlert();
-  const tabId = notifTabs.get(id);
-  if (tabId == null) return;
+  const rec = notifTabs.get(id);
+  if (rec == null) return;
+  const { tabId, keyword, matchType, scope, caseSensitive } = rec;
   chrome.tabs.get(tabId).then((t) => {
     chrome.tabs.update(tabId, { active: true });
     chrome.windows.update(t.windowId, { focused: true });
+    // "Click it to jump to the tab" used to mean exactly that and no more —
+    // by the time a requireInteraction notification actually gets clicked,
+    // the original highlight (HIGHLIGHT_MS, or wiped by a reload since) is
+    // very possibly gone. Re-locate and re-highlight the same keyword now
+    // that the tab is actually in front of the user; a keyword no longer on
+    // the page just means this quietly does nothing, same as any other
+    // highlightMatch() call that finds no match.
+    if (keyword != null) {
+      chrome.scripting.executeScript({
+        target: { tabId },
+        func: highlightMatch,
+        args: [{ keyword, matchType, scope, caseSensitive, ms: 0 }],
+      }).catch(() => {});
+    }
   }).catch(() => {});
   chrome.notifications.clear(id);
   notifTabs.delete(id);
@@ -2934,6 +3157,40 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           const tab = await chrome.tabs.get(msg.tabId);
           await saveProfile(tab.url, msg.cfg, msg.scope);
           sendResponse({ ok: !!data, data });
+          break;
+        }
+
+        case 'duplicateJob': {
+          const src = jobs.get(msg.tabId);
+          if (!src || !src.running) {
+            throw new Error(t('bgErrNoJobToDuplicate', 'That job is no longer running.'));
+          }
+          const srcTab = await chrome.tabs.get(msg.tabId);
+          const created = await chrome.tabs.create({ url: srcTab.url, active: false });
+          // Same wait maybeAutoStart effectively gets for free from
+          // chrome.tabs.onUpdated — a job started on a tab that has not
+          // finished its own navigation yet races that navigation, and a
+          // click job in particular would be clicking a document that's
+          // about to be replaced.
+          await new Promise((resolve) => {
+            let done = false;
+            const finish = () => {
+              if (done) return;
+              done = true;
+              chrome.tabs.onUpdated.removeListener(onUpdate);
+              resolve();
+            };
+            const onUpdate = (id, info) => {
+              if (id === created.id && info.status === 'complete') finish();
+            };
+            chrome.tabs.onUpdated.addListener(onUpdate);
+            // Something that never reaches 'complete' — a hung request, a
+            // download — must not strand the duplicate un-started forever.
+            setTimeout(finish, 8000);
+          });
+          const cfg = { ...src.cfg };
+          const data = await startJob(created.id, cfg);
+          sendResponse({ ok: true, data: { tabId: created.id, ...data } });
           break;
         }
 

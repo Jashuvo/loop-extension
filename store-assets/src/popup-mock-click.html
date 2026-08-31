@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>mockup</title>
+    <link rel="stylesheet" href="../../popup.css" />
+    <style>
+      html, body { max-height: none !important; overflow: visible !important; }
+      body { width: 500px; }
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      .scroll { flex: none !important; overflow: visible !important; height: auto !important; min-height: 0 !important; }
+    </style>
+  </head>
+  <body>
+    <header class="hdr">
+      <div class="brand">
+        <div class="mark">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+            <path d="M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <div class="btxt">
+          <div class="bname">Loop <span class="ver">5.3.0</span></div>
+          <div class="host">tickets.example.com/queue</div>
+        </div>
+      </div>
+      <div class="hbtns">
+        <button type="button" class="cta running">
+          <svg viewBox="0 0 24 24" class="ctaico play" aria-hidden="true"><path d="M7 4l12 8-12 8z" fill="currentColor" /></svg>
+          <svg viewBox="0 0 24 24" class="ctaico stop" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" /></svg>
+          <span>Stop</span>
+        </button>
+        <button type="button" class="iconbtn" title="Silence alerts">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M10.3 21a2 2 0 0 0 3.4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+        </button>
+        <button type="button" class="iconbtn" title="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2" /><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" /></svg>
+        </button>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button type="button" class="tab"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg><span>Interval</span></button>
+      <button type="button" class="tab"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12M6 22h12M8 2v4l4 4 4-4V2M8 22v-4l4-4 4 4v4"/></svg><span>Timer</span></button>
+      <button type="button" class="tab"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M8 6V4h13v12h-2"/></svg><span>Tabs</span></button>
+      <button type="button" class="tab on"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></svg><span>Monitor</span></button>
+    </nav>
+
+    <div class="scroll">
+      <div class="stats">
+        <div><b>0</b><span>reloads</span></div>
+        <div><b>212</b><span>clicks</span></div>
+        <div><b>0</b><span>matches</span></div>
+        <div><b>2s</b><span>next</span></div>
+      </div>
+
+      <div id="clickgrp-anchor" class="grp open">
+        <svg viewBox="0 0 24 24" class="gico"><path d="M6 3l13 7-5.5 1.8L11 18z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+        <span>Click automation</span>
+        <svg viewBox="0 0 24 24" class="chev"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="accbody open">
+        <div id="autoclick-anchor" class="orow">
+          <div class="oico"><svg viewBox="0 0 24 24"><path d="M6 3l13 7-5.5 1.8L11 18z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
+          <div class="otxt"><b>Auto-click targets</b><span>Real trusted mouse input</span></div>
+          <label class="sw"><input type="checkbox" checked disabled /><span></span></label>
+        </div>
+        <div id="mode-anchor" class="seg" data-group="clickMode">
+          <button type="button" class="segb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/><circle cx="12" cy="12" r="2"/></svg><span>Coordinates</span></button>
+          <button type="button" class="segb on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H6a2 2 0 0 0-2 2v2M16 4h2a2 2 0 0 1 2 2v2M8 20H6a2 2 0 0 1-2-2v-2M16 20h2a2 2 0 0 0 2-2v-2"/><circle cx="12" cy="12" r="2"/></svg><span>Selector</span></button>
+        </div>
+        <div class="card">
+          <input type="text" class="wide mono" value="button.queue-refresh" readonly />
+        </div>
+        <div id="trigger-anchor" class="seg" data-group="clickTrigger">
+          <button type="button" class="segb on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg><span>On a timer</span></button>
+          <button type="button" class="segb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8a8 8 0 1 0 .6 6"/><path d="M20 3v5h-5"/></svg><span>After each load</span></button>
+        </div>
+        <div class="card">
+          <div class="row">
+            <span class="lbl2">Every</span>
+            <input type="text" class="num" value="2" readonly />
+            <span class="unit">sec</span>
+          </div>
+          <div class="row">
+            <span class="lbl2">Clicks</span>
+            <input type="text" class="num" value="1" readonly />
+            <span class="unit">per fire</span>
+          </div>
+        </div>
+        <div id="glide-anchor" class="orow">
+          <div class="oico"><svg viewBox="0 0 24 24"><path d="M4 18c6-10 10-10 16 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
+          <div class="otxt"><b>Glide pointer</b><span>Fire hover states on the way in</span></div>
+          <label class="sw"><input type="checkbox" checked disabled /><span></span></label>
+        </div>
+        <button type="button" id="test-anchor" class="ghost full">Test click once</button>
+      </div>
+    </div>
+  </body>
+</html>

@@ -27,6 +27,7 @@ const NUMBERS = [
   'maxReloads', 'stopAfterH', 'stopAfterM', 'stopAfterS', 'startDelay',
   'x', 'y', 'clickInterval', 'clickDelay', 'clickCount',
   'monitorInterval', 'alertRepeat', 'jitter', 'soundSeconds', 'interactionDelay',
+  'afterLoadScanDelay',
 ];
 const BOOLS = [
   'reloadEnabled', 'bypassCache', 'keepAwake', 'visualTimer', 'clickEnabled', 'humanMove',
@@ -36,13 +37,13 @@ const BOOLS = [
   'scrollRestore', 'ignoreInputs', 'webhookEnabled', 'alertOnFirstScan',
   'scanBeforeReload', 'instantDetection',
 ];
-const TEXTS = ['selector', 'monitorScope', 'stopAt', 'soundUrl'];
+const TEXTS = ['selector', 'monitorScope', 'stopAt', 'soundUrl', 'xhrSelector'];
 
 /** Segmented controls, keyed by their data-group. */
 const SEG_KEYS = [
   'intervalMode', 'stopMode', 'clickMode', 'clickTrigger',
   'monitorMode', 'matchType', 'matchSource', 'onDetect', 'timerPosition',
-  'soundLength', 'urlMode', 'interactionAction', 'clickMatchTarget',
+  'soundLength', 'urlMode', 'interactionAction', 'clickMatchTarget', 'matchLogic', 'reloadMode',
 ];
 
 // Looked up through t() rather than read directly, so a translation can
@@ -85,6 +86,11 @@ const MODE_NOTE = {
 const MATCH_TYPE_NOTE = {
   xpath: ['popupMatchTypeNoteXPath',
     'A leading // searches the whole document, not just the area below — that is how XPath works, not a bug.'],
+};
+
+const RELOAD_MODE_NOTE = {
+  xhr: ['popupReloadModeNoteXhr',
+    "Fetches the page and swaps fresh content in without a real navigation — keeps your scroll position and any debugger-based clicking attached, but a chart or view a page's own script draws will not redraw."],
 };
 
 /** Resolves one of the lookup tables above through t(), defaulting to ''. */
@@ -229,6 +235,8 @@ function sync() {
   $('urlModeNote').textContent = seg.urlMode === 'original'
     ? t('popupUrlModeOriginal', 'Goes back to the URL you started on')
     : t('popupUrlModeFollow', 'Keeps reloading wherever the page ends up');
+  $('xhrSelectorRow').classList.toggle('hidden', seg.reloadMode !== 'xhr');
+  $('reloadModeNote').textContent = note(RELOAD_MODE_NOTE, seg.reloadMode);
   $('interactDelayRow').classList.toggle('hidden', seg.interactionAction !== 'restart');
   $('ignoreInputsRow').classList.toggle('hidden', seg.interactionAction === 'off');
   $('soundUrlRow').classList.toggle('hidden', $('alertTone').value !== 'url');
@@ -240,6 +248,7 @@ function sync() {
   $('kwEmpty').classList.toggle('hidden',
     keywords.length > 0 || seg.monitorMode === 'changed');
   $('kwTools').classList.toggle('hidden', keywords.length === 0);
+  $('matchLogicRow').classList.toggle('hidden', keywords.length < 2);
   $('kwBlock').classList.toggle('off', !$('monitorEnabled').checked);
 
   const cycled = $('scanBeforeReload').checked && $('reloadEnabled').checked;
@@ -496,6 +505,12 @@ async function loadTabs() {
         chevBtn.title = open ? t('popupHideSettings', 'Hide settings') : t('popupShowSettings', 'Show settings');
       });
     d.appendChild(chevBtn);
+    d.appendChild(mini('⧉', t('popupDuplicateToNewTab', 'Duplicate to a new tab'), '', async () => {
+      const r = await chrome.runtime.sendMessage({ type: 'duplicateJob', tabId: j.tabId });
+      if (!r?.ok) banner(r?.error || t('popupCouldNotDuplicate', 'Could not duplicate'));
+      loadTabs();
+      refresh();
+    }));
     d.appendChild(mini(j.paused ? '▶' : '❙❙', j.paused ? t('commonResume', 'Resume') : t('commonPause', 'Pause'), '', async () => {
       await chrome.runtime.sendMessage({ type: j.paused ? 'resume' : 'pause', tabId: j.tabId });
       loadTabs();
@@ -854,6 +869,42 @@ $('openHooks').addEventListener('click', () => {
   window.close();
 });
 
+$('manageTemplates').addEventListener('click', () => {
+  chrome.tabs.create({ url: chrome.runtime.getURL('settings.html#templates') });
+  window.close();
+});
+
+/** Populates the "Apply a saved template" select — templates live in prefs, managed in Settings. */
+async function paintTemplates() {
+  const { settings = {} } = await chrome.storage.local.get('settings');
+  const templates = settings.keywordTemplates || [];
+  const sel = $('kwTemplateSelect');
+  sel.length = 1; // keep the placeholder option, drop the rest
+  templates.forEach((tpl, i) => {
+    const opt = document.createElement('option');
+    opt.value = String(i);
+    opt.textContent = `${tpl.name || t('settingsTemplateDefault', 'Template')} (${(tpl.keywords || []).length})`;
+    sel.appendChild(opt);
+  });
+}
+
+$('kwTemplateSelect').addEventListener('change', async () => {
+  const i = $('kwTemplateSelect').value;
+  if (i === '') return;
+  const { settings = {} } = await chrome.storage.local.get('settings');
+  const tpl = (settings.keywordTemplates || [])[Number(i)];
+  $('kwTemplateSelect').value = '';
+  if (!tpl) return;
+  // Replaces the current list rather than appending — applying a template is
+  // "use this set", not "add these to whatever's already there"; Clear all
+  // already covers the append-by-hand case for anyone who wants both.
+  keywords = [...(tpl.keywords || [])];
+  seg.matchType = tpl.matchType || 'text';
+  renderKeywords();
+  sync();
+  persist();
+});
+
 /** "2 endpoints, 1 off" reads better than a number the user has to interpret. */
 async function paintHookCount() {
   const { settings = {} } = await chrome.storage.local.get('settings');
@@ -928,6 +979,7 @@ async function loadCustomTones() {
   i18nApplyDom();
   applyPrefs(got.settings || {});
   await paintHookCount();
+  await paintTemplates();
   await loadCustomTones(); // before the profile loads, so its tone can be selected
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });

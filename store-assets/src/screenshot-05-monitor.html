@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>screenshot</title>
+    <link rel="stylesheet" href="callouts.css" />
+    <style>
+      #frame { left: 740px; top: 38px; width: 500px; height: 724px; }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <div class="kicker">
+        <span class="badge">Loop 5.3.0</span>
+        <h1>Watch any page.<br/>Know the second it changes.</h1>
+        <p>Text, regex, CSS selectors or XPath — get a desktop alert, a sound
+          or a webhook the moment a match appears.</p>
+      </div>
+
+      <img id="frame" class="frame" src="popup-mock-monitor.png" alt="" />
+
+      <svg class="wires" id="wires"></svg>
+
+      <div class="callout" id="c-banner" style="left:56px; top:210px;">
+        <b>Alerts that reach you</b>
+        <span>Desktop notification, a synthesised tone, an outline on the page, or a webhook — any combination, on every match.</span>
+      </div>
+
+      <div class="callout" id="c-mode" style="left:56px; top:360px;">
+        <b>Three ways to watch</b>
+        <span>Found, Lost, or Any change — the first scan only sets a baseline, so nothing fires until something actually happens.</span>
+      </div>
+
+      <div class="callout" id="c-xpath" style="left:56px; top:512px;">
+        <b class="new">Fourth match type</b>
+        <span>XPath joins Text, Regex and Selector. A leading // searches the whole page, not just the area you're monitoring.</span>
+      </div>
+
+      <div class="callout" id="c-instant" style="left:56px; top:664px;">
+        <b class="new">Instant detection</b>
+        <span>Reacts the moment the page changes on its own, instead of waiting for the next reload.</span>
+      </div>
+    </div>
+
+    <script src="callouts.js"></script>
+    <script>
+      // Centres of the features being called out, measured once from the
+      // 500x724 popup mock (popup-mock-monitor.html) rather than queried
+      // live — see README.md for why the mock is a baked PNG.
+      // Landing a few px above each control rather than dead-centre on it —
+      // centre lands the dot and the last dashed segment straight across the
+      // control's own label text.
+      drawCallouts({
+        banner: [250, 124],
+        mode: [250, 301],
+        xpath: [412, 352],
+        instant: [448, 587],
+      }, [
+        ['c-banner', 'banner'],
+        ['c-mode', 'mode'],
+        ['c-xpath', 'xpath'],
+        ['c-instant', 'instant'],
+      ]);
+    </script>
+  </body>
+</html>

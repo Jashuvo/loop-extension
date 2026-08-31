@@ -99,6 +99,26 @@ Don't re-derive these. They cost real debugging time to establish.
 - **A navigation is not a reload.** Landing on a new page baselines the watcher
   (`baselineHere`); only a reload of the same URL re-arms it. Alerting on text
   that was already on the page you just opened is not a detection.
+- **`reloadMode: 'xhr'` never fires `chrome.tabs.onUpdated` at all** — nothing
+  actually navigates, so none of the "a fresh document arrived" machinery runs
+  on its own. It does not need most of it to anyway: the interaction watcher
+  (`window`-level listeners), the visual timer (mounted on `documentElement`),
+  and `instantDetection`'s `MutationObserver` (watching `document.body` itself,
+  not a node `body.innerHTML =` replaces) all survive an in-place swap
+  untouched, because none of them are anchored to a node the swap destroys.
+  Only the three things that generically key off "new document" — the
+  watcher's edge state, the after-load click, the after-load scan sweep — are
+  re-run explicitly, by `rearmAfterRefresh()`, called from both this path and
+  the real `onUpdated` one. Don't re-derive this by re-pushing the other three
+  "just in case": it was checked once, deliberately, and doing it anyway is
+  merely redundant rather than wrong, which makes it an easy, silent thing to
+  add back without noticing it was never needed.
+- **`xhrRefresh()` cannot make a page's own script redraw anything.**
+  `element.innerHTML = html` never executes `<script>` tags in `html` — that's
+  the browser's behaviour, not something this codebase controls — so 'xhr'
+  reload mode only ever refreshes server-rendered markup. A chart, a live
+  view, anything a page's own JS draws client-side, silently stops updating.
+  This is the actual, permanent scope of the feature, not a bug to chase.
 - **Never clear `lastCondition` before an `await`.** The scheduled scan lands in
   the gap, sees an undefined edge state and alerts. Let
   `runMonitor(baseline:true)` set it — that is the only atomic point.

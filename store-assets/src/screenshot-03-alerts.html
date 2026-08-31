@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>screenshot</title>
+    <link rel="stylesheet" href="callouts.css" />
+    <style>
+      #frame { left: 740px; top: 96px; width: 500px; height: 607px; }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <div class="kicker">
+        <span class="badge">Loop 5.3.0</span>
+        <h1>However you want<br/>to hear about it.</h1>
+        <p>A desktop notification, a synthesised tone, an outline on the
+          page, or a webhook — any combination, on every match.</p>
+      </div>
+
+      <img id="frame" class="frame" src="popup-mock-alerts.png" alt="" />
+
+      <svg class="wires" id="wires"></svg>
+
+      <div class="callout" id="c-notify" style="left:56px; top:180px;">
+        <b>Click to jump straight there</b>
+        <span>Clicking the notification focuses the tab and re-shows exactly where the match was found.</span>
+      </div>
+
+      <div class="callout" id="c-highlight" style="left:56px; top:332px;">
+        <b>Ring the match</b>
+        <span>Outlines the exact element for eight seconds — its own overlay, so a page re-render can't erase it.</span>
+      </div>
+
+      <div class="callout" id="c-length" style="left:56px; top:484px;">
+        <b>Once, for N seconds, or until dismissed</b>
+        <span>A tone that keeps playing until you actually acknowledge it, for the alerts you can't afford to miss.</span>
+      </div>
+
+      <div class="callout" id="c-webhook" style="left:56px; top:636px;">
+        <b>Webhooks</b>
+        <span>POST to any endpoint you configure — your chat app, your own server, an automation tool. Metadata only, never page contents.</span>
+      </div>
+    </div>
+
+    <script src="callouts.js"></script>
+    <script>
+      drawCallouts({
+        notify: [250, 202],
+        highlight: [250, 451],
+        length: [271, 389],
+        webhook: [250, 520],
+      }, [
+        ['c-notify', 'notify'],
+        ['c-highlight', 'highlight'],
+        ['c-length', 'length'],
+        ['c-webhook', 'webhook'],
+      ]);
+    </script>
+  </body>
+</html>

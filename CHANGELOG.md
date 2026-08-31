@@ -3,6 +3,65 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 5.3.0
+
+Added
+- **XHR-style partial refresh.** `reloadMode: 'xhr'` fetches the page's own
+  URL and swaps fresh markup into the live document in place, instead of a
+  real navigation — faster, keeps your scroll position, and click automation
+  never needs to reattach. Swaps the whole `<body>`, or one CSS selector's
+  worth if you name one. Only redraws server-rendered content: a `<script>`
+  tag never runs when it arrives via `innerHTML`, so a chart or a view a
+  page draws with its own JavaScript won't update under this mode — that's
+  the actual, permanent scope of the technique, the same limitation any
+  tool built this way has.
+- **"Keep them open"** (Settings → Autostart) — reopens a wildcard-free
+  Autostart URL any time nothing currently matches it, checked on the same
+  one-minute sweep Rules already use. "Refresh on browser restart" only ever
+  reopened a closed tab once, at launch; this does it continuously, so a tab
+  closed mid-session (or one that was never opened at all) comes back and
+  starts refreshing without you visiting it yourself. Pressing Stop is still
+  respected until you actually close the tab, exactly as it is for Rules.
+- **Clicking a match notification now jumps to the match, not just the
+  tab.** It re-locates and re-highlights the same keyword, reusing
+  `highlightMatch()` — by the time a `requireInteraction` notification
+  actually gets clicked, the original highlight has very possibly already
+  faded or been wiped by a reload.
+- **Multi-keyword match logic.** `matchLogic: 'any' | 'all'` — Found now
+  needs every keyword present, not just one, when set to "All of these";
+  Lost fires the moment even one goes missing rather than waiting for all of
+  them to. Only shown once a job has two or more keywords; the default,
+  `'any'`, reproduces the exact pre-5.3 behaviour for every existing profile.
+- **Duplicate a running job to a new tab** from the Tabs panel — opens the
+  same URL in a background tab, waits for it to finish loading, and starts
+  the exact same config there.
+- **A configurable delay before the after-load scan.** `afterLoadScanDelay`
+  shifts the whole post-reload scan sweep later by N seconds, for a page
+  whose real content only shows up well after it reports "complete" — every
+  sweep before that point was scanning an empty shell.
+- **Keyword templates.** Named, reusable keyword sets managed in Settings →
+  Page monitor, distinct from a site's own saved keywords — apply one from
+  any site's Watch panel instead of retyping the same list.
+
+Fixed
+- **A notification-creation failure was silently discarded.** `fireAlert`
+  read `chrome.runtime.lastError` only to suppress Chrome's own "unchecked"
+  console warning; a real failure (not the OS blocking the notification,
+  which no extension can detect) now surfaces the same way a click, sound or
+  webhook failure already did.
+- **All five store screenshots** replaced with one consistent style — a
+  heading, the real UI at native size, and dashed-line callouts naming
+  specific features — and `04` now shows Click automation (real,
+  `chrome.debugger`-trusted mouse input) instead of a second Monitor shot;
+  Click had no screenshot at all despite being in the product name.
+- **An Autostart URL written the encouraged, documented way — no scheme,
+  e.g. `example.com/queue` — could never actually be reopened**, by "Refresh
+  on browser restart" or the new "Keep them open" alike.
+  `chrome.tabs.create({url})` needs a real scheme; the check that decided a
+  pattern was concrete enough to open silently required one already be
+  there, so the one format the Settings page itself shows as the example
+  was exactly the format this never worked for.
+
 ## 5.2.0
 
 Added

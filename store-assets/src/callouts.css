@@ -1,0 +1,56 @@
+/* Shared by every screenshot-NN-*.html composition canvas. Just the two
+   faces are pulled from popup.css's @font-face rules directly (not a
+   <link>) — see README.md for why linking the real stylesheet into a page
+   that isn't the popup shell is exactly the bug that cost an hour here. */
+@font-face {
+  font-family: 'Manrope';
+  src: url('../../fonts/Manrope.ttf') format('truetype');
+  font-weight: 200 800;
+}
+@font-face {
+  font-family: 'Chakra Petch';
+  src: url('../../fonts/ChakraPetch-Bold.ttf') format('truetype');
+  font-weight: 700;
+}
+
+html, body {
+  width: 1280px; height: 800px; margin: 0; overflow: hidden;
+  font-family: 'Manrope', system-ui, sans-serif;
+  background:
+    radial-gradient(1100px 700px at 82% 15%, rgba(250,150,110,0.16), transparent 60%),
+    radial-gradient(900px 600px at 10% 90%, rgba(190,110,90,0.14), transparent 55%),
+    linear-gradient(160deg, #16160f 0%, #201f14 55%, #171712 100%);
+}
+.stage { position: relative; width: 1280px; height: 800px; }
+
+.kicker { position: absolute; left: 56px; top: 52px; width: 360px; }
+.kicker .badge {
+  display: inline-block; font: 700 12px/1 'Manrope', sans-serif; letter-spacing: .06em;
+  color: #16160f; background: #fa966e; padding: 6px 12px; border-radius: 999px;
+  text-transform: uppercase; margin-bottom: 14px;
+}
+.kicker h1 { font: 700 34px/1.15 'Manrope', sans-serif; color: #fae6d2; margin: 0 0 10px; }
+.kicker p { font: 500 15px/1.5 'Manrope', sans-serif; color: rgba(250,230,210,0.65); margin: 0; }
+
+.frame {
+  position: absolute; border-radius: 20px; display: block;
+  box-shadow: 0 30px 70px rgba(0,0,0,0.55), 0 0 0 1px rgba(250,230,210,0.08);
+}
+
+svg.wires { position: absolute; inset: 0; width: 1280px; height: 800px; pointer-events: none; }
+.wire { fill: none; stroke: #fa966e; stroke-width: 2; stroke-dasharray: 5 5; opacity: .85; }
+.dot { fill: #fa966e; }
+.dot-ring { fill: none; stroke: #fa966e; stroke-width: 2; opacity: .6; }
+
+.callout {
+  position: absolute; width: 320px; background: #12120d; color: #fae6d2;
+  border-radius: 16px; padding: 16px 18px; box-shadow: 0 14px 30px rgba(0,0,0,0.5);
+  border: 1px solid rgba(250,230,210,0.08);
+}
+.callout b { display: block; font: 700 14.5px/1.35 'Manrope', sans-serif; margin-bottom: 4px; color: #fff; }
+.callout b.new::before {
+  content: 'NEW'; display: inline-block; font: 800 10px/1 'Manrope', sans-serif; letter-spacing: .04em;
+  color: #16160f; background: #fa966e; padding: 3px 6px; border-radius: 6px; margin-right: 7px;
+  vertical-align: 2px;
+}
+.callout span { display: block; font: 500 13px/1.45 'Manrope', sans-serif; color: rgba(250,230,210,0.68); }

@@ -1,17 +1,18 @@
 # Loop vs Auto Refresh Plus — feature comparison
 
-Every feature documented at <https://autorefresh.io/docs>, checked against Loop
-5.2.0. Marked **present**, **partial** (works but not the whole feature), or
+Every feature documented at <https://autorefresh.io/docs> and
+<https://autorefresh.io/script-marketplace>, checked against Loop 5.3.0.
+Marked **present**, **partial** (works but not the whole feature), or
 **missing**.
 
 Nothing here is copied from ARP. This is a comparison of what each does, to
 decide what is worth building.
 
-**Score: 30 present, 4 partial, 7 missing.**
+**Score: 32 present, 4 partial, 8 missing.**
 
 ---
 
-## Refresh Controls — 8 present, 1 partial
+## Refresh Controls — 7 present, 1 partial
 
 | Feature | Loop | Notes |
 | --- | --- | --- |
@@ -24,31 +25,33 @@ decide what is worth building.
 | Refresh count limit | present | |
 | Stop on user interaction | present | Nothing / pause / stop / restart, with a quiet period and an ignore-typing option |
 
-## URL & Tab Automation — 5 present, 1 missing
+## URL & Tab Automation — 7 present
 
 | Feature | Loop | Notes |
 | --- | --- | --- |
 | Auto start URLs | present | Plus a per-decision log explaining why it did or did not fire |
 | Active tabs list | present | The Tabs panel lists every running job with counts, pause/stop, and now time to its next reload |
-| Refresh predefined URL | **missing** | Refreshing a specific URL regardless of which page you are on |
+| Refresh predefined URL | present | "Keep them open" (Settings → Autostart) reopens a wildcard-free Autostart URL any time nothing matches it — checked every minute, not just at browser restart — so it refreshes without you ever visiting that tab yourself. |
 | URL changes & redirection | present | Follow the redirect, or return to the original URL |
 | Captcha detection | present | |
 | Error page detection | present | |
 | Prevent system sleep | present | `keepAwake`, per job, via the `power` permission — shipped in 5.1.6 |
 
-## Page Monitor — 7 present, 1 partial, 1 missing
+## Page Monitor — 8 present, 1 partial, 2 missing
 
 | Feature | Loop | Notes |
 | --- | --- | --- |
-| Refresh types (full vs XHR) | **missing** | Loop always does a full reload. XHR refresh updates part of a page without reloading it. |
+| Refresh types (full vs XHR) | present | `reloadMode: 'xhr'` fetches the page's own URL and swaps fresh markup into the live DOM — the whole page, or one CSS selector's worth — without a real navigation. Only redraws server-rendered content; a page's own script-drawn regions don't update, since `innerHTML` never executes `<script>` tags. |
 | Monitoring modes | present | Found / lost / any change |
 | Change detection method | present | All text, only visible text, or raw HTML |
-| Predefined target keyword | **partial** | Keywords are saved per site, but there is no global default keyword list for a new site |
-| Keyword templates | **missing** | Named, reusable keyword sets — folded into the line above; still not built |
+| Predefined target keyword | **partial** | Keywords are saved per site, and named templates (below) can be applied to any of them — but there is still no *global default* keyword list that auto-seeds every new site the way `defaultInterval` etc. do. |
+| Keyword templates | present | Named, reusable keyword sets, managed in Settings → Page monitor and applied from any site's Watch panel — distinct from a site's own saved keywords, and from the per-site profile a new site is seeded from. |
 | Supported expressions | present | Text, regex, CSS selectors, and now XPath |
+| Ready-made expression library | **missing** | ARP ships starter patterns you pick and fill in (`Element by ID`, `URL Pattern`, `Sale Detection`, `Email Address`, `Product Availability`, `Price Change`). Loop's keyword templates only save *your own* sets — there's no built-in starter library for someone who has never written a regex or XPath. Static content, cheap to add. |
+| AI expression generator | **missing** | ARP has a chat box that turns "alert me when the price drops under $30" into a regex/XPath. Separate from, and smaller than, general custom-script execution — no `userScripts` permission needed, since it only ever produces a match expression, never runs code. Would need a hosted model call, which is the real blocker: an API key living in the extension, or a backend to proxy it. |
 | Continue refreshing on detection | present | |
 | **Real-time detection** | present | `instantDetection` (experimental): a `MutationObserver` reports a scan opportunity as soon as the page changes on its own, without waiting for the next reload. Deliberately not the same mechanism as ARP's, or as the `monitorInterval` polling this codebase already tried and reverted once (see CLAUDE.md) — mutations inside a suppression window after a click/keydown/wheel/input are dropped, and mutations under Loop's own overlays are ignored outright, specifically so it cannot reintroduce "fires on the user's own click." The cycle-based scan stays the default and the safety net either way. |
-| Run detection after load | **partial** | Loop scans after every load, but there is no configurable "wait for content" delay before it does |
+| Run detection after load | present | `afterLoadScanDelay` shifts the whole post-reload sweep later by N configurable seconds, for a page whose real content only shows up well after it reports "complete." |
 
 ## Advanced Monitoring — 4 present
 
@@ -68,14 +71,18 @@ decide what is worth building.
 | Webhook integration | present | Named endpoints, service auto-detected, individually switchable |
 | Window focus on detection | present | |
 
-## Automation Tools — 1 present, 1 missing
+## Automation Tools — 1 present, 1 partial, 4 missing
 
 | Feature | Loop | Notes |
 | --- | --- | --- |
 | Custom scripts / AI automation | **missing** | Running arbitrary JavaScript during refresh. Note this would need a `userScripts` permission and draws heavy review scrutiny. |
+| Script marketplace | **missing** | A library of pre-built community scripts (LinkedIn auto-apply, price trackers, auto-fill, popup closers — ARP lists ~9). Downstream of custom-script execution above; there is nothing to browse or install until that exists. |
 | Hotkeys | present | Three commands, rebindable via Chrome |
+| Auto click targets (multiple) | **partial** | Loop's click automation is one target per job (coordinates or selector), firing on a timer or after load. ARP configures *several* elements to click in sequence during one refresh/detection cycle. Loop's single-target click plus `clickMatchTarget` covers the common case, not the sequence. |
+| Cookie automation | **missing** | Setting/clearing/reading cookies before or after a refresh. No code touches cookies today; would need the `cookies` permission. |
+| Run macro after detection | **missing** | Replaying a recorded sequence of actions (not just one click) when a watch fires. Loop's `onDetect` can click one target and stop the job — no recording, no sequence, no replay. |
 
-## Account & Sync — 2 present, 1 partial, 2 missing
+## Account & Sync — 2 present, 1 partial, 1 missing
 
 | Feature | Loop | Notes |
 | --- | --- | --- |
@@ -88,21 +95,45 @@ decide what is worth building.
 
 ## What is worth building next
 
-1. **Refresh a predefined URL regardless of the current tab.** The one clear
-   gap left in URL & Tab Automation.
-2. **Keyword templates.** Named, reusable keyword sets shared across sites,
-   distinct from a per-site global default list.
-3. **A "wait for content" delay before the after-load scan**, configurable
-   rather than the fixed `AFTER_LOAD_SWEEP` schedule.
-4. **XHR-style partial refresh.** The biggest remaining behavioural gap —
-   Loop's reload is always a full navigation.
+Every item this file previously listed here has shipped as of 5.3.0:
+refresh-a-predefined-URL ("Keep them open"), keyword templates, a
+configurable after-load scan delay, and XHR-style partial refresh
+(`reloadMode: 'xhr'`). Re-checked against the full ARP docs page again for
+this pass (not just the earlier summary), in rough order of cost:
+
+1. **A ready-made expression library.** Static content — a handful of
+   pre-filled regex/CSS/XPath patterns (price, stock, sale text) a user can
+   pick from before they've written their own. No new permission, no
+   backend, purely a Settings → Page monitor UI addition alongside keyword
+   templates.
+2. **A true global default keyword list** that seeds every new site's Watch
+   panel automatically, the way `defaultInterval`/`defaultMatchType` etc.
+   already do — narrower than it sounds, since keyword templates (5.3.0)
+   already cover the "reuse a saved set" half of this row.
+3. **Multiple, sequenced auto-click targets.** The single-target case (the
+   large majority of real usage) is already covered; this is "click A, then
+   B, then C" in one job. No new permission — it's an extension of the
+   existing `chrome.debugger` click path, just a list instead of one point.
+4. **Cookie automation.** Read/set/clear cookies around a refresh. Needs the
+   `cookies` permission, which is far less scrutinised than `debugger` or
+   `userScripts` — low review risk relative to the rest of this list.
 
 ### Deliberately not recommended
 
 - **Email alerts** and **device management** need a server, an account system
   and a privacy policy covering stored addresses. That is a product decision,
   not a feature.
-- **Custom script execution** needs the `userScripts` permission. It is the
-  single most scrutinised permission in Web Store review, and combined with the
-  `debugger` permission Loop already requests, it would put the listing at real
-  risk of rejection.
+- **Custom script execution**, and the **script marketplace** built on top of
+  it, need the `userScripts` permission. It is the single most scrutinised
+  permission in Web Store review, and combined with the `debugger` permission
+  Loop already requests, it would put the listing at real risk of rejection.
+  A marketplace additionally implies hosting and vetting other people's
+  scripts — a moderation and liability surface, not just a permission.
+- **Run macro after detection** is custom-script execution's sibling: a
+  recorded action *sequence* is materially the same "replay arbitrary
+  automation" surface as a script, just captured by clicking instead of
+  typing. It inherits the same objection.
+- **AI expression/script generation** needs a hosted model call — either an
+  API key shipped in client-side code (extractable by anyone who unpacks the
+  `.crx`) or a backend Loop would have to run and pay for. Neither fits a
+  no-account, no-analytics extension with no server component today.

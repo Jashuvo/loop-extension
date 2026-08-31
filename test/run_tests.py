@@ -399,12 +399,14 @@ if check(pop is not None, "popup opened for measurement"):
     # aligned with that switch's label rather than the card edge.
     pop.evaluate("document.querySelector('.tab[data-panel=\"interval\"]').click()")
     time.sleep(0.4)
-    check(pop.evaluate("document.querySelector('.ostack').contains("
-                       "document.getElementById('visualTimer'))"
-                       " && document.querySelector('.ostack').contains("
-                       "document.querySelector('.posgrid'))"),
+    # Anchored from the switch itself, not a bare `.ostack`/`.osub`
+    # querySelector — the Interval panel gained a second `.ostack` (Refresh
+    # type) earlier in the same panel in 5.3.0, and a first-match query
+    # started finding that one instead of the visual timer's.
+    check(pop.evaluate("document.getElementById('visualTimer').closest('.ostack')"
+                       ".contains(document.querySelector('.posgrid'))"),
           "the position picker shares one card with its switch")
-    check(pop.evaluate("document.querySelector('.osub').classList.contains('off')"),
+    check(pop.evaluate("document.querySelector('[data-for=\"visualTimer\"]').classList.contains('off')"),
           "and is greyed out while the timer is off")
     pop.evaluate("(()=>{const c=document.getElementById('visualTimer');"
                  "c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}))})()")
@@ -2807,6 +2809,84 @@ sw.evaluate("chrome.storage.local.remove('settings')")
 time.sleep(0.4)
 check(not worker_errors(), "settings layer raises no errors")
 
+suite("35b. keep them open")
+# A distinct path, not SITE itself — SITE is the harness's own shared `page`
+# tab, open for the entire run, so querying/closing tabs against SITE here
+# would find and could destroy that tab instead of one this test made.
+KEEPOPEN_PATH = "/__keepopen"
+KEEPOPEN_URL = f"http://127.0.0.1:{HTTP_PORT}{KEEPOPEN_PATH}"
+KEEPOPEN_QUERY = {"url": f"{KEEPOPEN_URL}*"}
+
+def keepopen_tabs():
+    return json.loads(sw.evaluate(
+        f"chrome.tabs.query({json.dumps(KEEPOPEN_QUERY)})"
+        ".then(t=>JSON.stringify(t.map(x=>x.id)))"))
+
+# A wildcard-free Autostart URL with keepAutoStartOpen on: sweepAutoStart()
+# (the same one-minute tick Rules already use, called directly rather than
+# waiting a real minute out) must open a background tab for it when nothing
+# currently matches — without keepAutoStartOpen, or with a wildcard pattern,
+# it must not.
+sw.evaluate("chrome.storage.local.set({settings:{refreshOnUrlOpen:true,"
+            f"keepAutoStartOpen:false,autoStartUrls:['{KEEPOPEN_URL}']}}}})")
+time.sleep(0.5)
+before = keepopen_tabs()
+check(before == [], f"nothing matching the test URL is open yet ({before})")
+sw.evaluate("sweepAutoStart()")
+time.sleep(1)
+still_none = keepopen_tabs()
+check(still_none == [], f"switched off, the sweep opens nothing ({still_none})")
+
+sw.evaluate("chrome.storage.local.set({settings:{refreshOnUrlOpen:true,"
+            f"keepAutoStartOpen:true,autoStartUrls:['{KEEPOPEN_URL}']}}}})")
+time.sleep(0.5)
+sw.evaluate("sweepAutoStart()")
+time.sleep(2.5)
+opened = keepopen_tabs()
+check(len(opened) == 1, f"switched on, the sweep opens exactly one tab for it ({opened})")
+if opened:
+    st = job_status(opened[0])
+    check(st["running"] is True, "and a job starts on it, same as any other Autostart URL")
+    check(st.get("auto") is True, "flagged as automatic")
+
+    sw.evaluate("sweepAutoStart()")
+    time.sleep(1)
+    again = keepopen_tabs()
+    check(again == opened, f"a second sweep does not open a duplicate ({again} vs {opened})")
+
+    sw.evaluate(f"chrome.tabs.remove({opened[0]})")
+    time.sleep(0.4)
+    sw.evaluate("sweepAutoStart()")
+    time.sleep(2.5)
+    reopened = keepopen_tabs()
+    check(len(reopened) == 1, f"closing it, the next sweep reopens it ({reopened})")
+    for tid in reopened:
+        sw.evaluate(f"chrome.tabs.remove({tid})")
+
+sw.evaluate("chrome.storage.local.set({settings:{refreshOnUrlOpen:true,"
+            f"keepAutoStartOpen:true,autoStartUrls:['{KEEPOPEN_URL}/*']}}}})")
+time.sleep(0.5)
+sw.evaluate("sweepAutoStart()")
+time.sleep(1)
+wildcard = keepopen_tabs()
+check(wildcard == [], f"a wildcard pattern has no single page to open, so nothing opens ({wildcard})")
+
+sw.evaluate("chrome.storage.local.remove('settings')")
+time.sleep(0.4)
+check(not worker_errors(), "keep-them-open raises no errors")
+
+# The documented, encouraged Autostart format has no scheme at all
+# (example.com/queue) — a real navigation needs one, so this defaults to
+# https rather than silently refusing to open anything. Checked directly
+# rather than through a live navigation: there's no HTTPS fixture to point
+# it at here, and this is really a check of the function's own logic.
+check(sw.evaluate("concreteAutoStartUrl('example.com/queue')") == "https://example.com/queue",
+      "a schemeless Autostart entry defaults to https when it's time to open one")
+check(sw.evaluate("concreteAutoStartUrl('http://example.com/queue')") == "http://example.com/queue",
+      "an explicit scheme is left alone")
+check(sw.evaluate("concreteAutoStartUrl('example.com/queue/*')") is None,
+      "a wildcard still has no single page to open")
+
 
 # --------------------------------------------- 36. custom alert sounds
 
@@ -2886,8 +2966,13 @@ ids = json.loads(sw.evaluate(
 check(len(ids) == 1, f"exactly one notification raised ({len(ids)})")
 check(sw.evaluate("notifTabs.size") >= 1, "notification is mapped back to its tab")
 if ids:
-    mapped = sw.evaluate(f"notifTabs.get('{ids[0]}')")
-    check(mapped == tab_id, f"mapped to the right tab ({mapped} vs {tab_id})")
+    # notifTabs holds a record ({tabId, keyword, matchType, scope,
+    # caseSensitive}), not a bare tabId — clicking the notification needs
+    # the match details too, to re-locate and re-highlight the keyword
+    # rather than just switching tabs.
+    mapped = json.loads(sw.evaluate(f"JSON.stringify(notifTabs.get('{ids[0]}'))"))
+    check(mapped.get("tabId") == tab_id, f"mapped to the right tab ({mapped} vs {tab_id})")
+    check(mapped.get("keyword") == "ESCALATED", f"and carries the matched keyword ({mapped})")
 
 st = job_status()
 check("ESCALATED" in str(st.get("last", {}).get("lastMatch")),
@@ -3308,6 +3393,59 @@ time.sleep(1.3)
 repage()
 check(job_status()["reloads"] == 2,
       f"every reload after the first uses the normal interval, not startDelay again ({job_status()['reloads']})")
+stop()
+reset_page()
+
+suite("47b. XHR-style partial refresh")
+reset_page()
+page.evaluate("document.getElementById('status').textContent = 'MUTATED-MARKER'")
+loads_before = page.evaluate("+sessionStorage.loads || 0")
+hits_before = http_json("/__state")["hits"]
+start({"reloadEnabled": True, "reloadInterval": 1, "jitter": 0, "reloadMode": "xhr",
+       # bypassCache matters here for the test itself, not just the feature:
+       # the fixture serves max-age=600, so a plain fetch() can be answered
+       # straight from Chrome's HTTP cache without ever reaching the server —
+       # the swap still works from a cached body, so this alone would falsely
+       # look like the network fetch never happened.
+       "bypassCache": True,
+       "clickEnabled": False, "monitorEnabled": False})
+time.sleep(1.6)
+st = job_status()
+check(st["reloads"] >= 1, f"an xhr-mode reload counts the same as any other ({st['reloads']})")
+status_text = page.evaluate("document.getElementById('status').textContent")
+check(status_text == "idle", f"fresh content actually replaced the mutated marker ({status_text!r})")
+loads_after = page.evaluate("+sessionStorage.loads || 0")
+check(loads_after == loads_before,
+      f"no real navigation happened — the page's own load counter did not move ({loads_before} -> {loads_after})")
+hits_after = http_json("/__state")["hits"]
+check(hits_after > hits_before, f"but a real network fetch did happen ({hits_before} -> {hits_after})")
+stop()
+reset_page()
+
+# Scoped to one selector: only that region should actually change.
+page.evaluate("document.getElementById('status').textContent = 'MUTATED-AGAIN';"
+              "document.getElementById('outside').textContent = 'OUTSIDE-MUTATED';")
+start({"reloadEnabled": True, "reloadInterval": 1, "jitter": 0, "reloadMode": "xhr",
+       "xhrSelector": "#area", "clickEnabled": False, "monitorEnabled": False})
+time.sleep(1.6)
+check(job_status()["reloads"] >= 1, "a selector-scoped xhr reload still counts")
+check(page.evaluate("document.getElementById('status').textContent") == "idle",
+      "the selector's own content is refreshed")
+check(page.evaluate("document.getElementById('outside').textContent") == "OUTSIDE-MUTATED",
+      "content outside the selector is left alone")
+stop()
+reset_page()
+
+# A selector that matches nothing on the live page is a clean, reported
+# failure — the job keeps running and tries again next cycle, same as any
+# other transient reload/monitor/webhook failure in this codebase.
+start({"reloadEnabled": True, "reloadInterval": 1, "jitter": 0, "reloadMode": "xhr",
+       "xhrSelector": "#does-not-exist-anywhere", "clickEnabled": False, "monitorEnabled": False})
+time.sleep(1.6)
+st = job_status()
+check(st["running"] is True, "a bad selector does not stop the job")
+check(st["reloads"] == 0, f"and does not count as a reload ({st['reloads']})")
+check(bool(st.get("lastError")), f"the failure is surfaced ({st.get('lastError')})")
 stop()
 reset_page()
 

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>mockup</title>
+    <link rel="stylesheet" href="../../popup.css" />
+    <style>
+      html, body { max-height: none !important; overflow: visible !important; }
+      body { width: 500px; }
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      .scroll { flex: none !important; overflow: visible !important; height: auto !important; min-height: 0 !important; }
+    </style>
+  </head>
+  <body>
+    <header class="hdr">
+      <div class="brand">
+        <div class="mark">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+            <path d="M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <div class="btxt">
+          <div class="bname">Loop <span class="ver">5.3.0</span></div>
+          <div class="host">status.example.com</div>
+        </div>
+      </div>
+      <div class="hbtns">
+        <button type="button" class="cta running">
+          <svg viewBox="0 0 24 24" class="ctaico play" aria-hidden="true"><path d="M7 4l12 8-12 8z" fill="currentColor" /></svg>
+          <svg viewBox="0 0 24 24" class="ctaico stop" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" /></svg>
+          <span>Stop</span>
+        </button>
+        <button type="button" class="iconbtn" title="Silence alerts">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M10.3 21a2 2 0 0 0 3.4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+        </button>
+        <button type="button" class="iconbtn" title="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2" /><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" /></svg>
+        </button>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button type="button" class="tab"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg><span>Interval</span></button>
+      <button type="button" class="tab"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12M6 22h12M8 2v4l4 4 4-4V2M8 22v-4l4-4 4 4v4"/></svg><span>Timer</span></button>
+      <button type="button" class="tab"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M8 6V4h13v12h-2"/></svg><span>Tabs</span></button>
+      <button type="button" class="tab on"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></svg><span>Monitor</span></button>
+    </nav>
+
+    <div class="scroll">
+      <div class="banner good">Matched "All systems operational" — just now</div>
+
+      <div id="alertgrp-anchor" class="grp open">
+        <svg viewBox="0 0 24 24" class="gico"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+        <span>Alert settings</span>
+        <svg viewBox="0 0 24 24" class="chev"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="accbody open">
+        <div id="notify-anchor" class="orow">
+          <div class="oico"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10.3 21a2 2 0 0 0 3.4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
+          <div class="otxt"><b>Desktop notification</b><span>Click it to jump to the tab</span></div>
+          <label class="sw"><input type="checkbox" checked disabled /><span></span></label>
+        </div>
+        <div class="ostack">
+          <div id="sound-anchor" class="orow">
+            <div class="oico"><svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM16 9a4 4 0 0 1 0 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
+            <div class="otxt"><b>Sound</b><span>Play a tone on a match</span></div>
+            <label class="sw"><input type="checkbox" checked disabled /><span></span></label>
+          </div>
+          <div class="osub col">
+            <div class="row">
+              <select disabled><option>Chime</option></select>
+              <input type="text" class="num sm" value="3" readonly />
+              <span class="unit">×</span>
+              <button type="button" class="ghost">Play</button>
+            </div>
+            <div id="length-anchor" class="seg" data-group="soundLength">
+              <button type="button" class="segb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg><span>Once</span></button>
+              <button type="button" class="segb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4M9 2h6"/></svg><span>For</span></button>
+              <button type="button" class="segb on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg><span>Until dismissed</span></button>
+            </div>
+          </div>
+        </div>
+        <div id="highlight-anchor" class="orow">
+          <div class="oico"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 3"/></svg></div>
+          <div class="otxt"><b>Outline the match</b><span>Ring the element for 8s</span></div>
+          <label class="sw"><input type="checkbox" checked disabled /><span></span></label>
+        </div>
+        <div id="webhook-anchor" class="orow">
+          <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></div>
+          <div class="otxt"><b>Send webhook alerts</b><span>POST to the endpoints set up in Settings</span></div>
+          <button type="button" class="pill link">Webhooks</button>
+          <label class="sw"><input type="checkbox" checked disabled /><span></span></label>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

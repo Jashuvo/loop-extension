@@ -629,20 +629,22 @@ a.ghost {
   color: var(--bg);
 }
 
-/* Arriving from the popup's Webhooks shortcut: ring the block briefly so the
-   thing you were sent to look at is obvious without a page of reading. */
-#hookBlock {
+/* Arriving from a popup deep link (Webhooks, keyword templates): ring the
+   block briefly so the thing you were sent to look at is obvious without a
+   page of reading. Shared by id, not scoped to #hookBlock alone, so a new
+   deep-link target (see DEEP_LINKS in settings.js) only needs this class. */
+#hookBlock, #templateBlock {
   border-radius: 18px;
   transition: box-shadow 0.3s, background 0.3s;
 }
 
-#hookBlock.flash {
+#hookBlock.flash, #templateBlock.flash {
   box-shadow: 0 0 0 2px var(--accent), 0 0 0 8px var(--accent-wash);
   background: var(--accent-wash);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #hookBlock { transition: none; }
+  #hookBlock, #templateBlock { transition: none; }
 }
 
 /* A reason autostart declined, rather than a count. */
