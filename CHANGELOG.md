@@ -3,6 +3,35 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 5.3.1
+
+Fixed
+- **Explicit English option in the Language picker.** "Match browser" was
+  the only way to get English, so a browser set to any other language had
+  no way to ask for it back. `i18nResolveLang()` already treated an
+  unrecognised value as English — the `<option value="en">` was simply
+  missing from both selects.
+- **Number fields no longer jump on scroll wheel.** Chrome nudges a
+  focused/hovered `<input type="number">` on wheel scroll; a `wheel`
+  listener in popup.js and settings.js now blocks it everywhere at once.
+  Native spinner arrows are also suppressed in the shared base rule instead
+  of only on the hero interval numeral.
+- **Random range inputs no longer bunch to one side.** Min/max now split the
+  card width evenly, matching the pattern Custom duration's h/m/s already
+  used.
+- **Keyword input no longer touches "No keywords yet."** The empty state
+  had no margin of its own — it borrowed `.kwchips`'s margin, which zeroes
+  out precisely when the empty state is showing.
+- **Language dropdown in the popup header menu no longer truncates.** A
+  bare `<select>` sizes to its widest *option* regardless of what's
+  selected — wider than the whole label column had room for. Scoped to the
+  popup menu only; settings.html reuses the same id in its own wider row.
+- **Settings-page 2-up segmented controls (Any/All of these, Found/Lost/Any
+  change, etc.) no longer leave dead space after the selected option.** A
+  rule meant to size buttons to their label's content was catching the
+  fixed-width `.wide2` variant too, so its buttons stopped filling the
+  track evenly.
+
 ## 5.3.0
 
 Added

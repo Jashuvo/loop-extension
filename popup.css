@@ -130,6 +130,22 @@ select {
   min-width: 0;
 }
 
+/* Was only ever applied to `.heronum`, so every other number field in both
+   pages (jitter, coordinates, click count, the whole Settings sidebar of
+   numeric fields) still showed Chrome's native up/down spinner — a control
+   nobody uses since every one of these already has its own +/- or is a plain
+   typed value. As a base rule it now covers all of them, not just the hero. */
+input[type='number'] {
+  -moz-appearance: textfield;
+  font-variant-numeric: tabular-nums;
+}
+
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
 input:focus,
 select:focus,
 textarea:focus {
@@ -341,7 +357,7 @@ textarea:focus {
   top: calc(100% + 8px);
   right: 0;
   z-index: 20;
-  width: 268px;
+  width: 280px;
   padding: 6px;
   border-radius: 16px;
   background: var(--elev);
@@ -398,6 +414,27 @@ button.mitem:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Every other control in this menu (`.sw`, `.mseg`) is pinned to a fixed
+   flex-basis so the label above can't take its room. A bare `select` sizes
+   itself to its *widest option* regardless — "Português (Brasil)", not
+   whatever is actually selected — which alone is wider than this whole
+   menu's label column, so the base reset's `min-width: 0` let it crush
+   "Language" down to a sliver instead. Pinning the select's own width the
+   same way its siblings are pinned only moves the fight: 268px never had
+   room for both "Language" in full and "Match browser" in full at once, no
+   matter how the two are split. The row isn't underbuilt, the menu is —
+   widened below, alongside this.
+   Scoped to `#menu` on purpose: settings.html reuses this same `id` on its
+   own Language row, inside `.narrowrow`'s own fixed 220px — an unscoped rule
+   here would shrink that select to 148px too and leave 72px of dead space
+   next to it. */
+#menu #uiLanguage {
+  flex: 0 0 148px;
+  width: 148px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .mico {
@@ -786,20 +823,12 @@ input.heronum {
   text-align: center;
   font: 700 72px/1.08 'Chakra Petch', 'Manrope', monospace;
   letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
   padding: 6px 4px 8px;
-  -moz-appearance: textfield;
   transition: box-shadow 0.16s;
 }
 
 input.heronum:hover {
   box-shadow: inset 0 0 0 1.5px var(--sheen);
-}
-
-input.heronum::-webkit-outer-spin-button,
-input.heronum::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
 }
 
 input.heronum:focus {
@@ -1337,6 +1366,15 @@ input.num.tm {
   width: 116px;
 }
 
+/* Min/max share a row with "to" and "sec", so `.num`'s fixed 96px left them
+   bunched at the card's left edge with the rest of the width empty — the same
+   edge-to-edge split `.hms` already uses for h/m/s below. */
+.rangerow input.num {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
 .wide {
   flex: 1;
   width: 100%;
@@ -1781,6 +1819,9 @@ button.pill.link:hover {
   margin-left: 3px;
 }
 
+/* Sits right under the add-keyword row. Its own top margin, not `.kwchips`'s
+   — `.kwchips:empty` collapses to 0 margin precisely when this is visible
+   (no keywords yet), which otherwise left the input row touching this box. */
 .empty {
   border: 1px dashed var(--recessed);
   border-radius: 12px;
@@ -1788,7 +1829,7 @@ button.pill.link:hover {
   text-align: center;
   font-size: 11.5px;
   color: var(--dim);
-  margin-bottom: 8px;
+  margin: 10px 0 8px;
 }
 
 .sw.sm {

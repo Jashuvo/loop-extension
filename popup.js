@@ -3,6 +3,15 @@
 const $ = (id) => document.getElementById(id);
 const all = (sel) => [...document.querySelectorAll(sel)];
 
+// Chrome nudges a number input's value on wheel scroll whenever it's focused
+// or the cursor sits over it — surprising when someone is just scrolling the
+// panel past the hero interval readout. Capture, not a per-field listener, so
+// it also covers the coordinate/count fields the Options accordion reveals
+// after this runs.
+document.addEventListener('wheel', (e) => {
+  if (e.target.matches?.('input[type="number"]')) e.preventDefault();
+}, { passive: false, capture: true });
+
 // Both are Chrome-only WebExtension APIs with no Firefox equivalent — not a
 // permission the user can grant, the browser genuinely doesn't have them.
 // Hiding the controls here is honest UI; background.js's own guards are what

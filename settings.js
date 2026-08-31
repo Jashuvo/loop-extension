@@ -3,6 +3,13 @@
 const $ = (id) => document.getElementById(id);
 const all = (sel) => [...document.querySelectorAll(sel)];
 
+// See the identical listener in popup.js: Chrome changes a number input's
+// value on wheel scroll, which on a page as long as this one means scrolling
+// past any of the many numeric fields nudges it instead.
+document.addEventListener('wheel', (e) => {
+  if (e.target.matches?.('input[type="number"]')) e.preventDefault();
+}, { passive: false, capture: true });
+
 /** Mirrors PREF_DEFAULTS in background.js — keep the two in step. */
 const DEFAULTS = {
   theme: 'system',

@@ -330,13 +330,17 @@ body.opt {
 }
 
 /* Segmented controls in an option row size to their longest label rather than
-   clipping it. */
+   clipping it. `.wide2` is the opposite case — a *fixed* 300px track for a
+   2-up choice — so it must keep the base `.segb { flex: 1 }` instead: without
+   that exclusion here, both buttons went content-width inside the still-300px
+   track, and whichever option was selected (any position, not just the last)
+   left its own bare `--recessed` track colour exposed past its own label. */
 .orow .seg:not(.tri):not(.wide2) {
   flex: 0 0 auto;
   width: auto;
 }
 
-.orow .seg:not(.tri) .segb {
+.orow .seg:not(.tri):not(.wide2) .segb {
   flex: 0 0 auto;
   padding-left: 14px;
   padding-right: 14px;

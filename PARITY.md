@@ -76,7 +76,7 @@ decide what is worth building.
 | Feature | Loop | Notes |
 | --- | --- | --- |
 | Custom scripts / AI automation | **missing** | Running arbitrary JavaScript during refresh. Note this would need a `userScripts` permission and draws heavy review scrutiny. |
-| Script marketplace | **missing** | A library of pre-built community scripts (LinkedIn auto-apply, price trackers, auto-fill, popup closers — ARP lists ~9). Downstream of custom-script execution above; there is nothing to browse or install until that exists. |
+| Script marketplace | **missing** | A library of pre-built community scripts (LinkedIn auto-apply, price trackers, auto-fill, popup closers). Downstream of custom-script execution above; there is nothing to browse or install until that exists. Note: `autorefresh.io/script-marketplace` renders its script list client-side, so this count (9, seen once) comes from a screenshot at one scroll position, not a verified fetch — treat it as a lower bound, not a total. |
 | Hotkeys | present | Three commands, rebindable via Chrome |
 | Auto click targets (multiple) | **partial** | Loop's click automation is one target per job (coordinates or selector), firing on a timer or after load. ARP configures *several* elements to click in sequence during one refresh/detection cycle. Loop's single-target click plus `clickMatchTarget` covers the common case, not the sequence. |
 | Cookie automation | **missing** | Setting/clearing/reading cookies before or after a refresh. No code touches cookies today; would need the `cookies` permission. |
