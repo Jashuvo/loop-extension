@@ -592,9 +592,9 @@
               <span class="note" data-i18n="settingsPatternModeNote">Whitelist runs only where the pattern
                 matches; Blacklist runs everywhere <em>except</em> where it matches.</span>
             </label>
-            <div class="row wrap">
-              <span class="lbl2" data-i18n="settingsExecutionTiming">Execution timing</span>
-              <select id="scriptTrigger" class="wide">
+            <label class="fld">
+              <span class="lbl" data-i18n="settingsExecutionTiming">Execution timing</span>
+              <select id="scriptTrigger">
                 <option value="onUrlOpen" data-i18n="settingsScriptOnUrlOpen">When URL opens</option>
                 <option value="afterLoad" data-i18n="settingsScriptAfterLoad">On each page refresh</option>
                 <option value="beforeRefresh" data-i18n="settingsScriptBeforeRefresh">Before each refresh</option>
@@ -602,7 +602,7 @@
                 <option value="onLost" data-i18n="settingsScriptOnLost">When target text lost</option>
                 <option value="onChanged" data-i18n="settingsScriptOnChanged">When any change occurs</option>
               </select>
-            </div>
+            </label>
             <div class="row">
               <label class="sw sm"><input type="checkbox" id="scriptEnabled" /><span></span></label>
               <span class="lbl2" data-i18n="commonEnabled">Enabled</span>

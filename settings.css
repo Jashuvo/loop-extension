@@ -463,6 +463,13 @@ a.ghost {
   margin-bottom: 12px;
 }
 
+/* Webhooks/Templates put their `.hooks` list *before* the add-form card, so
+   this never came up until the marketplace put a card first: nothing gave
+   the list its own top margin, so it sat flush against the card above it. */
+.card + .hooks {
+  margin-top: 16px;
+}
+
 .hookempty {
   padding: 16px;
   border-radius: 14px;
@@ -578,6 +585,29 @@ a.ghost {
   gap: 12px;
 }
 
+/* `.hookform`'s own `gap` is meant to be the *only* thing spacing its
+   children. Webhooks and Templates only ever had one bare `.row` in the
+   form (the submit buttons), so `.osec .row`'s 8px margin-bottom and
+   `.card > .row + .row`'s 10px margin-top never got a chance to stack on
+   top of it. Custom scripts' form is the first with two `.row`s back to
+   back — Execution timing, then Enabled — and picked up both at once:
+   12 (gap) + 8 + 10 = 30px, versus 12px everywhere else in the same card. */
+.hookform > .row {
+  margin-bottom: 0;
+}
+
+.hookform > .row + .row {
+  margin-top: 0;
+}
+
+/* `#scriptFormCard` is the first hookform card that's hidden until a button
+   reveals it — Webhooks/Templates forms are always on the page, so nothing
+   before them ever needed its own bottom margin. Without this the revealed
+   card sits flush against "Add New Script" with no seam between them. */
+#scriptAddNew {
+  margin-bottom: 16px;
+}
+
 .hookfields {
   display: flex;
   gap: 10px;
@@ -606,7 +636,8 @@ a.ghost {
   flex: 1;
 }
 
-.fld input {
+.fld input,
+.fld select {
   width: 100%;
   height: 40px;
 }

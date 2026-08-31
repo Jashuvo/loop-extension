@@ -3,6 +3,33 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 5.5.1
+
+Fixed
+- **Custom scripts form had three spacing bugs, all from the same cause.**
+  It's the first `.hookform` card with two bare `.row`s back to back
+  (Execution timing, Enabled) — Webhooks and Templates only ever had one, so
+  `.osec .row`'s 8px margin and `.card > .row + .row`'s 10px margin never
+  had a chance to stack on top of `.hookform`'s own 12px gap. That row pair
+  read as 30px where every other gap in the card is 12. Scoped a reset to
+  `.hookform > .row` so it can't recur in this or any future hookform card.
+- The reveal button ("Add New Script") sat flush against the form card it
+  opens — nothing gave it a bottom margin, since every other hookform is
+  always on the page rather than toggled into view.
+- "Execution timing" used a beside-label style while its own sibling fields
+  (Script name, URL pattern) use label-above — moved it to match, and added
+  `.fld select` sizing alongside the existing `.fld input` rule.
+- **Script marketplace's install list sat flush against the "Community
+  scripts" card above it**, 0px between them. Webhooks and Templates put
+  their `.hooks` list *before* the add-form card, so this exact adjacency
+  (card, then list) never came up before. `.card + .hooks` now gets a top
+  margin generally, not just here.
+- **The notification Title/Message fields floated with no card around them**,
+  between the boxed "Desktop notification" and "Sound" rows. Every other
+  toggle-and-its-detail pair in the popup (Sound, Voice announcement,
+  Auto-reload, …) shares one `.ostack` card — this was the one pair that
+  didn't, for no documented reason. Wrapped it the same way.
+
 ## 5.5.0
 
 Added
