@@ -328,6 +328,23 @@ textarea:focus {
   color: var(--bg);
 }
 
+/* A one-shot action (Silence alerts) has no persistent .on state to show it
+   fired, unlike Pause — this is the click feedback that stands in for one. */
+@keyframes iconbtnPulse {
+  0% { transform: scale(1); }
+  35% { transform: scale(0.82); }
+  65% { transform: scale(1.14); background: var(--accent); color: var(--bg); }
+  100% { transform: scale(1); }
+}
+
+.iconbtn.pulse {
+  animation: iconbtnPulse 0.38s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iconbtn.pulse { animation: none; }
+}
+
 /* Paused is a state you sit in, so the button has to look different, not just
    change its tooltip: the glyph becomes "resume" and the button fills. */
 #pause .play { display: none; }

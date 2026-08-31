@@ -1,0 +1,37 @@
+[
+  {
+    "name": "Auto-scroll to bottom",
+    "description": "Smoothly scrolls to the bottom of the page once it's loaded — useful for feeds that lazy-load more content as you scroll.",
+    "trigger": "afterLoad",
+    "suggestedPattern": "",
+    "code": "window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });"
+  },
+  {
+    "name": "Close cookie/consent banners",
+    "description": "Clicks the first matching button from a short list of common cookie-consent selectors, if one is on the page. Edit the SELECTORS list to add a site-specific one.",
+    "trigger": "afterLoad",
+    "suggestedPattern": "",
+    "code": "const SELECTORS = [\n  '#onetrust-accept-btn-handler',\n  '.cc-btn.cc-allow',\n  'button[aria-label=\"Accept all\"]',\n  'button[aria-label=\"Accept cookies\"]'\n];\nfor (const sel of SELECTORS) {\n  const el = document.querySelector(sel);\n  if (el) { el.click(); break; }\n}"
+  },
+  {
+    "name": "Sequential clicker",
+    "description": "Clicks a list of CSS selectors in order, waiting between each one. Replace SELECTORS with your own, in the order you want them clicked.",
+    "trigger": "onFound",
+    "suggestedPattern": "",
+    "code": "const SELECTORS = ['#step-1', '#step-2', '#step-3'];\nconst DELAY_MS = 400;\n(async () => {\n  for (const sel of SELECTORS) {\n    const el = document.querySelector(sel);\n    if (el) el.click();\n    await new Promise((r) => setTimeout(r, DELAY_MS));\n  }\n})();"
+  },
+  {
+    "name": "Highlight a price change",
+    "description": "Draws a temporary yellow outline around an element you name, so a price (or any other value) is easy to spot right after a refresh. Replace SELECTOR with the element to watch.",
+    "trigger": "afterLoad",
+    "suggestedPattern": "",
+    "code": "const SELECTOR = '.price';\nconst el = document.querySelector(SELECTOR);\nif (el) {\n  el.style.outline = '3px solid #FFE14D';\n  el.style.outlineOffset = '2px';\n  setTimeout(() => { el.style.outline = ''; el.style.outlineOffset = ''; }, 5000);\n}"
+  },
+  {
+    "name": "Log the page title (test script)",
+    "description": "Writes the current page title to the console — a small, harmless script for confirming custom scripts are actually running before you write your own.",
+    "trigger": "afterLoad",
+    "suggestedPattern": "",
+    "code": "console.log('Loop custom script ran on:', document.title);"
+  }
+]

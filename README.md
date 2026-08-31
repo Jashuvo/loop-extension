@@ -9,8 +9,12 @@ movement, press/release timing, and hover states along the way.
 Settings are per-tab while running, remembered per-origin between sessions, and
 can be attached to URL patterns that start themselves.
 
-The popup has six panels behind an icon nav — **Interval**, **Timer**, **Click**, **Watch**, **Tabs**, **Rules** — plus a settings page behind the
-gear. A dot on a nav icon means that section is armed.
+The popup has four panels behind an icon nav — **Interval**, **Timer**,
+**Tabs**, **Monitor** — plus a settings page behind the gear. Click and Watch
+(described below under their own headings) live as accordions inside the
+Monitor panel, not as separate tabs; a dot on a nav icon means that panel's
+section is armed. URL rules — attaching settings to a pattern so a tab starts
+itself — live in Settings → Autostart, not in the popup.
 
 ## Install
 
@@ -69,9 +73,27 @@ your coordinates or selector land where you think they do before committing.
 slight wobble instead of teleporting, which makes hover/mouseover handlers fire
 the way they would for a person.
 
+**Additional click targets**, further down the same accordion, are a list of
+extra CSS-selector targets clicked in sequence, independent of the single
+target above. Each one fires on every refresh, or on a keyword match — and a
+match-triggered one can open the link in a new tab instead of clicking it in
+place. A job whose only targets are "open in a new tab" ones never triggers
+the "being debugged" bar at all, since opening a tab doesn't need trusted
+mouse input.
+
+The visual timer overlay (`Timer` panel) isn't just a readout — its pill on
+the page carries its own play/pause/reset/stop buttons, so pausing or
+stopping a running job doesn't require reopening the popup.
+
+**Cookie automation**, its own accordion in the Monitor panel, runs named
+rules — add, edit, or delete a cookie by name and value — immediately before
+or immediately after each reload. Gated behind its own switch, independent of
+whether any rules are configured, so an imported profile carrying rules never
+touches a cookie until you explicitly turn it on.
+
 ## Watch
 
-Watches the page and alerts you. Three modes:
+Popup → **Monitor** tab. Watches the page and alerts you. Three modes:
 
 - **Found** — fire when a keyword appears.
 - **Lost** — fire when a keyword disappears.
@@ -79,9 +101,27 @@ Watches the page and alerts you. Three modes:
   required. The first scan only sets a baseline.
 
 Keywords go one per line and are matched as plain **Text**, a **Regex**, a CSS
-**Selector** (which fires when the element exists), or **XPath** (a leading
+**Selector** (which fires when the element exists), **XPath** (a leading
 `//` searches the whole document, not just `Area` below — that's how XPath
-works, not a bug). `Area` narrows the search to one CSS selector — leave it
+works, not a bug), or **Custom** — a boolean expression written
+`##(term1|term2) (term3|term4)`: `|` is OR within one group, a space between
+groups is AND, so that example only matches when one term from *each* group
+is present. A plain word with no parentheses works too, same as Text. The
+match reported (for highlighting and click-on-match) is the one concrete term
+that actually satisfied the expression, never the raw `##(...)` string.
+
+Never written a regex or selector before? **Use a ready-made expression**
+picks from about fifteen built-in starter patterns — element by ID/class,
+URL, email, currency, phone, date, a couple of XPath shapes, and a few
+multi-line keyword sets like "In Stock / Add to Cart" — and fills the keyword
+field and match type in for you, ready to edit. Distinct from **Apply a saved
+template**, which reuses a set you built and saved yourself in
+Settings → Page monitor. Settings → Page monitor also has a **Default
+keywords** list: one per line, seeds the Watch panel of any site you haven't
+configured before, the same way the other defaults on that page seed a new
+site's interval, match type, and so on.
+
+`Area` narrows the search to one CSS selector — leave it
 blank for the whole page, or hit **Pick…** to choose the region by clicking
 it. **Visible text** scans rendered text; **HTML source** scans markup, so it
 can see attributes and hidden nodes. `Re-check` sets a scan interval; `0`
@@ -101,8 +141,16 @@ scan while the condition holds, and it re-arms once the condition clears.
 
 **On match** can raise a desktop notification (clicking it jumps to the tab),
 play a synthesised tone (Chime/Alarm/Ping/Buzz, repeatable — no audio files
-involved), bring the tab to the front, outline the matched element for eight
-seconds, click a target, and/or stop the job. That click target is either your
+involved), read the same alert aloud (voice and rate configurable; needs the
+same `chrome.offscreen` API as Sound and is Chrome-only for the same reason),
+show a toast on the page itself — separate from the outline below, and shown
+even for a `changed`/`lost`/captcha/error alert that has no specific element
+to ring — bring the tab to the front, outline the matched element for eight
+seconds, click a target, and/or stop the job. The notification, the voice
+announcement and the on-page toast all read the same title/message text,
+which is either the built-in default or, if you set one in Settings →
+Notifications (or override it per-site here), a template using `{keyword}`,
+`{event}` and `{website}` placeholders. The click target is either your
 configured coordinates/selector, or — with `clickMatchTarget` set to "the
 matched element" — wherever the keyword itself was actually found, reusing the
 same locator as the highlight. **Test match now** scans immediately and
@@ -110,7 +158,7 @@ reports what it found, without starting anything.
 
 ## Rules
 
-Attach the current settings to a URL pattern, and any tab that finishes loading
+Settings → Autostart → **URL rules**. Attach the current settings to a URL pattern, and any tab that finishes loading
 a matching URL starts them automatically.
 
 Patterns match **anywhere** in the URL, so `example.com/queue` is enough — no
@@ -126,6 +174,28 @@ URL any time nothing currently matches it, so a tab that gets closed mid-day
 comes back and starts refreshing again without you lifting a finger, and
 without waiting for Chrome to restart. Pressing Stop is still respected until
 you actually close that tab, exactly as it is for Rules.
+
+## Custom scripts
+
+Settings → **Custom scripts**. Run your own JavaScript on pages matching a
+URL pattern (whitelist, or blacklist to invert it), at one of six moments:
+when the URL opens, on each refresh, right before a refresh, or when a watch
+finds, loses, or changes its target. The form stays hidden until you click
+**Add New Script** or edit an existing one — a code editor isn't something to
+leave open on a page that's just showing you a list.
+
+Runs with full access to the matched page, so a new script — whether typed by
+hand or installed from the marketplace below it — is added **disabled**,
+letting you read the code before it can run anywhere. Uses
+`chrome.scripting.executeScript({world: 'MAIN'})` rather than the
+`chrome.userScripts` API, which needs only the `scripting` permission Loop
+already has and works on Firefox too — the tradeoff is that there's no "run
+before the page loads" injection point, since nothing can inject earlier than
+the extension itself is able to.
+
+The **script marketplace**, right below, fetches a small catalog only when
+you click Browse — never automatically. Installing one adds it to Custom
+scripts, disabled, same as writing your own.
 
 ## What to expect
 
@@ -160,9 +230,17 @@ clicking on a page you forgot about.
 ## Settings
 
 The gear in the popup header opens a full settings page: defaults for new
-sites, the Autostart URL list, keyboard shortcuts, theme and density, saved
-sites, and JSON export/import. Sites you have already configured keep their own
-settings — the defaults only seed new ones.
+sites, the Autostart URL list, keyboard shortcuts, custom scripts, named
+settings profiles, theme and density, saved sites, and JSON export/import.
+Sites you have already configured keep their own settings — the defaults only
+seed new ones.
+
+**Settings profiles** (Popup → Interval tab to save/apply, Settings → Profiles
+to rename/delete) are a named, switchable snapshot of the popup's *entire*
+current configuration — distinct from the per-site profiles above, which are
+scoped to one origin. Save the current setup under a name, then apply it to
+any site later; applying one is a full `readForm()`/`writeForm()` round trip,
+not a merge.
 
 **Sync settings across devices** (Settings → Data, off by default) uses
 `chrome.storage.sync` — your browser's own sign-in sync, no account with Loop.
@@ -183,7 +261,7 @@ than showing a blank string.
 pip install websocket-client && python3 test/run_tests.py
 ```
 
-529 checks against a real Chrome. The suite launches a throwaway browser
+641 checks against a real Chrome. The suite launches a throwaway browser
 profile, side-loads the extension, and asserts on what the page and the HTTP
 server actually observed — not on internal state alone. Your normal Chrome
 profile is never touched, and the test browser is killed on exit.

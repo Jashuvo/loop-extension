@@ -3,6 +3,80 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 5.5.0
+
+Added
+- **Custom scripts.** Run your own JavaScript on pages matching a URL
+  pattern, at any of six moments: when the URL first opens, on every page
+  refresh, right before a refresh, or when a watch finds/loses/changes its
+  target. Whitelist or Blacklist the pattern — Blacklist runs everywhere
+  *except* where it matches, the same inversion Rules already use. Uses
+  `chrome.scripting.executeScript` with `world: 'MAIN'`, not
+  `chrome.userScripts` — no new permission, no manifest CSP change, and it
+  works on Firefox too. A script only ever gets full page access after you
+  explicitly enable it: new scripts (including ones installed from the
+  marketplace) are added disabled by default. Settings → Custom scripts.
+- **Script marketplace.** A small catalog of ready-made scripts hosted as a
+  static JSON file on GitHub Pages, fetched only when you click Browse —
+  never automatically. Installing one adds it to Custom scripts, disabled,
+  so you review the code before it runs.
+- **Start at a specific date and time.** Alongside the existing Stop-at
+  option, a job's very first reload can now be scheduled for a wall-clock
+  moment instead of a delay — only the initial reload; every one after that
+  still follows the normal interval.
+- **Settings profiles.** Save the popup's entire current configuration under
+  a name from the Interval panel, and re-apply it to any site later — a
+  complete swap of every setting in one action, distinct from a site's own
+  per-page memory.
+
+## 5.4.0
+
+Added
+- **Ready-made expression library.** ~15 built-in starter patterns (element
+  by ID/class, URL, email, currency, phone, date, XPath text/position
+  patterns, multi-line "In Stock / Add to Cart"-style keyword sets) selectable
+  from the Watch panel, alongside your own saved keyword templates.
+- **Custom boolean AND/OR match expressions.** A keyword written as
+  `##(term1|term2) (term3|term4)` matches only when one term from *each*
+  parenthesised group is present — `|` is OR within a group, a space between
+  groups is AND. Reports the one concrete term that actually matched, so
+  highlighting and click-on-match keep working exactly as they do for a plain
+  keyword.
+- **A global default keyword list.** Settings → Page monitor's new "Default
+  keywords" seeds a brand-new site's Watch panel automatically, the way
+  `defaultInterval` etc. already seed everything else — and, matching the
+  popup's own rule that adding a keyword by hand turns monitoring on, a
+  non-empty default list does the same for a freshly seeded site.
+- **Notification message templates.** Settings → Notifications' Title/Message
+  fields (and the popup's own per-site override) accept `{keyword}`,
+  `{event}` and `{website}` placeholders, substituted into the desktop
+  notification, the voice announcement and the on-page banner alike. Blank
+  keeps today's built-in text, unchanged.
+- **Voice announcements.** Reads a match's title and message aloud through
+  the same offscreen document that already synthesises alert tones, with a
+  voice picker and a rate slider. Chrome only — this needs the same
+  `chrome.offscreen` API the Sound feature already requires and gates on.
+- **An on-page notification banner.** A toast drawn on the matched page
+  itself — separate from the existing "outline the match" ring — that
+  auto-dismisses and pauses that timer on hover. Fires for every alert kind,
+  including `changed`/`lost`/captcha/error ones that have nothing on-page to
+  ring.
+- **Interactive controls on the visual timer overlay.** Play, pause, reset
+  and stop buttons drawn directly on the on-page countdown pill, so a running
+  job never has to be reopened in the popup just to pause it.
+- **Multiple, sequenced auto-click targets.** Beyond the single configured
+  click, a job can now carry a list of additional CSS-selector targets, each
+  independently set to fire on every refresh or on a keyword match — and a
+  match-triggered one can open the matched link in a new tab instead of
+  clicking it in place. A job whose only targets are "new tab" ones never
+  attaches `chrome.debugger` — it has no use for it.
+- **Cookie automation.** Named rules — add, edit or delete a cookie by
+  name/value — run immediately before or after each reload, gated behind
+  their own switch so an imported profile carrying rules never runs them
+  until you explicitly turn it on. New `cookies` permission (present in both
+  the Chrome and Firefox builds; it's a standard cross-browser WebExtensions
+  API, unlike `debugger`/`offscreen`/`power`).
+
 ## 5.3.1
 
 Fixed

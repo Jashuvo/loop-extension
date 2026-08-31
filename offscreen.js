@@ -142,7 +142,28 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   if (msg?.type === 'stopAlert') {
     stopAll();
+    // speechSynthesis has its own global cancel — unlike Web Audio, nothing
+    // needs tracking in `live` for it to work. Silencing an alert must stop
+    // both, or a voice announcement keeps talking after the tone (and the
+    // notification it came with) have already been dismissed.
+    speechSynthesis.cancel();
     sendResponse({ ok: true });
+    return true;
+  }
+  if (msg?.type === 'speak') {
+    try {
+      speechSynthesis.cancel(); // a new announcement supersedes one still being read
+      const u = new SpeechSynthesisUtterance(msg.text || '');
+      const voice = msg.voice
+        && speechSynthesis.getVoices().find((v) => v.name === msg.voice);
+      if (voice) u.voice = voice;
+      u.rate = Math.min(10, Math.max(0.1, Number(msg.rate) || 1));
+      u.volume = Math.min(1, Math.max(0, msg.volume ?? 1));
+      speechSynthesis.speak(u);
+      sendResponse({ ok: true });
+    } catch (e) {
+      sendResponse({ ok: false, error: String(e?.message || e) });
+    }
     return true;
   }
   if (msg?.type !== 'playAlert') return;

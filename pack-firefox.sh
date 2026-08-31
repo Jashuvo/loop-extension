@@ -11,7 +11,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 VERSION=$(python3 -c "import json;print(json.load(open('manifest.json'))['version'])")
-FILES=(manifest.json background.js popup.html popup.css popup.js i18n.js
+FILES=(manifest.json background.js popup.html popup.css popup.js i18n.js patterns.js
        picker.js settings.html settings.css settings.js
        icons fonts _locales)
 

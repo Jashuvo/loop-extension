@@ -1,6 +1,6 @@
 # Loop — Feature Reference
 
-A complete, categorized index of what Loop 5.3.0 does and exactly where to
+A complete, categorized index of what Loop 5.5.0 does and exactly where to
 find it. Written after auditing every feature listed at
 [autorefresh.io/docs](https://autorefresh.io/docs/) and
 [autorefresh.io/script-marketplace](https://autorefresh.io/script-marketplace/)
@@ -11,7 +11,7 @@ in the extension today; nothing below is aspirational.
 Every row names the popup tab or Settings section it lives under, so this
 doubles as a map of the UI, not just a list of capabilities.
 
-**Legend:** 🧪 experimental (off by default) · 🆕 new in 5.3.0
+**Legend:** 🧪 experimental (off by default) · 🆕 new in 5.4.0 · ✨ new in 5.5.0
 
 ## Contents
 
@@ -37,8 +37,9 @@ doubles as a map of the UI, not just a list of capabilities.
 | Random interval | A fresh delay picked from a min–max range every cycle, instead of a fixed one. |
 | Jitter | ±N% wobble applied to *every* interval — reload, click, and monitor re-check — so timing never looks machine-generated. |
 | Countdown / stop conditions | Stop after N reloads, after a duration, or at a specific date and time. |
-| Delay before first reload 🆕 | Wait N seconds after pressing Start before the countdown begins. Only shapes the *first* reload — every reload after it runs the normal interval. |
+| Delay before first reload | Two modes for the very first reload only — wait N seconds after pressing Start (🆕), or start at a specific date and time (✨). Only shapes the *first* reload; every reload after it runs the normal interval. |
 | Visual timer | An on-page countdown overlay, corner position configurable in **Settings → Time interval**. |
+| Interactive timer controls 🆕 | Play, pause, reset and stop buttons drawn directly on the overlay pill — no need to reopen the popup to pause a running job. |
 | Hard refresh | Bypasses the browser cache on every reload. |
 | Refresh count limit | Caps the total number of reloads for the job. |
 | Stop on user interaction | Nothing / pause / stop / restart the countdown when you touch the page, with a quiet period and an option to ignore typing. |
@@ -71,9 +72,12 @@ area / Detection behaviour accordions).*
 | Full vs. update-in-place refresh | `Full page` is a real navigation. `Update in place` fetches the page's own URL and swaps fresh HTML into the live DOM — whole page or one CSS selector — without navigating, keeping scroll position. Only redraws server-rendered markup; a page's own script-drawn content doesn't update this way. |
 | Monitoring modes | **Found**, **Lost**, or **Any change** (baseline-only, no keyword required). |
 | Change detection method | Search all text, only visibly rendered text, or the raw HTML. |
-| Match types | Plain text, regular expression, CSS selector, or XPath. |
+| Match types | Plain text, regular expression, CSS selector, XPath, or Custom (below). |
+| Custom boolean expressions 🆕 | `##(term1\|term2) (term3\|term4)` — `\|` is OR within a group, a space between groups is AND, so that example matches only when one term from *each* group is present. A plain word with no parentheses still works like plain text. |
 | Multi-keyword logic | Require **any one** of several keywords, or **all** of them, before it counts as a match. |
 | Keyword templates | Named, reusable keyword sets — save one, apply it from any site's Watch panel — managed in **Settings → Page monitor**. |
+| Ready-made expression library 🆕 | ~15 built-in starter patterns (element by ID/class, URL, email, currency, phone, date, a few XPath shapes, multi-line keyword sets) selectable from the Watch panel, for anyone who hasn't written a regex or XPath before. |
+| Default keywords 🆕 | **Settings → Page monitor**'s "Default keywords" seeds a brand-new site's keyword list automatically, the same way other defaults seed a fresh site's interval or match type — and turns monitoring on for that site if the list isn't empty. |
 | Monitored area | Narrow the search to one CSS selector, picked visually, instead of the whole page. |
 | Continue refreshing on detection | A match doesn't have to stop the job — `Keep going` is one of three actions alongside `Pause` and `Stop`. |
 | Instant detection 🧪 | A `MutationObserver` scans the moment the page changes on its own, instead of waiting for the next reload. Suppressed for a moment after your own click/keydown/wheel/input, and ignores Loop's own overlays, so it can't fire on your own interaction. |
@@ -102,6 +106,9 @@ area / Detection behaviour accordions).*
 | --- | --- |
 | Desktop notification | Clicking it jumps straight to the match, not just the tab. |
 | Sound | A synthesised tone (Chime/Alarm/Ping/Buzz), your own audio file, or a sound hosted at a URL — no bundled audio files. Play once, for N seconds, or until dismissed. |
+| Voice announcements 🆕 | Reads the same title/message a desktop notification would show aloud, through the same offscreen document the tones use — voice and rate configurable. Chrome-only, since it needs the same `chrome.offscreen` API Sound already gates on. |
+| Notification message templates 🆕 | Title/message text using `{keyword}`, `{event}` and `{website}` placeholders — set globally in **Settings → Notifications** or overridden per-site in the popup. Blank keeps the built-in text unchanged. |
+| On-page notification banner 🆕 | A toast drawn on the matched page itself, separate from the "outline the match" highlight — fires even for a `changed`/`lost`/captcha/error alert with nothing specific to ring. Auto-dismisses; hovering pauses the dismiss timer. |
 | Focus the tab | Brings the tab to the front on a match. |
 | Webhooks | POST a match to any endpoint you name — service auto-detected, each one individually switchable, managed in **Settings → Notifications**. Payload carries only metadata (matched keyword, match type, URL, title, timestamp) — never page contents. |
 | Live countdown | On the toolbar badge always, and optionally on the page itself, in any corner. |
@@ -118,6 +125,10 @@ area / Detection behaviour accordions).*
 | Glide pointer | Moves to the target over eased steps with slight wobble instead of teleporting, so hover/mouseover handlers fire the way they would for a person. |
 | Real double-click | `Clicks per fire: 2` sends one `clickCount: 2` event, not two separate clicks. |
 | Test click once | Fires immediately without starting a job, to confirm a target lands correctly. |
+| Additional click targets 🆕 | A list of extra CSS-selector targets, independent of and in sequence alongside the single target above. Each fires on every refresh or on a keyword match, and a match-triggered one can open the link in a new tab instead of clicking it in place. A job whose only targets are "new tab" ones never attaches `chrome.debugger`. |
+| Cookie automation 🆕 | Named rules — add, edit or delete a cookie by name/value — run immediately before or after each reload. Gated behind its own switch, independent of whether any rules exist, so an imported profile with saved rules never touches a cookie until the switch is explicitly on. |
+| Custom scripts ✨ | Run your own JavaScript on pages matching a URL pattern (whitelist or blacklist), at any of six moments: when the URL opens, on each refresh, before a refresh, or on found/lost/changed. Managed in **Settings → Custom scripts** — the form stays hidden until you click Add New Script or edit an existing one, since a code editor isn't something to leave open on a page that's just showing a list. New scripts install disabled, whichever way they were added, so you review the code before it can run. |
+| Script marketplace ✨ | A small catalog of ready-made scripts, browsed on demand from **Settings → Custom scripts** — nothing is fetched until you click Browse. Installing one adds it to Custom scripts, disabled. |
 | Hotkeys | Three commands, rebindable via Chrome's own shortcut page — **Settings → Hotkeys**. |
 
 ## Account & Sync
@@ -127,6 +138,7 @@ area / Detection behaviour accordions).*
 | Feature | What it does |
 | --- | --- |
 | Per-site profiles | Every origin keeps its own full settings, seeded from the global defaults only the first time it's configured — five tabs can run five different setups. |
+| Settings profiles ✨ | Named, switchable configuration sets, independent of site — save the popup's entire current setup under a name (Interval tab), apply it to any site later, rename or delete saved ones in **Settings → Profiles**. Layered on top of per-site profiles, not a replacement for them. |
 | Global defaults | Set once in Settings, applied to any *new* site; sites already configured are untouched. |
 | Sync settings across devices | Opt-in, uses `chrome.storage.sync` — your browser's own sign-in sync, no Loop account. Syncs the global settings object only (theme, defaults, autostart URLs, webhooks, language); per-site profiles, alert history and custom sounds stay local to the device. |
 | Export / import | JSON export of your full configuration, and import back in — **Settings → Data**. |
@@ -137,12 +149,35 @@ area / Detection behaviour accordions).*
 
 ## Known gaps
 
-Loop does not have a script marketplace, custom/AI-generated script
-execution, cookie automation, macro replay, multi-target sequenced clicks,
-email alerts, or multi-device account management. Every one of those is
-checked against what [autorefresh.io](https://autorefresh.io) actually ships
-in [PARITY.md](PARITY.md), along with which are worth building and which are
-deliberately out of scope (mainly: several of them need the `userScripts`
-permission, which draws heavy Web Store review scrutiny on top of the
-`debugger` permission Loop already carries, or need a hosted backend Loop
-doesn't run).
+As of 5.5.0, Loop does not have: macro replay (a recorded point-and-click
+action sequence, distinct from custom scripts), an AI expression generator,
+email alerts, or multi-device account management. Everything else this
+section used to list as a gap — the expression library, boolean AND/OR
+expressions, a global default keyword list, notification templates, voice
+announcements, an on-page banner, interactive timer controls, sequenced
+click targets, cookie automation (5.4.0), and — previously filed as
+deliberately-not-planned rather than merely not-yet-built — custom script
+execution, the script marketplace, start-at-a-specific-time, and
+site-independent settings profiles (5.5.0) — is documented in the tables
+above.
+
+Custom scripts and the marketplace were reassessed rather than left as
+permanently out of scope: the original objection assumed running
+user-authored code at specific page-lifecycle moments needed the
+`chrome.userScripts` permission, the most heavily scrutinised one in Web
+Store review. It doesn't — `chrome.scripting.executeScript({world:'MAIN'})`
+at the same lifecycle points Loop's own reload/watch machinery already
+tracks gives the same capability using the `scripting` permission Loop
+already has, with no manifest CSP change, and it works on Firefox too. What
+remains genuinely out of scope: macro replay is a materially larger UI (a
+recorder, a step list, a test-run mode) rather than a smaller version of
+custom scripts; email alerts and device sync need a hosted backend and
+account system Loop doesn't run; the AI expression generator is a
+bring-your-own-key companion webpage, not an extension feature, which is the
+only reason it hasn't shipped alongside everything else — its AI Script
+Generator counterpart doesn't get the same pass, since it feeds arbitrary
+code into script execution rather than an inert match expression. The full
+reasoning, checked feature-by-feature against
+[autorefresh.io](https://autorefresh.io) — including its script marketplace,
+ready-made expression library, and AI generator pages, each visited directly
+rather than assumed from a summary — is in [PARITY.md](PARITY.md).

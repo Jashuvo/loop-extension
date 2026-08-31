@@ -257,7 +257,8 @@ def overlay_count():
 
 # Segmented controls are <div data-group="key"><button data-v="value">.
 SEG_GROUPS = ["intervalMode", "stopMode", "clickMode", "clickTrigger",
-              "monitorMode", "matchType", "matchSource", "onDetect", "clickMatchTarget"]
+              "monitorMode", "matchType", "matchSource", "onDetect", "clickMatchTarget",
+              "startMode"]
 
 POPUP_SET = """
 (() => {
@@ -2143,7 +2144,7 @@ if check(bool(gt), "settings page opened for measurement"):
     # jumping around under the cursor.
     seen = {}
     for sec in ["interval", "autostart", "countdown", "monitor", "notify",
-                "hotkeys", "appearance", "sites", "data", "about"]:
+                "hotkeys", "scripts", "appearance", "sites", "profiles", "data", "about"]:
         g.evaluate(f"document.querySelector('.sideb[data-sec=\"{sec}\"]').click()")
         time.sleep(0.3)
         seen[sec] = g.evaluate("""(() => {
@@ -2152,7 +2153,7 @@ if check(bool(gt), "settings page opened for measurement"):
           return [Math.round(m.left), Math.round(m.width), Math.round(s.left)];
         })()""")
     lefts = {tuple(v) for v in seen.values()}
-    info(f"geometry across 10 sections: {sorted(lefts)}")
+    info(f"geometry across {len(seen)} sections: {sorted(lefts)}")
     check(len(lefts) == 1,
           f"content sits in the same place in every section ({len(lefts)} distinct)")
     check(g.evaluate("getComputedStyle(document.documentElement).scrollbarGutter") == "stable",
@@ -2693,7 +2694,7 @@ def open_options():
 sw.evaluate("chrome.storage.local.remove('settings')")
 opt = open_options()
 if check(opt is not None, "options page opens"):
-    check(opt.evaluate("document.querySelectorAll('.sideb').length") == 10,
+    check(opt.evaluate("document.querySelectorAll('.sideb').length") == 12,
           "sidebar lists every section")
     check(opt.evaluate("document.querySelector('.osec[data-sec=\"interval\"]')"
                        ".classList.contains('hidden')") is False,
@@ -3546,6 +3547,705 @@ check(local2 == "dark" and sync2 == "dark",
 sw.evaluate("chrome.storage.local.set({settings:{}})")
 sw.evaluate("chrome.storage.sync.remove('settings')")
 time.sleep(0.3)
+
+# --------------------------------------------- 51. ready-made expression library
+
+suite("51. ready-made expression library")
+pop = open_popup()
+if check(pop is not None, "popup available for the expression library"):
+    result = json.loads(pop.evaluate(
+        "(() => {"
+        "  const entry = EXPRESSION_LIBRARY[1];"
+        "  $('kwLibrarySelect').value = '1';"
+        "  $('kwLibrarySelect').dispatchEvent(new Event('change'));"
+        "  return JSON.stringify({kw: keywords, mt: seg.matchType, entry});"
+        "})()"))
+    entry = result["entry"]
+    check(result["kw"] == entry["pattern"].split("\n"),
+          f"picking a library entry sets the keyword field ({result['kw']})")
+    check(result["mt"] == entry["matchType"],
+          f"and the matching type ({result['mt']} == {entry['matchType']})")
+close_popup()
+
+# ------------------------------------------------- 52. global default keywords
+
+suite("52. global default keywords seed a new site")
+sw.evaluate("chrome.storage.local.set({settings:{defaultKeywords:['foo','bar']}})")
+time.sleep(0.3)
+prof = json.loads(sw.evaluate(
+    "loadProfile('http://never-seen-before.example/').then(p=>JSON.stringify(p))"))
+check(prof.get("keywords") == ["foo", "bar"],
+      f"a brand-new site's keywords come from defaultKeywords ({prof.get('keywords')})")
+check(prof.get("monitorEnabled") is True,
+      "and a non-empty default list turns monitoring on, same as typing one by hand")
+sw.evaluate("chrome.storage.local.remove('settings')")
+time.sleep(0.3)
+
+# ------------------------------------------------ 53. notification templates
+
+suite("53. notification message templates")
+sw.evaluate(
+    "(() => {"
+    "  if (!globalThis.__origNotifyCreate) globalThis.__origNotifyCreate = chrome.notifications.create.bind(chrome.notifications);"
+    "  chrome.notifications.create = (id, opts, cb) => { globalThis.__lastNotify = opts; return globalThis.__origNotifyCreate(id, opts, cb); };"
+    "  return 'ok';"
+    "})()")
+reset_page()
+set_status("idle")
+start({**MON, "keywords": ["TPLKEY"], "monitorMode": "found", "alertNotify": True,
+       "notifyTitleTemplate": "T:{keyword}@{website}", "notifyMessageTemplate": "M:{event}"})
+time.sleep(1.0)
+set_status("TPLKEY is here")
+time.sleep(1.2)
+last = sw.evaluate("JSON.stringify(globalThis.__lastNotify||null)")
+last = json.loads(last) if last else None
+check(bool(last) and last["title"].startswith("T:TPLKEY@127.0.0.1"),
+      f"{{keyword}}/{{website}} substituted into the title ({last})")
+check(bool(last) and last["message"] == "M:found",
+      f"{{event}} substituted into the message ({last})")
+stop()
+
+# ------------------------------------------------------ 54. voice announcements
+
+suite("54. voice announcements")
+r = sw.evaluate(
+    "speak(normalise({voiceName:'',voiceRate:1,alertVolume:0.5}), 'hello from the loop test suite')"
+    ".then(()=>'ok').catch(e=>'ERR: '+e.message)")
+check(r == "ok", f"speak() completes without throwing, even with no voices installed ({r})")
+off_t3 = find_target(PORT, lambda t: "offscreen.html" in t["url"], 8)
+check(bool(off_t3), "the offscreen document is up for speech")
+r2 = sw.evaluate("hushAlert().then(()=>'ok').catch(e=>'ERR: '+e.message)")
+check(r2 == "ok", "silencing an alert also cancels speech without throwing")
+
+# ------------------------------------------- 55. custom boolean AND/OR expressions
+
+suite("55. custom boolean AND/OR expressions")
+CUSTOM_KW = "##(in stock|available) (add to cart|buy now)"
+reset_page()
+set_status("idle")
+start({**MON, "matchType": "custom", "keywords": [CUSTOM_KW], "monitorMode": "found"})
+time.sleep(1.0)
+set_status("available and buy now")
+time.sleep(1.2)
+check(job_status()["running"] is False,
+      "matches once one term from each group is present")
+stop()
+
+reset_page()
+set_status("idle")
+start({**MON, "matchType": "custom", "keywords": [CUSTOM_KW], "monitorMode": "found"})
+time.sleep(1.0)
+set_status("available only")
+time.sleep(1.2)
+st = job_status()
+check(st["running"] is True,
+      f"does not match when only one group is satisfied (running={st['running']})")
+stop()
+
+reset_page()
+set_status("idle")
+start({**MON, "matchType": "custom", "keywords": [CUSTOM_KW], "monitorMode": "found",
+       "stopOnMatch": False, "onDetect": "continue", "alertHighlight": True})
+time.sleep(1.0)
+set_status("available and buy now")
+time.sleep(1.2)
+hl = page.evaluate("document.getElementById('__mcr_hl')?.textContent || ''")
+check(hl in ("available", "buy now"),
+      f"the highlight lands on the resolved literal term, not the raw expression ({hl!r})")
+stop()
+
+# ---------------------------------------------------- 56. on-page notification banner
+
+suite("56. on-page notification banner")
+reset_page()
+set_status("idle")
+start({**MON, "keywords": ["BANNERKEY"], "monitorMode": "found", "onPageBanner": True,
+       "stopOnMatch": False, "onDetect": "continue"})
+time.sleep(1.0)
+set_status("BANNERKEY is here")
+time.sleep(1.2)
+banner_up = page.evaluate("!!document.getElementById('__mcr_banner')")
+check(banner_up, "the on-page banner mounts on a match")
+stop()
+
+# ------------------------------------------- 57. interactive visual-timer controls
+
+suite("57. interactive visual-timer controls")
+reset_page()
+start({"reloadEnabled": True, "reloadInterval": 30, "visualTimer": True,
+       "clickEnabled": False, "monitorEnabled": False, "jitter": 0})
+time.sleep(1.0)
+check(page.evaluate("!!document.getElementById('__mcr_timer')"), "the overlay mounts")
+page.evaluate("document.querySelector('#__mcr_timer [data-act=\"pause\"]').click()")
+time.sleep(0.6)
+st = job_status()
+check(st.get("paused") is True, f"its Pause button pauses the job ({st.get('paused')})")
+check(page.evaluate("!!document.getElementById('__mcr_timer')"),
+      "and the overlay stays mounted while paused, rather than disappearing with no way back")
+page.evaluate("document.querySelector('#__mcr_timer [data-act=\"play\"]').click()")
+time.sleep(0.6)
+check(job_status().get("paused") is False, "its Play button resumes the job")
+page.evaluate("document.querySelector('#__mcr_timer [data-act=\"stop\"]').click()")
+time.sleep(0.6)
+check(job_status()["running"] is False, "its Stop button stops the job")
+
+# ------------------------------------------------- 58. sequenced click targets
+
+suite("58. sequenced click targets")
+reset_page()
+page.evaluate("sessionStorage.clear()")
+start({"reloadEnabled": False, "clickEnabled": False, "monitorEnabled": True, "monitorInterval": 1,
+       "keywords": ["CLICKTARGET"], "monitorMode": "found", "stopOnMatch": False, "onDetect": "continue",
+       "alertSound": False, "alertNotify": False, "alertHighlight": False, "jitter": 0,
+       "clickTargets": [{"mode": "selector", "selector": "#btn", "trigger": "onDetection", "clickCount": 1}]})
+time.sleep(1.0)
+set_status("CLICKTARGET is here")
+time.sleep(1.5)
+s = stats()
+check(s.get("clicks", 0) >= 1, f"an 'onDetection' click target fires on a keyword match ({s})")
+stop()
+
+reset_page()
+page.evaluate("sessionStorage.clear()")
+start({"reloadEnabled": True, "reloadInterval": 1.2, "clickEnabled": False, "monitorEnabled": False,
+       "jitter": 0, "clickDelay": 0.3,
+       "clickTargets": [{"mode": "selector", "selector": "#far", "trigger": "refresh", "clickCount": 1}]})
+time.sleep(3.0)
+repage()
+s2 = stats()
+check(s2.get("farClicks", 0) >= 1, f"a 'refresh' click target fires after each reload ({s2})")
+stop()
+
+reset_page()
+before_ids = set(json.loads(sw.evaluate("chrome.tabs.query({}).then(t=>JSON.stringify(t.map(x=>x.id)))")))
+start({"reloadEnabled": False, "clickEnabled": False, "monitorEnabled": True, "monitorInterval": 1,
+       "keywords": ["NEWTABKEY"], "monitorMode": "found", "stopOnMatch": False, "onDetect": "continue",
+       "alertSound": False, "alertNotify": False, "alertHighlight": False, "jitter": 0,
+       "clickTargets": [{"mode": "selector", "selector": "#link", "trigger": "newTab"}]})
+time.sleep(1.0)
+attached = sw.evaluate(f"jobs.get({tab_id})?.attached === true")
+check(attached is False, "a newTab-only click target never attaches the debugger")
+set_status("NEWTABKEY is here")
+time.sleep(1.5)
+after_tabs = json.loads(sw.evaluate(
+    "chrome.tabs.query({}).then(t=>JSON.stringify(t.map(x=>({id:x.id,url:x.url}))))"))
+opened = [t for t in after_tabs if t["id"] not in before_ids]
+check(any("newtab-target" in t.get("url", "") for t in opened),
+      f"'newTab' opens the link's href in a new tab instead of clicking it ({opened})")
+for t in opened:
+    sw.evaluate(f"chrome.tabs.remove({t['id']}).catch(()=>{{}})")
+stop()
+
+# -------------------------------------------------------- 59. cookie automation
+
+suite("59. cookie automation")
+COOKIE_URL = SITE
+sw.evaluate(f"chrome.cookies.remove({{url:{json.dumps(COOKIE_URL)}, name:'loop_test'}})")
+reset_page()
+start({"reloadEnabled": True, "reloadInterval": 1, "clickEnabled": False, "monitorEnabled": False,
+       "jitter": 0, "cookieRulesEnabled": True,
+       "cookieRules": [{"name": "loop_test", "value": "1", "action": "add", "timing": "before"}]})
+time.sleep(2.2)
+cookie = sw.evaluate(
+    f"chrome.cookies.get({{url:{json.dumps(COOKIE_URL)}, name:'loop_test'}}).then(c=>c?c.value:null)")
+check(cookie == "1", f"a 'before' add rule sets the cookie ahead of the refresh ({cookie})")
+stop()
+
+start({"reloadEnabled": True, "reloadInterval": 1, "clickEnabled": False, "monitorEnabled": False,
+       "jitter": 0, "cookieRulesEnabled": True,
+       "cookieRules": [{"name": "loop_test", "value": "", "action": "delete", "timing": "after"}]})
+time.sleep(2.2)
+cookie2 = sw.evaluate(
+    f"chrome.cookies.get({{url:{json.dumps(COOKIE_URL)}, name:'loop_test'}}).then(c=>c?c.value:null)")
+check(cookie2 is None, f"an 'after' delete rule removes the cookie once the refresh has fired ({cookie2})")
+stop()
+
+sw.evaluate(f"chrome.cookies.set({{url:{json.dumps(COOKIE_URL)}, name:'loop_test', value:'1'}})")
+start({"reloadEnabled": True, "reloadInterval": 1, "clickEnabled": False, "monitorEnabled": False,
+       "jitter": 0, "cookieRulesEnabled": False,
+       "cookieRules": [{"name": "loop_test", "value": "", "action": "delete", "timing": "before"}]})
+time.sleep(2.2)
+cookie3 = sw.evaluate(
+    f"chrome.cookies.get({{url:{json.dumps(COOKIE_URL)}, name:'loop_test'}}).then(c=>c?c.value:null)")
+check(cookie3 == "1",
+      f"cookieRulesEnabled: false means a present rule never runs ({cookie3})")
+stop()
+sw.evaluate(f"chrome.cookies.remove({{url:{json.dumps(COOKIE_URL)}, name:'loop_test'}})")
+reset_page()
+
+# ---------------------------------------- 60. click-target editor, real popup UI
+
+suite("60. click-target editor — driven through the real popup UI, not seeded cfg")
+reset_page()
+sw.evaluate("chrome.storage.local.remove(['profile:%s', 'profile:%s/'])" % (SITE.rstrip("/"), SITE.rstrip("/")))
+pop = open_popup()
+if check(pop is not None, "popup opened for the click-target editor"):
+    popup_set(pop, {"ctSelector": "#btn", "ctTrigger": "onDetection"})
+    pop.evaluate("document.getElementById('ctAdd').click()")
+    time.sleep(0.2)
+    rows = pop.evaluate("document.querySelectorAll('#clickTargetList .item').length")
+    check(rows == 1, f"the real Add button renders the target in the list ({rows})")
+
+    popup_set(pop, {"ctSelector": "#far", "ctTrigger": "refresh"})
+    pop.evaluate("document.getElementById('ctAdd').click()")
+    time.sleep(0.2)
+    rows2 = pop.evaluate("document.querySelectorAll('#clickTargetList .item').length")
+    check(rows2 == 2, f"a second target adds to the list rather than replacing it ({rows2})")
+
+    # Edit the first row in place.
+    pop.evaluate("document.querySelectorAll('#clickTargetList .mini')[0].click()")
+    time.sleep(0.2)
+    check(pop.evaluate("document.getElementById('ctSelector').value") == "#btn",
+          "clicking a row's edit (pencil) button repopulates the form")
+    popup_set(pop, {"ctSelector": "#btn", "ctTrigger": "onDetection"})
+    pop.evaluate("document.getElementById('ctAdd').click()")
+    time.sleep(0.2)
+    check(pop.evaluate("document.querySelectorAll('#clickTargetList .item').length") == 2,
+          "saving an edit replaces the row rather than adding a third")
+
+    # reloadEnabled is off, so nothing drives scanBeforeReload — and
+    # monitorInterval defaults to 0, which is scheduleMonitor's own "don't
+    # schedule anything" value (background.js:2417). Without an explicit
+    # interval here there is no scan of any kind for set_status() below to
+    # ever be caught by.
+    popup_set(pop, {"monitorMode": "found", "monitorEnabled": True, "monitorInterval": 1,
+                    "reloadEnabled": False, "onDetect": "continue"})
+    pop.evaluate("(()=>{document.getElementById('kwInput').value='MULTICLICKTARGET';"
+                 "document.getElementById('kwAdd').click()})()")
+    time.sleep(0.2)
+    pop.evaluate("document.getElementById('toggle').click()")
+    time.sleep(0.6)
+    st = job_status()
+    targets = st.get("cfg", {}).get("clickTargets", [])
+    check(len(targets) == 2, f"both real UI-added targets reach the live job, in order ({targets})")
+    check(targets[0].get("selector") == "#btn" and targets[0].get("trigger") == "onDetection",
+          "first target keeps its own selector and trigger")
+    check(targets[1].get("selector") == "#far" and targets[1].get("trigger") == "refresh",
+          "second target keeps its own, separately")
+
+    # Both actually fire — the 'onDetection' one on the match just below, the
+    # 'refresh' one is covered end-to-end already in suite 58; this suite's
+    # job is proving the *editor*, not re-proving the firing mechanism.
+    set_status("MULTICLICKTARGET is here")
+    time.sleep(1.8)
+    s = stats()
+    check(s.get("clicks", 0) >= 1, f"the UI-added onDetection target actually fires on the match ({s})")
+    stop()
+
+    # Remove one.
+    pop2 = open_popup()
+    time.sleep(0.3)
+    rows3 = pop2.evaluate("document.querySelectorAll('#clickTargetList .item').length")
+    if check(rows3 == 2, "both targets persisted across reopening the popup"):
+        pop2.evaluate("document.querySelectorAll('#clickTargetList .mini')[1].click()")  # first row's remove (x)
+        time.sleep(0.3)
+        check(pop2.evaluate("document.querySelectorAll('#clickTargetList .item').length") == 1,
+              "clicking a row's remove button actually deletes just that one")
+    close_popup()
+sw.evaluate("chrome.storage.local.remove(['profile:%s', 'profile:%s/'])" % (SITE.rstrip("/"), SITE.rstrip("/")))
+
+# ------------------------------------------ 61. cookie-rule editor, real popup UI
+
+suite("61. cookie-rule editor — driven through the real popup UI, not seeded cfg")
+reset_page()
+pop = open_popup()
+if check(pop is not None, "popup opened for the cookie-rule editor"):
+    popup_set(pop, {"cookieRulesEnabled": True})
+    popup_set(pop, {"crName": "loop_ui_test", "crValue": "1", "crAction": "add", "crTiming": "before"})
+    pop.evaluate("document.getElementById('crAdd').click()")
+    time.sleep(0.2)
+    check(pop.evaluate("document.querySelectorAll('#cookieRuleList .item').length") == 1,
+          "the real Add button renders the rule in the list")
+
+    pop.evaluate("document.querySelectorAll('#cookieRuleList .mini')[0].click()")
+    time.sleep(0.2)
+    check(pop.evaluate("document.getElementById('crName').value") == "loop_ui_test",
+          "clicking edit repopulates the rule form")
+    popup_set(pop, {"crValue": "2"})
+    pop.evaluate("document.getElementById('crAdd').click()")
+    time.sleep(0.2)
+    check(pop.evaluate("document.querySelectorAll('#cookieRuleList .item').length") == 1,
+          "saving an edit replaces the row, not adds a second")
+
+    pop.evaluate("document.getElementById('toggle').click()")
+    time.sleep(0.6)
+    rules = job_status().get("cfg", {}).get("cookieRules", [])
+    check(len(rules) == 1 and rules[0].get("value") == "2",
+          f"the edited value reaches the live job ({rules})")
+    stop()
+
+    pop2 = open_popup()
+    time.sleep(0.3)
+    if check(pop2.evaluate("document.querySelectorAll('#cookieRuleList .item').length") == 1,
+             "the rule persisted across reopening the popup"):
+        pop2.evaluate("document.querySelectorAll('#cookieRuleList .mini')[1].click()")
+        time.sleep(0.3)
+        check(pop2.evaluate("document.querySelectorAll('#cookieRuleList .item').length") == 0,
+              "the real remove button actually deletes it")
+    close_popup()
+sw.evaluate("chrome.storage.local.remove(['profile:%s', 'profile:%s/'])" % (SITE.rstrip("/"), SITE.rstrip("/")))
+
+# --------------------------------------- 62. voice announcements, real popup UI
+
+suite("62. voice announcements — driven through the real popup UI")
+reset_page()
+pop = open_popup()
+if check(pop is not None, "popup opened for voice announcements"):
+    popup_set(pop, {"voiceAnnounce": True, "voiceRate": 1.4})
+    time.sleep(0.2)
+    pop.evaluate("document.getElementById('toggle').click()")
+    time.sleep(0.6)
+    cfg = job_status().get("cfg", {})
+    check(cfg.get("voiceAnnounce") is True, "the real checkbox reaches the live job")
+    check(abs((cfg.get("voiceRate") or 0) - 1.4) < 0.01,
+          f"the real rate slider reaches the live job ({cfg.get('voiceRate')})")
+    pop.evaluate("document.getElementById('testVoice').click()")
+    time.sleep(0.8)
+    hidden = pop.evaluate("document.getElementById('banner').classList.contains('hidden')")
+    check(hidden is True, "clicking the real Play button round-trips without surfacing an error banner")
+    stop()
+
+# --------------------------------------- 63. on-page banner, hover pauses it
+
+suite("63. on-page banner — hovering pauses the auto-dismiss timer")
+reset_page()
+set_status("idle")
+start({**MON, "keywords": ["HOVERBANNER"], "monitorMode": "found", "onPageBanner": True,
+       "stopOnMatch": False, "onDetect": "continue"})
+time.sleep(1.0)
+set_status("HOVERBANNER is here")
+time.sleep(1.0)
+if check(page.evaluate("!!document.getElementById('__mcr_banner')"), "the banner mounts on a match"):
+    page.evaluate("document.getElementById('__mcr_banner')"
+                  ".dispatchEvent(new MouseEvent('mouseenter', {bubbles:true}))")
+    time.sleep(8.5)  # past the ~8s window it would otherwise auto-dismiss within
+    check(page.evaluate("!!document.getElementById('__mcr_banner')"),
+          "hovering keeps it from auto-dismissing")
+    page.evaluate("document.getElementById('__mcr_banner')"
+                  ".dispatchEvent(new MouseEvent('mouseleave', {bubbles:true}))")
+    # Hover *paused* the clock near the very start of the banner's life, so
+    # leaving resumes a countdown with almost the full window still left on
+    # it — not "dismisses immediately because a lot of wall-clock time
+    # already passed while hovered". A short wait here would be testing the
+    # wrong thing; this proves the timer actually resumed, not that it reset.
+    time.sleep(1.0)
+    check(page.evaluate("!!document.getElementById('__mcr_banner')"),
+          "leaving does not dismiss it immediately — the paused time is still owed")
+    time.sleep(7.5)
+    check(not page.evaluate("!!document.getElementById('__mcr_banner')"),
+          "and it dismisses once that resumed countdown actually elapses")
+stop()
+
+# --------------------------------------- 64. visual-timer Reset button
+
+suite("64. interactive visual-timer controls — Reset")
+reset_page()
+start({"reloadEnabled": True, "reloadInterval": 30, "visualTimer": True,
+       "clickEnabled": False, "monitorEnabled": False, "jitter": 0})
+time.sleep(1.0)
+before = job_status().get("nextReloadIn")
+time.sleep(3.0)
+mid = job_status().get("nextReloadIn")
+if check(before is not None and mid is not None and mid < before - 2000,
+         f"the countdown is actually ticking down before Reset ({before} -> {mid})"):
+    page.evaluate("document.querySelector('#__mcr_timer [data-act=\"reset\"]').click()")
+    time.sleep(0.5)
+    after = job_status().get("nextReloadIn")
+    check(after is not None and after > mid + 2000,
+          f"its Reset button pushes the countdown back out to a fresh interval ({mid} -> {after})")
+stop()
+
+# ------------------------------- 65. settings-page UI drives global defaults
+
+suite("65. settings-page UI drives global defaults, not just storage directly")
+sw.evaluate("chrome.storage.local.remove('settings')")
+time.sleep(0.3)
+opt = open_options()
+if check(opt is not None, "settings page opened for defaults"):
+    opt.evaluate("document.querySelector('.sideb[data-sec=\"monitor\"]').click()")
+    time.sleep(0.3)
+    opt.evaluate("(()=>{const e=document.getElementById('defaultKeywords');"
+                 "e.value='foo\\nbar';e.dispatchEvent(new Event('change',{bubbles:true}))})()")
+    time.sleep(0.4)
+    opt.evaluate("document.querySelector('.sideb[data-sec=\"notify\"]').click()")
+    time.sleep(0.3)
+    opt.evaluate("(()=>{const e=document.getElementById('defaultNotifyTitleTemplate');"
+                 "e.value='T:{keyword}';e.dispatchEvent(new Event('change',{bubbles:true}))})()")
+    time.sleep(0.4)
+    opt.evaluate("(()=>{const e=document.getElementById('defaultVoiceAnnounce');"
+                 "e.checked=true;e.dispatchEvent(new Event('change',{bubbles:true}))})()")
+    time.sleep(0.4)
+    opt.evaluate("(()=>{const e=document.getElementById('defaultOnPageBanner');"
+                 "e.checked=true;e.dispatchEvent(new Event('change',{bubbles:true}))})()")
+    time.sleep(0.4)
+    saved = json.loads(sw.evaluate(
+        "chrome.storage.local.get('settings').then(o=>JSON.stringify(o.settings||{}))"))
+    check(saved.get("defaultKeywords") == ["foo", "bar"],
+          f"the real default-keywords textarea persists ({saved.get('defaultKeywords')})")
+    check(saved.get("defaultNotifyTitleTemplate") == "T:{keyword}",
+          "the real notify-title-template field persists")
+    check(saved.get("defaultVoiceAnnounce") is True, "the real voice-announce default checkbox persists")
+    check(saved.get("defaultOnPageBanner") is True, "the real on-page-banner default checkbox persists")
+    prof = json.loads(sw.evaluate(
+        "loadProfile('http://a-brand-new-site-for-suite-65.example/').then(p=>JSON.stringify(p))"))
+    check(prof.get("keywords") == ["foo", "bar"],
+          "and a freshly-seeded profile reflects what the UI set, not just what storage happens to hold")
+sw.evaluate("chrome.storage.local.remove('settings')")
+
+# ------------------------------------------- 66. start at a specific date/time
+
+suite("66. start at a specific date/time")
+reset_page()
+pop = open_popup()
+if check(pop is not None, "popup opened for start-at-datetime"):
+    target = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() + 3))
+    popup_set(pop, {"startMode": "datetime", "startAt": target,
+                    "reloadEnabled": True, "clickEnabled": False, "monitorEnabled": False})
+    time.sleep(0.2)
+    check(pop.evaluate("document.getElementById('startAtCard').classList.contains('hidden')") is False,
+          "picking Date & time reveals the startAt field")
+    check(pop.evaluate("document.getElementById('startDelayCard').classList.contains('hidden')") is True,
+          "and hides the plain-delay field")
+    pop.evaluate("document.getElementById('toggle').click()")
+    time.sleep(0.5)
+    remaining = job_status().get("nextReloadIn")
+    check(remaining is not None and 0 < remaining < 4000,
+          f"the first reload is scheduled for the chosen wall-clock time ({remaining}ms)")
+    stop()
+
+# ------------------------------- 67. settings profiles, real popup UI round trip
+
+suite("67. settings profiles — save and apply via the real popup UI")
+sw.evaluate("chrome.storage.local.remove('settings')")
+time.sleep(0.3)
+reset_page()
+pop = open_popup()
+if check(pop is not None, "popup opened for settings profiles"):
+    popup_set(pop, {"reloadInterval": 42})
+    time.sleep(0.2)
+    pop.evaluate("(()=>{document.getElementById('profileNameInput').value='TestProfileA';"
+                 "document.getElementById('profileSaveBtn').click();})()")
+    time.sleep(0.5)
+    saved = json.loads(sw.evaluate(
+        "chrome.storage.local.get('settings').then(o=>JSON.stringify(o.settings.settingsProfiles||[]))"))
+    check(any(p.get("name") == "TestProfileA" and p.get("cfg", {}).get("reloadInterval") == 42 for p in saved),
+          f"the real Save button writes a real profile snapshot ({saved})")
+
+    popup_set(pop, {"reloadInterval": 999})
+    time.sleep(0.2)
+    idx = next((i for i, p in enumerate(saved) if p.get("name") == "TestProfileA"), None)
+    if check(idx is not None, "the saved profile is findable to apply"):
+        pop.evaluate(f"(()=>{{const s=document.getElementById('profileApply');"
+                     f"s.value='{idx}';s.dispatchEvent(new Event('change',{{bubbles:true}}));}})()")
+        time.sleep(0.4)
+        reverted = pop.evaluate("document.getElementById('reloadInterval').value")
+        check(float(reverted) == 42, f"the real Apply select restores the saved value in the form ({reverted})")
+        pop.evaluate("document.getElementById('toggle').click()")
+        time.sleep(0.6)
+        check(job_status().get("cfg", {}).get("reloadInterval") == 42,
+              "and the reverted value reaches the live job")
+        stop()
+sw.evaluate("chrome.storage.local.remove('settings')")
+
+# --------------------------------- 68. custom scripts, real settings UI + firing
+
+suite("68. custom scripts — added via the real settings UI, fire at each trigger")
+sw.evaluate("chrome.storage.local.remove('settings')")
+time.sleep(0.3)
+opt = open_options()
+if check(opt is not None, "settings page opened for custom scripts"):
+    opt.evaluate("document.querySelector('.sideb[data-sec=\"scripts\"]').click()")
+    time.sleep(0.3)
+
+    def add_script(name, pattern, trigger, code, pattern_mode="whitelist"):
+        opt.evaluate(
+            "(()=>{"
+            f"document.getElementById('scriptName').value={json.dumps(name)};"
+            f"document.getElementById('scriptPattern').value={json.dumps(pattern)};"
+            f"document.getElementById('scriptPatternMode').value={json.dumps(pattern_mode)};"
+            f"document.getElementById('scriptTrigger').value={json.dumps(trigger)};"
+            "document.getElementById('scriptEnabled').checked=true;"
+            f"document.getElementById('scriptCode').value={json.dumps(code)};"
+            "document.getElementById('scriptAdd').click();"
+            "})()")
+        time.sleep(0.4)
+
+    def edit_first_script(**fields):
+        opt.evaluate("document.querySelectorAll('#scriptList .hookb')[0].click()")  # pencil
+        time.sleep(0.2)
+        for k, v in fields.items():
+            opt.evaluate(f"document.getElementById({json.dumps(k)}).value={json.dumps(v)}")
+        opt.evaluate("document.getElementById('scriptAdd').click()")
+        time.sleep(0.4)
+
+    # onUrlOpen — the fix for a real gap this suite's first version found:
+    # a job started on an already-loaded page never fired an 'afterLoad'
+    # script until the *next* reload, because that trigger only runs from
+    # rearmAfterRefresh(), which nothing calls at job start.
+    add_script("Marker", "127.0.0.1", "onUrlOpen", "sessionStorage.onUrlOpenRan='1';")
+    check(opt.evaluate("document.querySelectorAll('#scriptList .hookrow').length") == 1,
+          "the real Add button renders the script in the list")
+    saved = json.loads(sw.evaluate(
+        "chrome.storage.local.get('settings').then(o=>JSON.stringify(o.settings.customScripts||[]))"))
+    check(len(saved) == 1 and saved[0].get("pattern") == "127.0.0.1" and saved[0].get("enabled") is True
+          and saved[0].get("patternMode") == "whitelist",
+          f"and writes a real, enabled, whitelisted entry to storage ({saved})")
+
+    reset_page()
+    start({"reloadEnabled": True, "reloadInterval": 30, "clickEnabled": False, "monitorEnabled": False, "jitter": 0})
+    time.sleep(1.0)
+    check(page.evaluate("sessionStorage.onUrlOpenRan") == "1",
+          "onUrlOpen fires immediately when the job starts, on an already-loaded page")
+    stop()
+
+    # afterLoad — must NOT have fired on that same start (nothing set it),
+    # and must fire only once an actual subsequent reload happens.
+    edit_first_script(scriptTrigger="afterLoad", scriptCode="sessionStorage.afterLoadRan='1';")
+    reset_page()
+    start({"reloadEnabled": True, "reloadInterval": 1, "clickEnabled": False, "monitorEnabled": False, "jitter": 0})
+    time.sleep(0.3)
+    check(page.evaluate("sessionStorage.afterLoadRan") != "1",
+          "afterLoad does not fire on the initial load — only onUrlOpen does")
+    time.sleep(2.0)
+    repage()
+    check(page.evaluate("sessionStorage.afterLoadRan") == "1",
+          "but it does fire once an actual reload has happened")
+    stop()
+
+    edit_first_script(scriptTrigger="beforeRefresh", scriptCode="sessionStorage.beforeRefreshRan='1';")
+    reset_page()
+    start({"reloadEnabled": True, "reloadInterval": 1, "clickEnabled": False, "monitorEnabled": False, "jitter": 0})
+    time.sleep(2.2)
+    repage()
+    check(page.evaluate("sessionStorage.beforeRefreshRan") == "1",
+          "beforeRefresh fires ahead of the reload")
+    stop()
+
+    edit_first_script(scriptTrigger="onFound", scriptCode="sessionStorage.onFoundRan='1';")
+    reset_page()
+    set_status("idle")
+    start({**MON, "keywords": ["SCRIPTMATCH"], "monitorMode": "found",
+           "stopOnMatch": False, "onDetect": "continue"})
+    time.sleep(1.0)
+    set_status("SCRIPTMATCH is here")
+    time.sleep(1.2)
+    check(page.evaluate("sessionStorage.onFoundRan") == "1",
+          "onFound fires when the watch matches in 'found' mode")
+    stop()
+
+    edit_first_script(scriptTrigger="onLost", scriptCode="sessionStorage.onLostRan='1';")
+    reset_page()
+    set_status("present")
+    start({**MON, "keywords": ["present"], "monitorMode": "lost",
+           "stopOnMatch": False, "onDetect": "continue"})
+    time.sleep(1.0)
+    set_status("vanished")
+    time.sleep(1.2)
+    check(page.evaluate("sessionStorage.onLostRan") == "1",
+          "onLost fires when the watch matches in 'lost' mode, not onFound's code")
+
+    stop()
+
+    # Whitelist vs blacklist — same pattern, inverted meaning. Uses onUrlOpen
+    # (fires immediately at start) rather than afterLoad, since this is
+    # testing pattern-mode logic, not trigger timing — afterLoad needs an
+    # actual subsequent reload to ever run at all (see the gap above), which
+    # a fixed 30s reloadInterval never provides inside this test's wait.
+    # start() needs *something* enabled — reloadEnabled:False alongside
+    # clickEnabled/monitorEnabled:False made startJob() refuse outright
+    # ("Enable auto-reload, auto-click, or the page monitor"), which meant
+    # the whitelist check below was passing for the wrong reason: the job
+    # never started at all, so of course the marker never got set. A large
+    # reloadInterval keeps a real reload from ever firing inside the wait,
+    # exactly like the onUrlOpen test above.
+    edit_first_script(scriptTrigger="onUrlOpen", scriptPattern="never-matches-anything.example",
+                       scriptCode="sessionStorage.shouldNotRun='1';")
+    reset_page()
+    start({"reloadEnabled": True, "reloadInterval": 30, "clickEnabled": False,
+           "monitorEnabled": False, "jitter": 0})
+    time.sleep(1.0)
+    check(page.evaluate("sessionStorage.shouldNotRun") != "1",
+          "a whitelist entry whose pattern does not match this page never fires")
+    stop()
+
+    opt.evaluate("document.querySelectorAll('#scriptList .hookb')[0].click()")
+    time.sleep(0.2)
+    opt.evaluate("document.getElementById('scriptPatternMode').value='blacklist'")
+    opt.evaluate("document.getElementById('scriptCode').value=\"sessionStorage.blacklistRan='1';\"")
+    opt.evaluate("document.getElementById('scriptAdd').click()")
+    time.sleep(0.4)
+    reset_page()
+    start({"reloadEnabled": True, "reloadInterval": 30, "clickEnabled": False,
+           "monitorEnabled": False, "jitter": 0})
+    time.sleep(1.0)
+    check(page.evaluate("sessionStorage.blacklistRan") == "1",
+          "flipping the same pattern to Blacklist makes it fire everywhere the pattern does NOT match")
+    stop()
+
+    # Delete needs real confirmation now — Cancel must not delete.
+    opt.evaluate("document.querySelectorAll('#scriptList .hookb.danger')[0].click()")
+    time.sleep(0.3)
+    check(opt.evaluate("document.getElementById('scriptDeleteOverlay').classList.contains('hidden')") is False,
+          "clicking Delete opens a confirmation dialog instead of deleting instantly")
+    opt.evaluate("document.getElementById('scriptDeleteCancel').click()")
+    time.sleep(0.3)
+    afterCancel = json.loads(sw.evaluate(
+        "chrome.storage.local.get('settings').then(o=>JSON.stringify(o.settings.customScripts||[]))"))
+    check(len(afterCancel) == 1, f"Cancel leaves the script in place ({afterCancel})")
+
+    opt.evaluate("document.querySelectorAll('#scriptList .hookb.danger')[0].click()")
+    time.sleep(0.3)
+    opt.evaluate("document.getElementById('scriptDeleteConfirm').click()")
+    time.sleep(0.3)
+    remaining = json.loads(sw.evaluate(
+        "chrome.storage.local.get('settings').then(o=>JSON.stringify(o.settings.customScripts||[]))"))
+    check(len(remaining) == 0, f"confirming Delete actually removes it ({remaining})")
+sw.evaluate("chrome.storage.local.remove('settings')")
+reset_page()
+
+# ----------------------------------------- 69. script marketplace, stubbed fetch
+
+suite("69. script marketplace — install without depending on GitHub being live")
+sw.evaluate("chrome.storage.local.remove('settings')")
+time.sleep(0.3)
+opt = open_options()
+if check(opt is not None, "settings page opened for the marketplace"):
+    opt.evaluate("document.querySelector('.sideb[data-sec=\"scripts\"]').click()")
+    time.sleep(0.3)
+    # Never depend on the real marketplace.json actually being live on GitHub
+    # Pages — stub fetch for this one URL so the suite is deterministic either
+    # way, and still exercises the real render/install code path.
+    opt.evaluate("""
+      window.__origFetch = window.fetch.bind(window);
+      window.fetch = (url, opts) => String(url).includes('marketplace.json')
+        ? Promise.resolve({ ok: true, json: () => Promise.resolve([
+            { name: 'Stub Script', description: 'a fake catalog entry for testing',
+              trigger: 'afterLoad', suggestedPattern: 'example.com', code: 'console.log(1)' },
+          ]) })
+        : window.__origFetch(url, opts);
+    """)
+    opt.evaluate("document.getElementById('browseMarketplace').click()")
+    time.sleep(0.6)
+    check(opt.evaluate("document.querySelectorAll('#marketplaceList .hookrow').length") == 1,
+          "the stubbed catalog entry renders")
+    opt.evaluate("document.querySelectorAll('#marketplaceList .hookb')[0].click()")
+    time.sleep(0.4)
+    installed = json.loads(sw.evaluate(
+        "chrome.storage.local.get('settings').then(o=>JSON.stringify(o.settings.customScripts||[]))"))
+    check(len(installed) == 1 and installed[0].get("name") == "Stub Script"
+          and installed[0].get("enabled") is False,
+          f"Install adds it to Custom scripts, disabled by default ({installed})")
+sw.evaluate("chrome.storage.local.remove('settings')")
+
+# ------------------------------- 70. custom-script matching reuses ruleMatches()
+
+suite("70. custom-script URL matching reuses the same ruleMatches() Rules use")
+m1 = sw.evaluate("ruleMatches({pattern:'example.com/queue*', enabled:true}, 'https://example.com/queue/5')")
+check(m1 is True, "a wildcard pattern matches")
+m2 = sw.evaluate("ruleMatches({pattern:'example.com/queue*', enabled:true}, 'https://example.com/other')")
+check(m2 is False, "a non-matching URL is rejected")
+m3 = sw.evaluate("ruleMatches({pattern:'example.com', enabled:false}, 'https://example.com/')")
+check(m3 is False, "a disabled entry never matches, regardless of pattern")
 
 # ------------------------------------------------------------------- report
 

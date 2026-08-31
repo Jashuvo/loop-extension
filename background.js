@@ -89,6 +89,13 @@ const DEFAULTS = {
   // every reload after the first always uses the normal interval regardless
   // of this value; see the comment in startJob().
   startDelay: 0,
+  // 'datetime' computes the same "first reload only" delay from startAt
+  // instead of startDelay — see startDelayMs(). Absent on every profile
+  // saved before this existed, which is why the check is ===  'datetime'
+  // rather than === 'delay': a missing field must behave exactly like
+  // 'delay' always has, with zero migration.
+  startMode: 'delay', // 'delay' | 'datetime'
+  startAt: '', // 'YYYY-MM-DDTHH:MM'
   // 'follow' keeps reloading wherever the page ended up; 'original' returns to
   // the URL the job was started on after any redirect or in-page navigation.
   urlMode: 'follow',
@@ -181,6 +188,30 @@ const DEFAULTS = {
   // for every page you watched.
   webhookEnabled: true,
   webhookUrl: '', // legacy per-site endpoint, still honoured if one was saved
+  // Blank means "use the built-in title/message" exactly as before — see
+  // applyTemplate() and fireAlert(). {keyword} {event} {website} are the
+  // supported placeholders.
+  notifyTitleTemplate: '',
+  notifyMessageTemplate: '',
+  // Speaks the same title/message a desktop notification would show, through
+  // the offscreen document (no window in a service worker — see speak()).
+  // Chrome-only, gated the same way Sound is (CAN_SOUND).
+  voiceAnnounce: false,
+  voiceName: '', // '' = the platform's default voice
+  voiceRate: 1,
+  // A toast drawn on the matched page itself, separate from the outline the
+  // highlight already draws — see notifyBanner(). Reuses timerPosition rather
+  // than a second corner-picker.
+  onPageBanner: false,
+
+  // clicking — additional, sequenced targets. Every field above this point
+  // still governs the single interval/afterLoad click exactly as before; an
+  // empty clickTargets is a no-op, so existing jobs are unaffected.
+  clickTargets: [], // [{ mode, x, y, selector, trigger, clickCount }]
+
+  // cookies
+  cookieRulesEnabled: false, // independent of cookieRules.length — see normalise()
+  cookieRules: [], // [{ name, value, action, timing }]
 
   // shared
   jitter: 0,
@@ -223,6 +254,11 @@ const PREF_DEFAULTS = {
   defaultScanBeforeReload: true,
   defaultAfterLoadScanDelay: 0,
   defaultMatchLogic: 'any',
+  // Seeds a brand-new site's keyword list the same way defaultMatchType etc.
+  // already seed everything else about a fresh Watch panel — see
+  // profileSeed(). Distinct from keywordTemplates (a saved set applied by
+  // hand, any time) and from a site's own keywords once it has any.
+  defaultKeywords: [],
   defaultNotify: true,
   defaultSound: true,
   defaultFocus: false,
@@ -231,10 +267,33 @@ const PREF_DEFAULTS = {
   defaultOnDetect: 'stop',
   defaultAlarmCaptcha: false,
   defaultAlarmError: false,
+  defaultNotifyTitleTemplate: '',
+  defaultNotifyMessageTemplate: '',
+  defaultVoiceAnnounce: false,
+  defaultVoiceName: '',
+  defaultVoiceRate: 1,
+  defaultOnPageBanner: false,
   presets: [5, 10, 30, 60, 300, 600, 1800],
   autoStartUrls: [],
   webhooks: [],
   keywordTemplates: [],
+  // {name, cfg} — cfg is a full readForm()-shaped job config, unlike
+  // keywordTemplates' narrow {keywords, matchType}. See writeForm()/
+  // readForm() in popup.js: saving is one readForm() call, applying is one
+  // writeForm() call, since both are already fully generic over every field.
+  settingsProfiles: [],
+  // {name, code, pattern, patternMode, trigger, enabled} — global and
+  // URL-pattern scoped, like Rules, not per-job: a real code editor doesn't
+  // fit the popup, and "runs wherever this pattern matches" is the same
+  // model ARP's own Custom Scripts uses. `patternMode: 'whitelist'` (default)
+  // runs only where the pattern matches; `'blacklist'` inverts it — runs
+  // everywhere the pattern does NOT match. `trigger` is one of
+  // 'onUrlOpen' | 'beforeRefresh' | 'afterLoad' | 'onFound' | 'onLost' |
+  // 'onChanged' — see runCustomScripts() and its call sites for exactly when
+  // each one fires. Loop has no 'before page load' injection point the way
+  // ARP's settings UI lists one; see runCustomScripts()'s own comment for why
+  // that's a deliberate exclusion, not an oversight.
+  customScripts: [],
   refreshOnUrlOpen: true,
   refreshOnRestart: false,
   // Distinct from refreshOnRestart: that one reopens a closed tab exactly
@@ -426,6 +485,14 @@ const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const finite = (v, fallback) =>
   (v === null || v === '' || !Number.isFinite(Number(v)) ? fallback : Number(v));
 const hms = (h, m, s) => (Number(h) || 0) * 3600 + (Number(m) || 0) * 60 + (Number(s) || 0);
+/**
+ * Substitutes {keyword}/{event}/{website}-style placeholders into a
+ * user-written notification template. A missing var becomes '' rather than
+ * leaving the literal placeholder in place — matches how `t()`'s own `{sub}`
+ * substitution behaves for i18n strings.
+ */
+const applyTemplate = (str, vars) => String(str || '')
+  .replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ''));
 
 /** Interval in ms for one reload cycle, honouring the interval mode + jitter. */
 function reloadDelay(cfg) {
@@ -438,6 +505,22 @@ function reloadDelay(cfg) {
     return jitterMs(hms(cfg.customH, cfg.customM, cfg.customS) || 1, cfg.jitter);
   }
   return jitterMs(cfg.reloadInterval, cfg.jitter);
+}
+
+/**
+ * The one-shot delay before a job's *first* reload — see the comment at the
+ * single call site in startJob() for why this must never be reused for a
+ * resume/apply path. 'datetime' mode reduces to the same kind of delay as
+ * 'delay' mode always has, just computed from a wall-clock target instead of
+ * a fixed number of seconds — mirrors scheduleDeadline()'s own
+ * new Date(...).getTime() + Number.isNaN parse of stopAt on the stop side.
+ */
+function startDelayMs(cfg) {
+  if (cfg.startMode === 'datetime' && cfg.startAt) {
+    const t = new Date(cfg.startAt).getTime();
+    if (!Number.isNaN(t)) return Math.max(0, t - Date.now());
+  }
+  return cfg.startDelay > 0 ? cfg.startDelay * 1000 : undefined;
 }
 
 /** Interval in ms, with ±jitter% applied. Never drops below 200ms. */
@@ -494,11 +577,30 @@ function normalise(cfg = {}) {
   }
   out.interactionDelay = clamp(Math.round(finite(out.interactionDelay, 0)), 0, 3600);
   out.startDelay = clamp(Math.round(finite(out.startDelay, 0)), 0, 86400);
+  if (!['delay', 'datetime'].includes(out.startMode)) out.startMode = 'delay';
   out.afterLoadScanDelay = clamp(Math.round(finite(out.afterLoadScanDelay, 0)), 0, 60);
   if (!['configured', 'element'].includes(out.clickMatchTarget)) out.clickMatchTarget = 'configured';
   if (!['any', 'all'].includes(out.matchLogic)) out.matchLogic = 'any';
   if (!['full', 'xhr'].includes(out.reloadMode)) out.reloadMode = 'full';
   out.xhrSelector = String(out.xhrSelector || '').trim();
+  out.notifyTitleTemplate = String(out.notifyTitleTemplate || '').trim();
+  out.notifyMessageTemplate = String(out.notifyMessageTemplate || '').trim();
+  out.voiceName = String(out.voiceName || '').trim();
+  out.voiceRate = clamp(finite(out.voiceRate, 1), 0.1, 10);
+  out.clickTargets = Array.isArray(out.clickTargets) ? out.clickTargets.map((tgt) => ({
+    mode: tgt.mode === 'selector' ? 'selector' : 'coords',
+    x: Math.round(Number(tgt.x) || 0),
+    y: Math.round(Number(tgt.y) || 0),
+    selector: String(tgt.selector || '').trim(),
+    trigger: ['refresh', 'onDetection', 'newTab'].includes(tgt.trigger) ? tgt.trigger : 'refresh',
+    clickCount: clamp(Math.round(Number(tgt.clickCount) || 1), 1, 10),
+  })).filter((tgt) => tgt.mode === 'coords' || tgt.selector) : [];
+  out.cookieRules = Array.isArray(out.cookieRules) ? out.cookieRules.map((r) => ({
+    name: String(r.name || '').trim(),
+    value: String(r.value || ''),
+    action: ['add', 'edit', 'delete'].includes(r.action) ? r.action : 'add',
+    timing: r.timing === 'after' ? 'after' : 'before',
+  })).filter((r) => r.name) : [];
   return out;
 }
 
@@ -643,6 +745,20 @@ function updateKeepalive() {
 
 // ------------------------------------------------------------------- debugger
 
+/**
+ * Whether a job's click configuration needs chrome.debugger attached at all.
+ * A clickTargets entry whose trigger is 'newTab' opens a link via
+ * chrome.tabs.create and never touches CDP — a job whose only click targets
+ * are 'newTab' ones must not attach, or it triggers the "being debugged" bar
+ * (and the layout reflow that comes with it) for a feature that has no use
+ * for either. Single source of truth for this so all four call sites (start,
+ * apply, restore, and the debugger-detach handler) agree.
+ */
+function needsDebugger(cfg) {
+  return cfg.clickEnabled || cfg.clickOnMatch
+    || (cfg.clickTargets || []).some((t) => t.trigger !== 'newTab');
+}
+
 async function ensureAttached(job) {
   if (job.attached) return;
   if (!chrome.debugger) {
@@ -762,7 +878,7 @@ async function resolvePoint(job, overrideSelector, overridePoint) {
   return { x: Math.round(res.x), y: Math.round(res.y) };
 }
 
-async function doClick(job, overrideSelector, overridePoint) {
+async function doClick(job, overrideSelector, overridePoint, overrideClickCount) {
   await ensureAttached(job);
 
   let pt = await resolvePoint(job, overrideSelector, overridePoint);
@@ -773,7 +889,8 @@ async function doClick(job, overrideSelector, overridePoint) {
   await moveTo(job, pt.x, pt.y);
   await sleep(rand(40, 90));
 
-  for (let i = 1; i <= job.cfg.clickCount; i++) {
+  const count = overrideClickCount || job.cfg.clickCount;
+  for (let i = 1; i <= count; i++) {
     const common = { x: pt.x, y: pt.y, button: 'left', clickCount: i, pointerType: 'mouse' };
     await cdp(job.tabId, 'Input.dispatchMouseEvent', {
       ...common, type: 'mousePressed', buttons: 1,
@@ -782,13 +899,57 @@ async function doClick(job, overrideSelector, overridePoint) {
     await cdp(job.tabId, 'Input.dispatchMouseEvent', {
       ...common, type: 'mouseReleased', buttons: 0,
     });
-    if (i < job.cfg.clickCount) await sleep(rand(60, 120));
+    if (i < count) await sleep(rand(60, 120));
   }
 
   job.clicks++;
   job.lastClickAt = Date.now();
   job.lastError = null;
   job.lastErrorSource = null;
+}
+
+/**
+ * Fires one clickTargets entry — 'refresh' and 'onDetection' triggers both
+ * end up here. 'newTab' is handled separately in openClickTargetTab(): it
+ * never touches CDP, so it must not come through doClick()/ensureAttached().
+ */
+async function fireClickTarget(job, target) {
+  try {
+    await doClick(
+      job,
+      target.mode === 'selector' ? target.selector : undefined,
+      target.mode === 'coords' ? { x: target.x, y: target.y } : undefined,
+      target.clickCount,
+    );
+  } catch (e) {
+    job.lastError = String(e?.message || e);
+    job.lastErrorSource = 'click';
+  }
+}
+
+/** 'newTab' click targets always resolve via selector — "open the link at
+ * these coordinates" has no obvious meaning the way "click here" does. */
+async function openClickTargetTab(job, target) {
+  try {
+    const [hit] = await chrome.scripting.executeScript({
+      target: { tabId: job.tabId },
+      func: (s) => document.querySelector(s)?.href || null,
+      args: [target.selector],
+    });
+    const url = hit?.result;
+    if (url) await chrome.tabs.create({ url, active: false });
+  } catch (e) {
+    job.lastError = String(e?.message || e);
+    job.lastErrorSource = 'click';
+  }
+}
+
+async function fireClickTargets(job, trigger) {
+  const targets = (job.cfg.clickTargets || []).filter((tgt) => tgt.trigger === trigger);
+  for (const target of targets) {
+    if (target.trigger === 'newTab') await openClickTargetTab(job, target);
+    else await fireClickTarget(job, target);
+  }
 }
 
 /**
@@ -873,15 +1034,24 @@ async function locateMatchPoint(job, keyword) {
 // ------------------------------------------------------- on-page count-down
 
 /** Runs in the page: a small pill that counts itself down to `deadline`. */
+/**
+ * `gone` is one of three states, not a boolean, despite the name kept for the
+ * common `true`/`false` callers: `true` removes the overlay outright, `false`
+ * (or omitted) is the normal ticking countdown, and `'paused'` is a third
+ * state — a frozen readout with a Play button — that exists specifically so
+ * pausing from the overlay's own button does not remove the very panel that
+ * button lives on. See pushOverlay()'s pause handling for why that matters.
+ */
 function overlayTimer(deadline, gone, position) {
   const ID = '__mcr_timer';
   let el = document.getElementById(ID);
 
-  if (gone) {
+  if (gone === true) {
     if (el) el.remove();
     if (window.__mcrTick) clearInterval(window.__mcrTick);
     return;
   }
+  const paused = gone === 'paused';
 
   // Whichever corner the pill is pinned to, it must clear that corner —
   // "bottom right" is where most sites put their own chat bubble.
@@ -894,11 +1064,52 @@ function overlayTimer(deadline, gone, position) {
   };
   const place = PLACE[position] || PLACE.bottomRight;
 
+  let text;
+  let btns;
   if (!el) {
     el = document.createElement('div');
     el.id = ID;
+    text = document.createElement('span');
+    // The pill itself stays pointer-events:none, so it never blocks a click on
+    // whatever the page has underneath it; the button row opts back in, since
+    // those specifically need to be clickable.
+    btns = document.createElement('span');
+    btns.style.cssText = 'display:inline-flex;gap:4px;margin-left:7px;pointer-events:auto;vertical-align:middle';
+    const mkBtn = (action, glyph, label) => {
+      const b = document.createElement('button');
+      b.dataset.act = action;
+      b.textContent = glyph;
+      b.setAttribute('aria-label', label);
+      b.style.cssText = [
+        'all:unset', 'cursor:pointer', 'width:16px', 'height:16px',
+        'display:inline-flex', 'align-items:center', 'justify-content:center',
+        'border-radius:50%', 'background:rgba(255,255,255,.16)', 'font-size:9px', 'line-height:1',
+      ].join(';');
+      // stopPropagation so a click here is never also seen as a click on the
+      // page underneath — the pill is otherwise pointer-events:none for
+      // exactly that reason, and a leaked click would defeat it.
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        try {
+          chrome.runtime.sendMessage({ type: 'timerControl', action: b.dataset.act });
+        } catch {
+          /* worker asleep; the next heartbeat picks the click up on retry-free jobs only */
+        }
+      });
+      return b;
+    };
+    btns.append(
+      mkBtn(paused ? 'play' : 'pause', paused ? '▶' : '⏸', 'Play/pause'),
+      mkBtn('reset', '↺', 'Reset the countdown'),
+      mkBtn('stop', '✕', 'Stop'),
+    );
+    el.append(text, btns);
     document.documentElement.appendChild(el);
+  } else {
+    text = el.firstChild;
+    btns = el.lastChild;
   }
+
   // Re-applied every push, so changing the position mid-run moves the pill
   // rather than waiting for the next page load to rebuild it.
   el.style.cssText = [
@@ -909,17 +1120,24 @@ function overlayTimer(deadline, gone, position) {
     'box-shadow:0 4px 16px rgba(0,0,0,.35)', 'letter-spacing:.04em',
   ].join(';');
 
+  // The play/pause button's glyph and target action flip with the mode this
+  // call was drawn in, since the same button toggles between the two.
+  const toggle = btns.firstChild;
+  toggle.dataset.act = paused ? 'play' : 'pause';
+  toggle.textContent = paused ? '▶' : '⏸';
+  toggle.setAttribute('aria-label', paused ? 'Play' : 'Pause');
+
   const paint = () => {
     const left = Math.max(0, deadline - Date.now());
     const s = Math.ceil(left / 1000);
-    el.textContent = s >= 60
+    text.textContent = s >= 60
       ? `↻ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
       : `↻ ${s}s`;
   };
 
   if (window.__mcrTick) clearInterval(window.__mcrTick);
-  window.__mcrTick = setInterval(paint, 250);
-  paint();
+  paint(); // draws the current (possibly frozen, while paused) remaining time either way
+  if (!paused) window.__mcrTick = setInterval(paint, 250);
 }
 
 // ------------------------------------------------- scroll / interaction
@@ -1121,6 +1339,7 @@ function scanPage(opts) {
   const hits = [];
   for (const kw of opts.keywords) {
     let hit = false;
+    let matched = kw; // what gets recorded as the hit — 'custom' overrides this below
     if (opts.matchType === 'selector') {
       try {
         hit = !!root.querySelector(kw);
@@ -1144,10 +1363,49 @@ function scanPage(opts) {
       } catch {
         return { error: 'invalid-regex', kw };
       }
+    } else if (opts.matchType === 'custom') {
+      // `##(term1|term2) (term3|term4)` — a leading `##` is optional, `|` is
+      // OR within one parenthesised group, a space between groups is AND. A
+      // string with no parens at all degrades to one implicit single-term
+      // group, so a plain word typed here still works like plain text. This
+      // has to stay entirely inline: scanPage() is serialised to a string by
+      // chrome.scripting.executeScript and re-run standalone, so it cannot
+      // call another top-level background.js function.
+      const body = kw.replace(/^##/, '').trim();
+      let groups;
+      if (!body.includes('(')) {
+        groups = body ? [[body]] : null;
+      } else {
+        // Only the space *between* groups is a delimiter — stripping all
+        // whitespace here (as an earlier version of this did) corrupts any
+        // multi-word term inside a group, turning "in stock" into "instock"
+        // and silently breaking every match. Removing each matched group
+        // instead and checking what's left is only whitespace (trimmed)
+        // validates the "(a) (b)" shape without touching a term's own spaces.
+        groups = [];
+        const remainder = body.replace(/\(([^()]*)\)/g, (_all, inner) => {
+          groups.push(inner.split('|').map((s) => s.trim()).filter(Boolean));
+          return '';
+        });
+        if (remainder.trim() !== '' || !groups.length || groups.some((g) => !g.length)) groups = null;
+      }
+      if (!groups) return { error: 'invalid-custom', kw };
+      let term = null;
+      hit = groups.every((group) => {
+        const found = group.find((g) => hay.includes(opts.caseSensitive ? g : g.toLowerCase()));
+        if (found) term = found;
+        return !!found;
+      });
+      // The raw expression is never literally on the page — only the one
+      // concrete term that actually satisfied the last group is, and that is
+      // what highlightMatch()/locateMatchPoint() (both plain literal-text
+      // searches for anything that isn't 'selector'/'regex') need to find
+      // something real rather than search for "##(...)" and fail silently.
+      matched = term || groups[0][0];
     } else {
       hit = hay.includes(opts.caseSensitive ? kw : kw.toLowerCase());
     }
-    if (hit) hits.push(kw);
+    if (hit) hits.push(matched);
   }
 
   let fp = 0;
@@ -1181,6 +1439,7 @@ function scanErrorMessage(out) {
     case 'invalid-selector': return t('bgErrInvalidSelectorKw', 'Invalid selector: {kw}', { kw: out.kw });
     case 'invalid-regex': return t('bgErrInvalidRegexKw', 'Invalid regex: {kw}', { kw: out.kw });
     case 'invalid-xpath': return t('bgErrInvalidXPathKw', 'Invalid XPath: {kw}', { kw: out.kw });
+    case 'invalid-custom': return t('bgErrInvalidCustomKw', 'Invalid expression: {kw}', { kw: out.kw });
     default: return out.error;
   }
 }
@@ -1338,6 +1597,72 @@ function highlightMatch(opts) {
   return true;
 }
 
+/**
+ * Runs inside the page: a toast for a match, separate from highlightMatch()'s
+ * ring around the matched element itself — this is a notification about the
+ * event, not a pointer to where it happened, so it still shows for
+ * 'changed'/'lost'/captcha/error alerts that have nothing on-page to ring.
+ *
+ * Deliberately has no close button. A click on one would fire mousedown on
+ * `window`, and watchInteraction() (unlike watchDom()) has no exclusion for
+ * elements under the __mcr_ prefix — it would risk being misread as the user
+ * interacting with the page and pausing/stopping the job as a side effect of
+ * dismissing a toast. Hover only pausing the auto-dismiss timer sidesteps
+ * that entirely, and still lets it be read before it goes.
+ *
+ * The __mcr_ id prefix is load-bearing, not cosmetic: watchDom()'s
+ * MutationObserver explicitly ignores mutations under it, specifically so
+ * this element's own mount/unmount can never be mistaken for "the page
+ * changed" by instantDetection.
+ */
+function notifyBanner(opts) {
+  const ID = '__mcr_banner';
+  document.getElementById(ID)?.remove();
+
+  const PLACE = {
+    topLeft: 'top:14px;left:14px', topRight: 'top:14px;right:14px',
+    bottomLeft: 'bottom:14px;left:14px', bottomRight: 'bottom:14px;right:14px',
+    center: 'top:50%;left:50%;transform:translate(-50%,-50%)',
+  };
+  const el = document.createElement('div');
+  el.id = ID;
+  el.style.cssText = [
+    'position:fixed', PLACE[opts.position] || PLACE.bottomRight,
+    // One below the timer overlay's 2147483646 and the highlight's 2147483645
+    // — and deliberately not 2147483647, which is the picker overlay's own
+    // z-index and the exact value test/run_tests.py's overlay_count() greps
+    // for; sharing it would make the banner miscounted as a picker overlay
+    // in any test where both could be on screen at once.
+    'z-index:2147483644', 'max-width:320px',
+    'background:rgba(30,30,30,.96)', 'color:#FAE6D2',
+    'font:600 13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',
+    'padding:10px 14px', 'border-radius:10px',
+    'box-shadow:0 6px 20px rgba(0,0,0,.4)', 'letter-spacing:.01em',
+  ].join(';');
+
+  const title = document.createElement('div');
+  title.textContent = opts.title || '';
+  title.style.cssText = 'font-weight:700;margin-bottom:2px';
+  const message = document.createElement('div');
+  message.textContent = opts.message || '';
+  message.style.cssText = 'font-weight:400;opacity:.85';
+  el.append(title, message);
+  document.documentElement.appendChild(el);
+
+  const life = Math.max(1000, opts.ms || 8000);
+  let deadline = Date.now() + life;
+  let remaining = life;
+  let timer = setTimeout(() => el.remove(), life);
+  el.addEventListener('mouseenter', () => {
+    clearTimeout(timer);
+    remaining = Math.max(0, deadline - Date.now());
+  });
+  el.addEventListener('mouseleave', () => {
+    deadline = Date.now() + remaining;
+    timer = setTimeout(() => el.remove(), remaining);
+  });
+}
+
 async function ensureOffscreen() {
   if (await chrome.offscreen.hasDocument()) return;
   await chrome.offscreen.createDocument({
@@ -1402,6 +1727,23 @@ async function playAlert(cfg) {
   return res;
 }
 
+/**
+ * Reads a match's title/message aloud, through the same offscreen document
+ * playAlert() uses — a service worker has no window and therefore no
+ * speechSynthesis, exactly the reason the offscreen document exists at all.
+ */
+async function speak(cfg, text) {
+  if (!chrome.offscreen) {
+    throw new Error(t('bgErrNoAudioApi', 'This browser has no audio-playback API for alert sounds.'));
+  }
+  await ensureOffscreen();
+  const res = await sendToOffscreen({
+    type: 'speak', text, voice: cfg.voiceName, rate: cfg.voiceRate, volume: cfg.alertVolume,
+  });
+  if (res && res.ok === false) throw new Error(res.error || t('bgErrCouldNotSpeak', 'Could not read the alert aloud'));
+  return res;
+}
+
 // Uploaded audio changed: drop whatever the audio document decoded earlier.
 chrome.storage.onChanged.addListener(async (changes, area) => {
   if (area !== 'local' || !changes.sounds) return;
@@ -1448,6 +1790,22 @@ async function fireAlert(job, hits, why) {
     /* tab may have gone */
   }
 
+  // Shared by the notification, the voice announcement and the on-page
+  // banner, so all three read the same title/message a user configured once.
+  // `event` is deliberately the raw `why` code ('found'/'lost'/'changed'/
+  // 'captcha'/'error') rather than a prettified phrase — the same value
+  // webhooks already post as `type`/`mode`, so a template and a webhook
+  // template agree on what {event} means.
+  const vars = { keyword: hits.join(', ') || why, event: why, website: host };
+  const defaultTitle = why === 'changed' ? t('bgNotifyPageChanged', 'Page changed')
+    : why === 'captcha' ? t('bgNotifyCaptchaDetected', 'Captcha detected')
+      : why === 'error' ? t('bgNotifyErrorPageDetected', 'Error page detected')
+        : t('bgNotifyMatch', 'Match: {list}', { list: hits.join(', ') });
+  const defaultMessage = host ? t('bgNotifyOnHost', 'on {host}', { host })
+    : t('bgNotifyWatchedPageTriggered', 'Watched page triggered');
+  const alertTitle = cfg.notifyTitleTemplate ? applyTemplate(cfg.notifyTitleTemplate, vars) : defaultTitle;
+  const alertMessage = cfg.notifyMessageTemplate ? applyTemplate(cfg.notifyMessageTemplate, vars) : defaultMessage;
+
   await recordAlert({
     tabId: job.tabId, host, match: job.lastMatch, mode: why, at: job.lastMatchAt,
   });
@@ -1474,6 +1832,17 @@ async function fireAlert(job, hits, why) {
       job.lastErrorSource = 'click';
     }
   }
+  // Same reasoning, same position: a job about to stop still needs the
+  // debugger it hasn't lost yet, so 'onDetection' click targets fire here
+  // too, before the halt below. 'newTab' targets are paired with detection
+  // rather than refresh — the popup lists "Open in a new tab" alongside "On
+  // keyword match" in the same trigger picker, not alongside "On refresh" —
+  // and firing them here costs nothing extra: openClickTargetTab() never
+  // touches CDP, so it has no debugger-detach ordering to respect either way.
+  if ((cfg.clickTargets || []).some((t) => t.trigger === 'onDetection' || t.trigger === 'newTab')) {
+    await fireClickTargets(job, 'onDetection');
+    await fireClickTargets(job, 'newTab');
+  }
   if (cfg.onDetect === 'stop') {
     // The job reached the end condition it was configured for — same as the
     // user pressing Stop themselves. Without this an Autostart-listed tab
@@ -1482,6 +1851,19 @@ async function fireAlert(job, hits, why) {
     await stopJob(job.tabId, t('bgReasonMatched', 'Matched "{match}" — stopped', { match: job.lastMatch }));
   } else if (cfg.onDetect === 'pause') {
     pauseJob(job.tabId);
+  }
+
+  // Unlike the click targets above, a custom script never touches
+  // chrome.debugger — chrome.scripting.executeScript needs no attachment at
+  // all — so it has no reason to precede the halt the way clickOnMatch and
+  // clickTargets do. It belongs with the other slow, order-independent side
+  // effects below instead. Split by `why` rather than one generic "matched"
+  // trigger, so a script can react specifically to a keyword appearing,
+  // disappearing, or the region simply changing — captcha/error have no
+  // equivalent script trigger and fire nothing here.
+  const SCRIPT_TRIGGER_FOR_WHY = { found: 'onFound', lost: 'onLost', changed: 'onChanged' };
+  if (SCRIPT_TRIGGER_FOR_WHY[why]) {
+    await runCustomScripts(job, SCRIPT_TRIGGER_FOR_WHY[why]);
   }
 
   if (cfg.alertHighlight && hits.length) {
@@ -1508,10 +1890,25 @@ async function fireAlert(job, hits, why) {
     }
   }
 
+  if (cfg.onPageBanner) {
+    chrome.scripting.executeScript({
+      target: { tabId: job.tabId },
+      func: notifyBanner,
+      args: [{ title: alertTitle, message: alertMessage, position: cfg.timerPosition, ms: HIGHLIGHT_MS }],
+    }).catch(() => {});
+  }
+
   if (cfg.alertSound) {
     playAlert(cfg).catch((e) => {
       job.lastError = t('bgAlertSoundError', 'Alert sound: {msg}', { msg: e.message });
       job.lastErrorSource = 'sound';
+    });
+  }
+
+  if (cfg.voiceAnnounce) {
+    speak(cfg, `${alertTitle}. ${alertMessage}`).catch((e) => {
+      job.lastError = t('bgVoiceAnnounceError', 'Voice announcement: {msg}', { msg: e.message });
+      job.lastErrorSource = 'voice';
     });
   }
 
@@ -1526,11 +1923,8 @@ async function fireAlert(job, hits, why) {
     chrome.notifications.create(id, {
       type: 'basic',
       iconUrl: 'icons/icon128.png',
-      title: why === 'changed' ? t('bgNotifyPageChanged', 'Page changed')
-        : why === 'captcha' ? t('bgNotifyCaptchaDetected', 'Captcha detected')
-          : why === 'error' ? t('bgNotifyErrorPageDetected', 'Error page detected')
-            : t('bgNotifyMatch', 'Match: {list}', { list: hits.join(', ') }),
-      message: host ? t('bgNotifyOnHost', 'on {host}', { host }) : t('bgNotifyWatchedPageTriggered', 'Watched page triggered'),
+      title: alertTitle,
+      message: alertMessage,
       priority: 2,
       requireInteraction: true,
     }, () => {
@@ -1749,7 +2143,7 @@ async function runMonitor(job, { baseline = false } = {}) {
 function clearTimers(job) {
   for (const t of job.sweeps || []) clearTimeout(t);
   job.sweeps?.clear();
-  for (const key of ['reload', 'click', 'afterLoad', 'monitor', 'deadline', 'interact']) {
+  for (const key of ['reload', 'click', 'afterLoad', 'monitor', 'deadline', 'interact', 'clickTargetsRefresh']) {
     if (job.timers[key]) {
       clearTimeout(job.timers[key]);
       job.timers[key] = null;
@@ -1845,6 +2239,12 @@ function rearmAfterRefresh(job) {
   // still suppresses repeats within a single document.
   job.lastCondition = undefined;
 
+  // Fire-and-forget: rearmAfterRefresh() itself is synchronous and its own
+  // callers don't await it either (a real navigation's onUpdated listener
+  // included), so runCustomScripts()'s promise is deliberately not awaited
+  // here — it already records its own errors onto job.lastError.
+  runCustomScripts(job, 'afterLoad').catch(() => {});
+
   if (job.cfg.clickEnabled && job.cfg.clickTrigger === 'afterLoad') {
     if (job.timers.afterLoad) clearTimeout(job.timers.afterLoad);
     job.timers.afterLoad = setTimeout(async () => {
@@ -1859,7 +2259,44 @@ function rearmAfterRefresh(job) {
     }, job.cfg.clickDelay * 1000);
   }
 
+  if ((job.cfg.clickTargets || []).some((t) => t.trigger === 'refresh')) {
+    if (job.timers.clickTargetsRefresh) clearTimeout(job.timers.clickTargetsRefresh);
+    job.timers.clickTargetsRefresh = setTimeout(async () => {
+      if (!job.running || job.paused) return;
+      await fireClickTargets(job, 'refresh');
+      save();
+    }, job.cfg.clickDelay * 1000);
+  }
+
   if (job.cfg.monitorEnabled && !job.paused) sweepAfterLoad(job);
+}
+
+/**
+ * Runs the job's cookie rules for one timing ('before' or 'after' the
+ * reload). Gated on cookieRulesEnabled independently of cookieRules.length,
+ * so a profile carrying stale rules from an import doesn't start mutating
+ * cookies the moment it runs a job — the master switch has to be explicitly
+ * on, the way a keyword list turns monitoring on but an empty one doesn't.
+ */
+async function applyCookieRules(job, timing) {
+  if (!job.cfg.cookieRulesEnabled) return;
+  const rules = (job.cfg.cookieRules || []).filter((r) => r.timing === timing);
+  if (!rules.length || !chrome.cookies) return;
+  let url;
+  try {
+    url = (await chrome.tabs.get(job.tabId)).url;
+  } catch {
+    return; // tab is gone; nothing to apply rules to
+  }
+  for (const r of rules) {
+    try {
+      if (r.action === 'delete') await chrome.cookies.remove({ url, name: r.name });
+      else await chrome.cookies.set({ url, name: r.name, value: r.value }); // add and edit are the same call
+    } catch (e) {
+      job.lastError = String(e?.message || e);
+      job.lastErrorSource = 'cookie';
+    }
+  }
 }
 
 function scheduleReload(job, explicitDelay) {
@@ -1915,6 +2352,9 @@ function scheduleReload(job, explicitDelay) {
     }
     job.scanned = false;
 
+    await applyCookieRules(job, 'before');
+    await runCustomScripts(job, 'beforeRefresh');
+
     if (job.cfg.reloadMode === 'xhr') {
       // A failed fetch is not "the tab closed" — an unreachable webhook or a
       // bad monitor scan doesn't stop the job either, and this is the same
@@ -1925,6 +2365,7 @@ function scheduleReload(job, explicitDelay) {
         return;
       }
       job.reloads++;
+      await applyCookieRules(job, 'after');
       rearmAfterRefresh(job);
     } else {
       try {
@@ -1932,6 +2373,7 @@ function scheduleReload(job, explicitDelay) {
         job.scrollAt = job.cfg.scrollRestore ? await readScroll(job) : null;
         await chrome.tabs.reload(job.tabId, { bypassCache: job.cfg.bypassCache });
         job.reloads++;
+        await applyCookieRules(job, 'after');
       } catch {
         return stopJob(job.tabId, t('bgReasonTabClosed', 'Tab closed'));
       }
@@ -2083,7 +2525,7 @@ async function startJob(tabId, rawCfg, { auto = false } = {}) {
     remaining: null,
     timers: {
       reload: null, click: null, afterLoad: null, monitor: null,
-      deadline: null, interact: null,
+      deadline: null, interact: null, clickTargetsRefresh: null,
     },
   };
   // Any mark left over from a previous run belongs to that run. Leaving it up
@@ -2099,7 +2541,16 @@ async function startJob(tabId, rawCfg, { auto = false } = {}) {
   jobs.set(tabId, job);
   if (!auto) unsuppress(tabId);
 
-  if (cfg.clickEnabled || cfg.clickOnMatch) {
+  // 'onUrlOpen' custom scripts fire exactly once here — the only trigger tied
+  // to the job starting rather than to a later reload. 'afterLoad' scripts
+  // fire from rearmAfterRefresh() instead, which only runs on a *subsequent*
+  // reload/navigation — a job started on a page that was already sitting
+  // there would otherwise never fire an 'afterLoad' script at all until the
+  // first reload happened, minutes later. Fire-and-forget: nothing here
+  // needs to wait on it, and it records its own errors onto job.lastError.
+  runCustomScripts(job, 'onUrlOpen').catch(() => {});
+
+  if (needsDebugger(cfg)) {
     try {
       await ensureAttached(job);
     } catch (e) {
@@ -2127,10 +2578,10 @@ async function startJob(tabId, rawCfg, { auto = false } = {}) {
     if (!job.running) return status(tabId); // stopped while we were scanning
   }
 
-  // startDelay only ever governs *this* first call — every reload after it is
-  // scheduled from inside scheduleReload's own timeout with no explicit delay,
-  // so it always falls back to the normal reloadDelay(cfg).
-  scheduleReload(job, cfg.startDelay > 0 ? cfg.startDelay * 1000 : undefined);
+  // startDelay/startAt only ever govern *this* first call — every reload
+  // after it is scheduled from inside scheduleReload's own timeout with no
+  // explicit delay, so it always falls back to the normal reloadDelay(cfg).
+  scheduleReload(job, startDelayMs(cfg));
   scheduleClick(job);
   scheduleMonitor(job);
   scheduleDeadline(job);
@@ -2355,7 +2806,7 @@ async function applyConfig(tabId, rawCfg, { restart = false } = {}) {
 
   const cfg = normalise(rawCfg);
   const prev = job.cfg;
-  const wantsDebugger = cfg.clickEnabled || cfg.clickOnMatch;
+  const wantsDebugger = needsDebugger(cfg);
   const deadline = job.deadlineAt;
 
   /**
@@ -2526,6 +2977,17 @@ function profileSeed() {
     alertFocus: prefs.defaultFocus,
     alertHighlight: prefs.defaultHighlight,
     stopOnMatch: prefs.defaultStopOnMatch,
+    keywords: prefs.defaultKeywords,
+    // A default keyword list seeding a brand-new site is the same signal as
+    // someone typing a keyword by hand — the .dimmable rule in popup.css
+    // already treats "has a keyword" as "meant to turn monitoring on."
+    monitorEnabled: Array.isArray(prefs.defaultKeywords) && prefs.defaultKeywords.length > 0,
+    notifyTitleTemplate: prefs.defaultNotifyTitleTemplate,
+    notifyMessageTemplate: prefs.defaultNotifyMessageTemplate,
+    voiceAnnounce: prefs.defaultVoiceAnnounce,
+    voiceName: prefs.defaultVoiceName,
+    voiceRate: prefs.defaultVoiceRate,
+    onPageBanner: prefs.defaultOnPageBanner,
   };
 }
 
@@ -2590,6 +3052,68 @@ function ruleMatches(rule, url) {
   const re = new RegExp(
     p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*'), 'i');
   return re.test(url);
+}
+
+/**
+ * Whether a script's pattern says it should run on this URL. 'blacklist'
+ * inverts ruleMatches() rather than duplicating its wildcard/substring
+ * logic — an empty pattern still means "matches nothing" under
+ * ruleMatches(), which inverted means "run everywhere," so a blank blacklist
+ * pattern is a deliberate, if unusual, "run on every page" entry rather than
+ * a silent no-op the way a blank whitelist pattern is.
+ */
+function scriptMatchesUrl(script, url) {
+  const hit = ruleMatches({ pattern: script.pattern, enabled: true }, url);
+  return script.patternMode === 'blacklist' ? !hit : hit;
+}
+
+/**
+ * Runs every enabled custom script whose pattern matches this job's URL and
+ * whose trigger is the one that just fired. Global and URL-scoped rather
+ * than per-job, on purpose — see the comment on PREF_DEFAULTS.customScripts.
+ *
+ * Deliberately `chrome.scripting.executeScript` with `world: 'MAIN'`, not
+ * `chrome.userScripts`: this needs only the `scripting` permission Loop
+ * already has, needs no manifest CSP change (code run in the MAIN world is
+ * governed by the *page's* CSP, not the extension's), and — unlike click and
+ * sound — works on Firefox too. The tradeoff a persistent-registration API
+ * would have offered (survives without re-firing this function) isn't one
+ * Loop needs: it already decides *when* to act at each of these six call
+ * sites, the same way it already decides when to click or scan. This is also
+ * why there is no "before page load" injection point to offer — that needs a
+ * registration Chrome will run before Loop's own code gets a chance to
+ * decide anything, which is exactly the `chrome.userScripts` model this was
+ * built to avoid (the Chrome 138+ manual per-extension toggle, and an
+ * incompatible runtime-permission-request model on Firefox).
+ *
+ * `(0, eval)` runs the string as a plain global-scope script rather than
+ * `eval`'s "sees the calling scope" form — the calling scope here is this
+ * injected function's own tiny closure, which the user's code has no
+ * business reaching into.
+ */
+async function runCustomScripts(job, trigger) {
+  const scripts = (prefs.customScripts || []).filter((s) =>
+    s.enabled !== false && s.trigger === trigger && scriptMatchesUrl(s, job.url));
+  for (const script of scripts) {
+    try {
+      await chrome.scripting.executeScript({
+        target: { tabId: job.tabId },
+        world: 'MAIN',
+        func: (code) => {
+          try {
+            (0, eval)(code);
+          } catch (e) {
+            console.error('Loop custom script error:', e);
+          }
+        },
+        args: [script.code],
+      });
+    } catch (e) {
+      // A chrome:// tab, a crashed renderer, etc. — not fatal to the job.
+      job.lastError = String(e?.message || e);
+      job.lastErrorSource = 'script';
+    }
+  }
 }
 
 /** A schedule of {days:[0-6], from:'HH:MM', to:'HH:MM'}; no schedule = always. */
@@ -2838,12 +3362,12 @@ async function restore() {
       remaining: null,
       timers: {
       reload: null, click: null, afterLoad: null, monitor: null,
-      deadline: null, interact: null,
+      deadline: null, interact: null, clickTargetsRefresh: null,
     },
     };
     jobs.set(s.tabId, job);
 
-    if (job.cfg.clickEnabled || job.cfg.clickOnMatch) {
+    if (needsDebugger(job.cfg)) {
       try {
         await ensureAttached(job);
       } catch (e) {
@@ -3068,7 +3592,7 @@ function handleDebuggerDetach(source, reason) {
   const job = source.tabId != null && jobs.get(source.tabId);
   if (!job) return;
   job.attached = false; // it's already gone; don't try to detach it again
-  if (job.cfg.clickEnabled || job.cfg.clickOnMatch) {
+  if (needsDebugger(job.cfg)) {
     stopJob(job.tabId, t('bgReasonDebuggerDetached', 'Debugger detached ({reason}) — clicking stopped', { reason }));
   }
 }
@@ -3277,6 +3801,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           sendResponse({ ok: true });
           break;
 
+        case 'testVoice':
+          // Goes through the same speak() a real alert uses, rather than
+          // calling speechSynthesis directly from the popup/settings page —
+          // so "Play" previews exactly what will be read aloud, voice/rate
+          // included, not an approximation of it.
+          await speak(normalise(msg.cfg), t('popupVoiceTestPhrase', 'This is what a voice announcement sounds like.'));
+          sendResponse({ ok: true });
+          break;
+
         case 'reportIssue':
           await reportIssue(msg.kind, msg.body);
           sendResponse({ ok: true });
@@ -3406,6 +3939,48 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
                 }
               }
             }
+          }
+          sendResponse({ ok: true });
+          break;
+        }
+
+        case 'timerControl': {
+          // Sent from the page by the buttons overlayTimer() draws on the
+          // countdown pill itself — never msg.tabId, same reasoning as
+          // userInteraction/domActivity above: a page must only ever be able
+          // to control its own tab's job, not name another one.
+          const tabId = sender.tab?.id;
+          const job = tabId != null && jobs.get(tabId);
+          if (!job || !job.running) { sendResponse({ ok: true }); break; }
+          if (msg.action === 'play') {
+            resumeJob(tabId); // scheduleReload() inside it redraws the live overlay itself
+          } else if (msg.action === 'pause') {
+            // pauseJob() removes the overlay outright (pushOverlay(job, true))
+            // — correct for every other pause path, but here the button the
+            // user just clicked lives on that overlay, so redraw it in the
+            // frozen 'paused' mode right after instead of leaving it gone with
+            // no way back to Play except reopening the popup.
+            pauseJob(tabId);
+            if (job.cfg.visualTimer) {
+              const frozenAt = Date.now() + (job.remaining?.reload || 0);
+              chrome.scripting.executeScript({
+                target: { tabId },
+                func: overlayTimer,
+                args: [frozenAt, 'paused', job.cfg.timerPosition],
+              }).catch(() => {});
+            }
+          } else if (msg.action === 'reset') {
+            // Only the reload timer — the overlay only ever shows
+            // job.nextReloadAt, per "countdowns show the reload, not the
+            // soonest one," so only the reload is what Reset should touch.
+            clearTimeout(job.timers.reload);
+            scheduleReload(job);
+          } else if (msg.action === 'stop') {
+            // Every job-ending path calls suppress() before stopJob(), or the
+            // once-a-minute autostart sweep treats a tab it stopped as one
+            // that was simply never started and silently restarts it.
+            suppress(tabId);
+            await stopJob(tabId, t('bgReasonStoppedOverlay', 'Stopped from the on-page timer'));
           }
           sendResponse({ ok: true });
           break;

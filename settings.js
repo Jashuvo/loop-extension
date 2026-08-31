@@ -43,6 +43,7 @@ const DEFAULTS = {
   defaultScanBeforeReload: true,
   defaultAfterLoadScanDelay: 0,
   defaultMatchLogic: 'any',
+  defaultKeywords: [],
   defaultNotify: true,
   defaultSound: true,
   defaultFocus: false,
@@ -51,10 +52,18 @@ const DEFAULTS = {
   defaultOnDetect: 'stop',
   defaultAlarmCaptcha: false,
   defaultAlarmError: false,
+  defaultNotifyTitleTemplate: '',
+  defaultNotifyMessageTemplate: '',
+  defaultVoiceAnnounce: false,
+  defaultVoiceName: '',
+  defaultVoiceRate: 1,
+  defaultOnPageBanner: false,
   presets: [5, 10, 30, 60, 300, 600, 1800],
   autoStartUrls: [],
   webhooks: [],
   keywordTemplates: [],
+  settingsProfiles: [],
+  customScripts: [],
   refreshOnUrlOpen: true,
   refreshOnRestart: false,
   keepAutoStartOpen: false,
@@ -66,10 +75,10 @@ const BOOLS = [
   'defaultVisualTimer', 'defaultSkipRepeat', 'defaultAlertOnFirstScan', 'defaultScanBeforeReload', 'defaultStopOnMatch',
   'defaultNotify', 'defaultSound', 'defaultFocus', 'defaultHighlight',
   'refreshOnUrlOpen', 'refreshOnRestart', 'keepAutoStartOpen', 'syncSettings',
-  'defaultScrollRestore', 'defaultIgnoreInputs',
+  'defaultScrollRestore', 'defaultIgnoreInputs', 'defaultVoiceAnnounce', 'defaultOnPageBanner',
 ];
 const NUMS = ['defaultInterval', 'defaultJitter', 'defaultVolume',
-  'defaultSoundSeconds', 'defaultInteractionDelay', 'defaultAfterLoadScanDelay'];
+  'defaultSoundSeconds', 'defaultInteractionDelay', 'defaultAfterLoadScanDelay', 'defaultVoiceRate'];
 const SEGS = [
   'theme', 'density', 'defaultStopMode', 'defaultMonitorMode',
   'defaultMatchType', 'defaultMatchSource', 'defaultSoundLength',
@@ -128,10 +137,14 @@ function paint() {
   $('defaultTone').value = prefs.defaultTone;
   $('uiLanguage').value = prefs.uiLanguage || 'auto';
   $('defaultSoundUrl').value = prefs.defaultSoundUrl || '';
+  $('defaultNotifyTitleTemplate').value = prefs.defaultNotifyTitleTemplate || '';
+  $('defaultNotifyMessageTemplate').value = prefs.defaultNotifyMessageTemplate || '';
+  $('defaultVoiceName').value = prefs.defaultVoiceName || '';
   $('soundUrlRow').classList.toggle('hidden', prefs.defaultTone !== 'url');
   $('volLabel').textContent = `${prefs.defaultVolume}%`;
   $('presets').value = (prefs.presets || []).join(', ');
   $('autoStartUrls').value = (prefs.autoStartUrls || []).join('\n');
+  $('defaultKeywords').value = (prefs.defaultKeywords || []).join('\n');
   for (const k of SEGS) {
     all(`[data-group="${k}"] .segb`).forEach((b) =>
       b.classList.toggle('on', b.dataset.v === prefs[k]));
@@ -156,9 +169,14 @@ function read() {
   prefs.defaultTone = $('defaultTone').value;
   prefs.uiLanguage = $('uiLanguage').value;
   prefs.defaultSoundUrl = $('defaultSoundUrl').value.trim();
+  prefs.defaultNotifyTitleTemplate = $('defaultNotifyTitleTemplate').value;
+  prefs.defaultNotifyMessageTemplate = $('defaultNotifyMessageTemplate').value;
+  prefs.defaultVoiceName = $('defaultVoiceName').value;
   prefs.presets = $('presets').value
     .split(',').map((s) => Number(s.trim())).filter((n) => n > 0).slice(0, 10);
   prefs.autoStartUrls = $('autoStartUrls').value
+    .split('\n').map((s) => s.trim()).filter(Boolean);
+  prefs.defaultKeywords = $('defaultKeywords').value
     .split('\n').map((s) => s.trim()).filter(Boolean);
 }
 
@@ -338,6 +356,35 @@ async function refreshToneOptions() {
     sel.appendChild(o);
   }
   sel.value = [...sel.options].some((o) => o.value === current) ? current : 'chime';
+}
+
+/**
+ * speechSynthesis.getVoices() can return an empty list synchronously and only
+ * fill in once onvoiceschanged fires — some platforms (this project's own
+ * headless test Chrome included) never fire it at all. Not awaited before
+ * paint() for that reason (see popup.js's identically-named function for the
+ * full explanation) — paintVoiceOptions() re-reads prefs.defaultVoiceName
+ * directly every time it (re)paints, including whenever voices show up late,
+ * rather than trying to preserve whatever the select happened to hold.
+ */
+function loadVoices() {
+  if (typeof speechSynthesis === 'undefined') return Promise.resolve();
+  const paintVoiceOptions = () => {
+    const sel = $('defaultVoiceName');
+    sel.length = 1;
+    for (const v of speechSynthesis.getVoices()) {
+      const o = document.createElement('option');
+      o.value = v.name;
+      o.textContent = `${v.name} (${v.lang})`;
+      sel.appendChild(o);
+    }
+    sel.value = prefs.defaultVoiceName || '';
+  };
+  if (speechSynthesis.getVoices().length) { paintVoiceOptions(); return Promise.resolve(); }
+  return new Promise((resolve) => {
+    speechSynthesis.onvoiceschanged = () => { paintVoiceOptions(); resolve(); };
+    setTimeout(resolve, 300);
+  });
 }
 
 async function addSound(file) {
@@ -605,6 +652,8 @@ all('.sideb').forEach((b) =>
     if (b.dataset.sec === 'monitor') renderTemplates();
     if (b.dataset.sec === 'sites') loadSites();
     if (b.dataset.sec === 'autostart') { loadRules(); loadAutoLog(); }
+    if (b.dataset.sec === 'profiles') renderProfiles();
+    if (b.dataset.sec === 'scripts') renderScripts();
   }));
 
 /**
@@ -615,6 +664,7 @@ all('.sideb').forEach((b) =>
 const DEEP_LINKS = {
   webhooks: ['notify', 'hookBlock'],
   templates: ['monitor', 'templateBlock'],
+  profiles: ['profiles', 'profileBlock'],
 };
 
 function openDeepLink() {
@@ -690,6 +740,19 @@ $('playTone').addEventListener('click', async () => {
     },
   });
   note.textContent = res?.ok ? '' : (res?.error || t('settingsCouldNotPlaySound', 'Could not play that sound'));
+});
+
+$('playVoice').addEventListener('click', async () => {
+  const note = $('voiceNote');
+  const res = await send({
+    type: 'testVoice',
+    cfg: {
+      voiceName: $('defaultVoiceName').value,
+      voiceRate: Number($('defaultVoiceRate').value) || 1,
+      alertVolume: Number($('defaultVolume').value) / 100,
+    },
+  });
+  note.textContent = res?.ok ? '' : (res?.error || t('settingsCouldNotSpeak', 'Could not read that aloud'));
 });
 
 $('exportUrls').addEventListener('click', () => {
@@ -846,6 +909,339 @@ $('templateAdd').addEventListener('click', () => {
   $('templateNote').textContent = t('settingsHookSaved', 'Saved.');
 });
 
+/**
+ * Named, switchable whole-job configuration sets — distinct from a site's own
+ * saved profile (keyed by origin, per Saved sites) and from keywordTemplates
+ * (a narrow {keywords, matchType} pair). A profile's `cfg` is the same
+ * full shape readForm()/writeForm() already round-trip in popup.js, so this
+ * page only ever manages the *name* — the cfg itself is written exclusively
+ * from the popup's "Save current settings" button, never hand-edited here.
+ */
+let editingProfile = -1;
+
+function renderProfiles() {
+  const box = $('profileList');
+  box.textContent = '';
+  const profiles = prefs.settingsProfiles || [];
+
+  if (!profiles.length) {
+    const empty = document.createElement('div');
+    empty.className = 'hookempty';
+    empty.textContent = t('settingsNoProfilesYet', 'No saved profiles yet. Save your current settings from the popup to create one.');
+    box.appendChild(empty);
+    return;
+  }
+
+  profiles.forEach((prof, i) => {
+    const row = document.createElement('div');
+    row.className = 'hookrow';
+
+    const main = document.createElement('div');
+    main.className = 'hookmain';
+    const name = document.createElement('div');
+    name.className = 'hookname';
+    name.textContent = prof.name || t('settingsProfileDefault', 'Profile');
+    main.appendChild(name);
+
+    const acts = document.createElement('div');
+    acts.className = 'hookacts';
+    acts.append(
+      iconBtn(PENCIL, 'Rename', '', () => {
+        $('profileRenameInput').value = prof.name || '';
+        editingProfile = i;
+        $('profileRenameForm').classList.remove('hidden');
+        $('profileRenameCancel').classList.remove('hidden');
+        $('profileRenameInput').focus();
+      }),
+      iconBtn(TRASH, 'Delete', 'danger', () => {
+        prefs.settingsProfiles.splice(i, 1);
+        if (editingProfile === i) resetProfileForm();
+        renderProfiles();
+        persist();
+      }),
+    );
+
+    row.append(main, acts);
+    box.appendChild(row);
+  });
+}
+
+function resetProfileForm() {
+  editingProfile = -1;
+  $('profileRenameInput').value = '';
+  $('profileRenameForm').classList.add('hidden');
+  $('profileRenameCancel').classList.add('hidden');
+}
+
+$('profileRenameCancel').addEventListener('click', resetProfileForm);
+
+$('profileRenameAdd').addEventListener('click', () => {
+  if (editingProfile < 0) return; // this form only ever renames an existing profile
+  const name = $('profileRenameInput').value.trim();
+  if (!name) return;
+  prefs.settingsProfiles[editingProfile].name = name;
+  resetProfileForm();
+  renderProfiles();
+  persist();
+});
+
+/**
+ * Global, URL-pattern-scoped scripts — see PREF_DEFAULTS.customScripts in
+ * background.js for why these are global rather than per-job/per-popup.
+ */
+let editingScript = -1;
+let pendingDeleteIndex = -1;
+
+// Order matches the real dropdown in settings.html, and ARP's own five
+// "Execution Timing" options — 'beforeRefresh' is the one extra Loop offers
+// beyond that set, kept rather than dropped since it was already shipped and
+// tested (see PARITY.md/CLAUDE.md's own note on the distinction).
+const SCRIPT_TRIGGER_LABEL = {
+  onUrlOpen: ['settingsScriptOnUrlOpen', 'When URL opens'],
+  afterLoad: ['settingsScriptAfterLoad', 'On each page refresh'],
+  beforeRefresh: ['settingsScriptBeforeRefresh', 'Before each refresh'],
+  onFound: ['settingsScriptOnFound', 'When target text found'],
+  onLost: ['settingsScriptOnLost', 'When target text lost'],
+  onChanged: ['settingsScriptOnChanged', 'When any change occurs'],
+};
+
+function renderScripts() {
+  const box = $('scriptList');
+  box.textContent = '';
+  const scripts = prefs.customScripts || [];
+
+  if (!scripts.length) {
+    const empty = document.createElement('div');
+    empty.className = 'hookempty scriptsempty';
+
+    const icon = document.createElement('span');
+    icon.className = 'addicon lg';
+    icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+      + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+      + '<path d="M8 4L2 12l6 8M16 4l6 8-6 8M14 3l-4 18"/></svg>';
+
+    const title = document.createElement('b');
+    title.textContent = t('settingsNoScriptsTitle', 'No scripts yet');
+
+    const sub = document.createElement('span');
+    sub.className = 'note';
+    sub.textContent = t('settingsNoScriptsYet', 'Add your own below, or install one from the marketplace.');
+
+    empty.append(icon, title, sub);
+    box.appendChild(empty);
+    return;
+  }
+
+  scripts.forEach((script, i) => {
+    const enabled = script.enabled !== false;
+    const row = document.createElement('div');
+    row.className = `hookrow scriptrow ${enabled ? 'on' : ''}`;
+
+    const main = document.createElement('div');
+    main.className = 'hookmain';
+    const top = document.createElement('div');
+    top.className = 'hookmeta';
+    const name = document.createElement('b');
+    name.textContent = script.name || t('settingsScriptDefault', 'Script');
+    const badge = document.createElement('span');
+    badge.className = `scriptbadge ${enabled ? 'on' : 'off'}`;
+    badge.textContent = enabled ? t('commonEnabled', 'Enabled') : t('commonDisabled', 'Disabled');
+    top.append(name, badge);
+    const meta = document.createElement('div');
+    meta.className = 'hookmeta';
+    const [key, fallback] = SCRIPT_TRIGGER_LABEL[script.trigger] || SCRIPT_TRIGGER_LABEL.afterLoad;
+    const modeLabel = script.patternMode === 'blacklist'
+      ? t('settingsBlacklist', 'Blacklist') : t('settingsWhitelist', 'Whitelist');
+    meta.append(document.createTextNode(
+      `${script.pattern || '*'} (${modeLabel}) · ${t(key, fallback)}`));
+    main.append(top, meta);
+
+    const acts = document.createElement('div');
+    acts.className = 'hookacts';
+    acts.append(
+      iconBtn(PENCIL, 'Edit', '', () => {
+        $('scriptName').value = script.name || '';
+        $('scriptPattern').value = script.pattern || '';
+        $('scriptPatternMode').value = script.patternMode === 'blacklist' ? 'blacklist' : 'whitelist';
+        $('scriptTrigger').value = script.trigger || 'afterLoad';
+        $('scriptEnabled').checked = enabled;
+        $('scriptCode').value = script.code || '';
+        updateScriptCounter();
+        editingScript = i;
+        $('scriptFormTitle').textContent = t('settingsEditScript', 'Edit script');
+        $('scriptAddLabel').textContent = t('settingsHookSaveChanges', 'Save changes');
+        $('scriptCancel').classList.remove('hidden');
+        openScriptForm();
+      }),
+      iconBtn(TRASH, 'Delete', 'danger', () => {
+        pendingDeleteIndex = i;
+        $('scriptDeleteText').textContent = t(
+          'settingsDeleteScriptText',
+          'Are you sure you want to permanently delete the script "{name}"? This action cannot be undone.',
+          { name: script.name || t('settingsScriptDefault', 'Script') },
+        );
+        $('scriptDeleteOverlay').classList.remove('hidden');
+      }),
+    );
+
+    row.append(main, acts);
+    box.appendChild(row);
+  });
+}
+
+// The form starts hidden — a code editor is heavy furniture to leave open on
+// a page that's just showing you a list. It only appears for a reason: Add
+// New Script, editing a row, or the empty state's own prompt to add one.
+function openScriptForm() {
+  $('scriptFormCard').classList.remove('hidden');
+  $('scriptFormCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  $('scriptName').focus();
+}
+
+function closeScriptForm() {
+  $('scriptFormCard').classList.add('hidden');
+}
+
+$('scriptAddNew').addEventListener('click', () => {
+  resetScriptForm();
+  openScriptForm();
+});
+
+function resetScriptForm() {
+  editingScript = -1;
+  $('scriptName').value = '';
+  $('scriptPattern').value = '';
+  $('scriptPatternMode').value = 'whitelist';
+  $('scriptTrigger').value = 'afterLoad';
+  $('scriptEnabled').checked = false;
+  $('scriptCode').value = '';
+  updateScriptCounter();
+  $('scriptFormTitle').textContent = t('settingsAddNewScript', 'Add new script');
+  $('scriptAddLabel').textContent = t('settingsAddScript', 'Add script');
+  $('scriptCancel').classList.add('hidden');
+}
+
+function updateScriptCounter() {
+  const len = $('scriptCode').value.length;
+  const limit = 1000000;
+  $('scriptCodeCounter').textContent = `${len.toLocaleString()} / ${limit.toLocaleString()}`;
+  $('scriptCodeCounter').classList.toggle('near-limit', len > limit * 0.9);
+}
+$('scriptCode').addEventListener('input', updateScriptCounter);
+
+$('scriptCancel').addEventListener('click', () => {
+  resetScriptForm();
+  $('scriptNote').textContent = '';
+  closeScriptForm();
+});
+
+$('scriptAdd').addEventListener('click', () => {
+  const name = $('scriptName').value.trim() || t('settingsScriptDefault', 'Script');
+  const pattern = $('scriptPattern').value.trim();
+  const code = $('scriptCode').value;
+  if (!pattern) {
+    $('scriptNote').textContent = t('settingsScriptEnterPattern', 'Enter a URL pattern.');
+    return;
+  }
+  if (!code.trim()) {
+    $('scriptNote').textContent = t('settingsScriptEnterCode', 'Enter some JavaScript.');
+    return;
+  }
+  const script = {
+    name, pattern, patternMode: $('scriptPatternMode').value === 'blacklist' ? 'blacklist' : 'whitelist',
+    code, trigger: $('scriptTrigger').value, enabled: $('scriptEnabled').checked,
+  };
+  prefs.customScripts = prefs.customScripts || [];
+  if (editingScript >= 0) prefs.customScripts[editingScript] = script;
+  else prefs.customScripts.push(script);
+  resetScriptForm();
+  renderScripts();
+  persist();
+  closeScriptForm();
+});
+
+$('scriptDeleteCancel').addEventListener('click', () => {
+  pendingDeleteIndex = -1;
+  $('scriptDeleteOverlay').classList.add('hidden');
+});
+
+$('scriptDeleteConfirm').addEventListener('click', () => {
+  if (pendingDeleteIndex < 0) return;
+  prefs.customScripts.splice(pendingDeleteIndex, 1);
+  if (editingScript === pendingDeleteIndex) { resetScriptForm(); closeScriptForm(); }
+  pendingDeleteIndex = -1;
+  $('scriptDeleteOverlay').classList.add('hidden');
+  renderScripts();
+  persist();
+});
+
+/**
+ * Fetched only on click, never automatically — see CLAUDE.md's
+ * data_collection_permissions note on why an outbound request has to stay an
+ * explicit user action rather than something that just happens on page load.
+ */
+const MARKETPLACE_URL = 'https://jashuvo.github.io/loop-extension/marketplace.json';
+
+$('browseMarketplace').addEventListener('click', async () => {
+  const note = $('marketplaceNote');
+  const box = $('marketplaceList');
+  note.textContent = t('settingsMarketplaceLoading', 'Loading…');
+  box.textContent = '';
+  let entries;
+  try {
+    const res = await fetch(MARKETPLACE_URL);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    entries = await res.json();
+    if (!Array.isArray(entries)) throw new Error('unexpected response shape');
+  } catch (e) {
+    note.textContent = t('settingsMarketplaceFailed', 'Could not load the marketplace: {msg}', { msg: e.message });
+    return;
+  }
+  note.textContent = entries.length
+    ? t('settingsMarketplaceFound', '{n} available.', { n: entries.length })
+    : t('settingsMarketplaceEmpty', 'Nothing there right now.');
+  entries.forEach((entry) => {
+    const row = document.createElement('div');
+    row.className = 'hookrow';
+    const main = document.createElement('div');
+    main.className = 'hookmain';
+    const name = document.createElement('div');
+    name.className = 'hookname';
+    name.textContent = entry.name || t('settingsScriptDefault', 'Script');
+    const meta = document.createElement('div');
+    meta.className = 'hookmeta';
+    meta.textContent = entry.description || '';
+    main.append(name, meta);
+    const acts = document.createElement('div');
+    acts.className = 'hookacts';
+    const install = document.createElement('button');
+    install.type = 'button';
+    install.className = 'hookb text';
+    install.textContent = t('commonInstall', 'Install');
+    install.addEventListener('click', () => {
+      // Installed disabled by default — browsing the marketplace must never
+      // silently start running someone else's code; the user still has to
+      // open the edit form (or flip the switch) after reviewing it.
+      prefs.customScripts = prefs.customScripts || [];
+      prefs.customScripts.push({
+        name: entry.name || t('settingsScriptDefault', 'Script'),
+        code: entry.code || '',
+        pattern: entry.suggestedPattern || '',
+        patternMode: 'whitelist',
+        trigger: SCRIPT_TRIGGER_LABEL[entry.trigger] ? entry.trigger : 'afterLoad',
+        enabled: false,
+      });
+      renderScripts();
+      persist();
+      install.disabled = true;
+      install.textContent = t('commonInstalled', 'Installed');
+    });
+    acts.appendChild(install);
+    row.append(main, acts);
+    box.appendChild(row);
+  });
+});
+
 $('openShortcuts').addEventListener('click', () =>
   chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
 
@@ -955,6 +1351,7 @@ $('reportSend').addEventListener('click', async () => {
 
   prefs = { ...DEFAULTS, ...(preload.settings || {}) };
   await refreshToneOptions();   // before paint, so the saved tone can be selected
+  loadVoices();                 // deliberately not awaited — see its own comment
   paint();
   renderWebhooks();
   await Promise.all([loadRules(), loadSites(), loadCommands(), loadSounds(),

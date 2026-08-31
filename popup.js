@@ -44,15 +44,18 @@ const BOOLS = [
   'alertNotify', 'alertSound', 'alertFocus', 'alertHighlight',
   'clickOnMatch', 'alarmOnCaptcha', 'alarmOnError',
   'scrollRestore', 'ignoreInputs', 'webhookEnabled', 'alertOnFirstScan',
-  'scanBeforeReload', 'instantDetection',
+  'scanBeforeReload', 'instantDetection', 'voiceAnnounce', 'onPageBanner',
+  'cookieRulesEnabled',
 ];
-const TEXTS = ['selector', 'monitorScope', 'stopAt', 'soundUrl', 'xhrSelector'];
+const TEXTS = ['selector', 'monitorScope', 'stopAt', 'soundUrl', 'xhrSelector',
+  'notifyTitleTemplate', 'notifyMessageTemplate', 'startAt'];
 
 /** Segmented controls, keyed by their data-group. */
 const SEG_KEYS = [
   'intervalMode', 'stopMode', 'clickMode', 'clickTrigger',
   'monitorMode', 'matchType', 'matchSource', 'onDetect', 'timerPosition',
   'soundLength', 'urlMode', 'interactionAction', 'clickMatchTarget', 'matchLogic', 'reloadMode',
+  'startMode',
 ];
 
 // Looked up through t() rather than read directly, so a translation can
@@ -116,6 +119,8 @@ let pageKey = '';
 let loaded = false;
 let seg = {};
 let keywords = [];
+let clickTargets = [];
+let cookieRules = [];
 let lastTone = 'chime';
 
 const send = (msg) => chrome.runtime.sendMessage({ tabId, ...msg });
@@ -171,6 +176,10 @@ function readForm() {
   for (const id of TEXTS) cfg[id] = $(id).value;
   cfg.alertTone = $('alertTone').value;
   cfg.alertVolume = Number($('alertVolume').value) / 100;
+  cfg.voiceName = $('voiceName').value;
+  cfg.voiceRate = Number($('voiceRate').value) || 1;
+  cfg.clickTargets = [...clickTargets];
+  cfg.cookieRules = [...cookieRules];
   return cfg;
 }
 
@@ -183,9 +192,16 @@ function writeForm(cfg) {
   // rather than as silence, matching normalise().
   $('alertVolume').value = Math.round(
     (cfg.alertVolume == null ? 1 : cfg.alertVolume) * 100);
+  profileVoiceName = cfg.voiceName || '';
+  $('voiceName').value = profileVoiceName;
+  $('voiceRate').value = cfg.voiceRate == null ? 1 : cfg.voiceRate;
   for (const k of SEG_KEYS) seg[k] = cfg[k];
   keywords = [...(cfg.keywords || [])];
+  clickTargets = [...(cfg.clickTargets || [])];
+  cookieRules = [...(cfg.cookieRules || [])];
   renderKeywords();
+  renderClickTargets();
+  renderCookieRules();
   sync();
 }
 
@@ -211,6 +227,126 @@ function renderKeywords() {
   });
 }
 
+const TRIGGER_LABEL = {
+  refresh: ['popupCtOnRefresh', 'On refresh'],
+  onDetection: ['popupCtOnDetection', 'On keyword match: click it'],
+  newTab: ['popupCtNewTab', 'On keyword match: open in a new tab'],
+};
+
+/** -1 = adding a new target; >=0 = the index of the one being edited in place. */
+let editingTarget = -1;
+
+function renderClickTargets() {
+  const box = $('clickTargetList');
+  box.textContent = '';
+  clickTargets.forEach((tgt, i) => {
+    const [key, fallback] = TRIGGER_LABEL[tgt.trigger] || TRIGGER_LABEL.refresh;
+    const d = row(tgt.selector, t(key, fallback), true);
+    d.appendChild(mini('✎', t('commonEdit', 'Edit'), '', () => {
+      $('ctSelector').value = tgt.selector;
+      $('ctTrigger').value = tgt.trigger;
+      editingTarget = i;
+      $('ctAdd').textContent = t('commonSave', 'Save');
+      $('ctCancel').classList.remove('hidden');
+    }));
+    d.appendChild(mini('✕', t('commonRemove', 'Remove'), 'x', () => {
+      clickTargets.splice(i, 1);
+      renderClickTargets();
+      persist();
+    }));
+    box.appendChild(d);
+  });
+}
+
+$('ctAdd').addEventListener('click', () => {
+  const selector = $('ctSelector').value.trim();
+  const trigger = $('ctTrigger').value;
+  const note = $('ctNote');
+  if (!selector) {
+    note.textContent = t('popupCtNeedSelector', 'Enter a selector first');
+    return;
+  }
+  const entry = { mode: 'selector', selector, trigger, clickCount: 1 };
+  if (editingTarget >= 0) clickTargets[editingTarget] = entry;
+  else clickTargets.push(entry);
+  editingTarget = -1;
+  $('ctSelector').value = '';
+  $('ctAdd').textContent = t('popupAddTarget', '+ Add target');
+  $('ctCancel').classList.add('hidden');
+  note.textContent = '';
+  renderClickTargets();
+  persist();
+});
+
+$('ctCancel').addEventListener('click', () => {
+  editingTarget = -1;
+  $('ctSelector').value = '';
+  $('ctAdd').textContent = t('popupAddTarget', '+ Add target');
+  $('ctCancel').classList.add('hidden');
+  $('ctNote').textContent = '';
+});
+
+/** -1 = adding a new rule; >=0 = the index of the one being edited in place. */
+let editingRule = -1;
+
+function renderCookieRules() {
+  const box = $('cookieRuleList');
+  box.textContent = '';
+  const ACTION_KEY = { add: 'popupCrAdd', edit: 'popupCrEdit', delete: 'popupCrDelete' };
+  cookieRules.forEach((r, i) => {
+    const actionLabel = t(ACTION_KEY[r.action] || 'popupCrAdd', r.action);
+    const timingLabel = r.timing === 'after'
+      ? t('popupCrAfter', 'After refresh') : t('popupCrBefore', 'Before refresh');
+    const d = row(r.name, `${actionLabel} · ${timingLabel}`, true);
+    d.appendChild(mini('✎', t('commonEdit', 'Edit'), '', () => {
+      $('crName').value = r.name;
+      $('crValue').value = r.value;
+      $('crAction').value = r.action;
+      $('crTiming').value = r.timing;
+      editingRule = i;
+      $('crAdd').textContent = t('commonSave', 'Save');
+      $('crCancel').classList.remove('hidden');
+    }));
+    d.appendChild(mini('✕', t('commonRemove', 'Remove'), 'x', () => {
+      cookieRules.splice(i, 1);
+      renderCookieRules();
+      persist();
+    }));
+    box.appendChild(d);
+  });
+}
+
+$('crAdd').addEventListener('click', () => {
+  const name = $('crName').value.trim();
+  const note = $('crNote');
+  if (!name) {
+    note.textContent = t('popupCrNeedName', 'Enter a cookie name first');
+    return;
+  }
+  const entry = {
+    name, value: $('crValue').value, action: $('crAction').value, timing: $('crTiming').value,
+  };
+  if (editingRule >= 0) cookieRules[editingRule] = entry;
+  else cookieRules.push(entry);
+  editingRule = -1;
+  $('crName').value = '';
+  $('crValue').value = '';
+  $('crAdd').textContent = t('popupAddRule', '+ Add rule');
+  $('crCancel').classList.add('hidden');
+  note.textContent = '';
+  renderCookieRules();
+  persist();
+});
+
+$('crCancel').addEventListener('click', () => {
+  editingRule = -1;
+  $('crName').value = '';
+  $('crValue').value = '';
+  $('crAdd').textContent = t('popupAddRule', '+ Add rule');
+  $('crCancel').classList.add('hidden');
+  $('crNote').textContent = '';
+});
+
 function sync() {
   for (const k of SEG_KEYS) {
     all(`[data-group="${k}"] .segb`).forEach((b) =>
@@ -220,6 +356,9 @@ function sync() {
   $('heroFixed').classList.toggle('hidden', seg.intervalMode !== 'fixed');
   $('heroRandom').classList.toggle('hidden', seg.intervalMode !== 'random');
   $('heroCustom').classList.toggle('hidden', seg.intervalMode !== 'custom');
+
+  $('startDelayCard').classList.toggle('hidden', seg.startMode === 'datetime');
+  $('startAtCard').classList.toggle('hidden', seg.startMode !== 'datetime');
 
   $('stopDuration').classList.toggle('hidden', seg.stopMode !== 'duration');
   $('stopAtCard').classList.toggle('hidden', seg.stopMode !== 'datetime');
@@ -241,6 +380,7 @@ function sync() {
     ? t('popupScopeOnNote', 'On: every page on this site shares these settings')
     : t('popupWholeSiteNote', 'Off: these settings apply to this page only');
   $('volPct').textContent = `${$('alertVolume').value}%`;
+  $('voiceRatePct').textContent = `${Number($('voiceRate').value).toFixed(1)}×`;
   $('urlModeNote').textContent = seg.urlMode === 'original'
     ? t('popupUrlModeOriginal', 'Goes back to the URL you started on')
     : t('popupUrlModeFollow', 'Keeps reloading wherever the page ends up');
@@ -259,6 +399,7 @@ function sync() {
   $('kwTools').classList.toggle('hidden', keywords.length === 0);
   $('matchLogicRow').classList.toggle('hidden', keywords.length < 2);
   $('kwBlock').classList.toggle('off', !$('monitorEnabled').checked);
+  $('cookieRuleBlock').classList.toggle('off', !$('cookieRulesEnabled').checked);
 
   const cycled = $('scanBeforeReload').checked && $('reloadEnabled').checked;
   $('recheckRow').classList.toggle('off', cycled);
@@ -282,6 +423,9 @@ function sync() {
     : t('popupSetDurationAboveZero', 'Set a duration above zero.');
   $('atNote').textContent = $('stopAt').value
     ? t('popupStopsAt', 'Stops at {when}.', { when: new Date($('stopAt').value).toLocaleString() })
+    : t('popupPickDateTime', 'Pick a date and time.');
+  $('startAtNote').textContent = $('startAt').value
+    ? t('popupStartsAt', 'Starts at {when}.', { when: new Date($('startAt').value).toLocaleString() })
     : t('popupPickDateTime', 'Pick a date and time.');
 
   // A dot marks the tabs that are actually armed.
@@ -586,12 +730,21 @@ all('.grp').forEach((a) =>
   }));
 
 /* `#menu` holds global preferences with their own writer; running them through
-   persist() would save UI cosmetics into the site profile. */
+   persist() would save UI cosmetics into the site profile. Same reasoning for
+   the "add a new item" form fields below a list (kwInput's original case, now
+   joined by the click-target and cookie-rule forms): the field holds a draft
+   that isn't part of cfg until its own Add button commits it, so a change
+   event on it must not trigger a save of the unrelated cfg it happens to sit
+   inside. */
+const DRAFT_FIELD_IDS = new Set([
+  'kwInput', 'ctSelector', 'ctTrigger', 'crName', 'crValue', 'crAction', 'crTiming',
+  'profileNameInput',
+]);
 all('input, select').forEach((el) =>
   el.addEventListener('change', () => {
     if (el.closest('#menu')) return;
     sync();
-    if (el.id !== 'kwInput') persist();
+    if (!DRAFT_FIELD_IDS.has(el.id)) persist();
   }));
 
 /** Must run before the generic handler above persists a bogus tone. */
@@ -604,6 +757,7 @@ $('alertTone').addEventListener('change', (e) => {
 
 $('reloadInterval').addEventListener('input', sync);
 $('alertVolume').addEventListener('input', sync);
+$('voiceRate').addEventListener('input', sync);
 
 const bump = (delta) => {
   const el = $('reloadInterval');
@@ -657,9 +811,19 @@ $('kwClear').addEventListener('click', () => {
 });
 
 $('killAlarm').addEventListener('click', async () => {
+  const btn = $('killAlarm');
+  // Silence has no persistent "on" state the way Pause does, so a click needs
+  // its own confirmation that it actually did something — restart the pulse
+  // even on a rapid second click by removing the class, forcing a reflow,
+  // then re-adding it (re-adding an already-present class does not replay a
+  // CSS animation on its own).
+  btn.classList.remove('pulse');
+  void btn.offsetWidth;
+  btn.classList.add('pulse');
   await send({ type: 'killAlarm' });
   banner(t('popupAlertsSilenced', 'Alerts silenced.'), 'good');
 });
+$('killAlarm').addEventListener('animationend', () => $('killAlarm').classList.remove('pulse'));
 
 $('openOptions').addEventListener('click', () => chrome.runtime.openOptionsPage());
 
@@ -869,6 +1033,54 @@ $('testSound').addEventListener('click', async () => {
 });
 
 /**
+ * speechSynthesis.getVoices() only exists in a real document, never a service
+ * worker — so the picker is populated here (and in settings.js) directly,
+ * even though the actual announcement plays through the offscreen document.
+ *
+ * Chrome can return an empty list the first time it's called and only fill it
+ * in once `onvoiceschanged` fires, whenever that is — some platforms (this
+ * project's own headless test Chrome included) have zero voices and never
+ * fire it at all. Blocking the rest of popup init on that would make every
+ * popup open a little slower for a feature most jobs don't use, so this does
+ * NOT block init() the way loadCustomTones() does for the analogous tone
+ * list. Instead, writeForm() records the profile's actual voiceName in
+ * `profileVoiceName`, and paintVoices() re-applies *that* — not whatever the
+ * select happens to hold — every time it (re)paints, including whenever
+ * voices show up late. That is what stops the failure mode the blocking
+ * version was guarding against: persist() saving "no voice" over a real
+ * saved one just because the option didn't exist yet when writeForm() ran.
+ */
+let profileVoiceName = '';
+
+function paintVoices() {
+  if (typeof speechSynthesis === 'undefined') return;
+  const sel = $('voiceName');
+  sel.length = 1; // keep the "Default voice" placeholder
+  for (const v of speechSynthesis.getVoices()) {
+    const opt = document.createElement('option');
+    opt.value = v.name;
+    opt.textContent = `${v.name} (${v.lang})`;
+    sel.appendChild(opt);
+  }
+  sel.value = profileVoiceName;
+}
+
+function loadVoices() {
+  if (typeof speechSynthesis === 'undefined') return Promise.resolve();
+  if (speechSynthesis.getVoices().length) { paintVoices(); return Promise.resolve(); }
+  return new Promise((resolve) => {
+    speechSynthesis.onvoiceschanged = () => { paintVoices(); resolve(); };
+    // Some platforms have zero voices and never fire the event at all.
+    setTimeout(resolve, 300);
+  });
+}
+
+$('testVoice').addEventListener('click', async () => {
+  const res = await send({ type: 'testVoice', cfg: readForm() });
+  if (!res?.ok) banner(res?.error || t('popupCouldNotSpeak', 'Could not read the alert aloud'));
+});
+
+/**
  * Endpoints are global and edited in Settings; the popup only says whether this
  * site uses them. Deep-linked so the list is on screen and flagged on arrival,
  * rather than dropping you at the top of a settings page to go hunting.
@@ -909,6 +1121,85 @@ $('kwTemplateSelect').addEventListener('change', async () => {
   // already covers the append-by-hand case for anyone who wants both.
   keywords = [...(tpl.keywords || [])];
   seg.matchType = tpl.matchType || 'text';
+  renderKeywords();
+  sync();
+  persist();
+});
+
+$('profileManage').addEventListener('click', () => {
+  chrome.tabs.create({ url: chrome.runtime.getURL('settings.html#profiles') });
+  window.close();
+});
+
+/** Populates the "Apply a saved profile" select — profiles live in prefs, managed in Settings. */
+async function paintProfiles() {
+  const { settings = {} } = await chrome.storage.local.get('settings');
+  const profiles = settings.settingsProfiles || [];
+  const sel = $('profileApply');
+  sel.length = 1; // keep the placeholder option, drop the rest
+  profiles.forEach((prof, i) => {
+    const opt = document.createElement('option');
+    opt.value = String(i);
+    opt.textContent = prof.name || t('settingsProfileDefault', 'Profile');
+    sel.appendChild(opt);
+  });
+}
+
+$('profileApply').addEventListener('change', async () => {
+  const i = $('profileApply').value;
+  if (i === '') return;
+  const { settings = {} } = await chrome.storage.local.get('settings');
+  const prof = (settings.settingsProfiles || [])[Number(i)];
+  $('profileApply').value = '';
+  if (!prof?.cfg) return;
+  writeForm(prof.cfg);
+  persist();
+});
+
+$('profileSaveBtn').addEventListener('click', async () => {
+  const name = $('profileNameInput').value.trim();
+  const note = $('profileNote');
+  if (!name) {
+    note.textContent = t('popupProfileNeedName', 'Enter a name first');
+    return;
+  }
+  // Read-modify-write on the shared settings object, the same round trip
+  // settings.js's own persist() does — the popup has no standing prefs
+  // object of its own to keep in sync, so each save/apply here fetches
+  // fresh rather than risking a stale copy overwriting a concurrent edit.
+  const { settings = {} } = await chrome.storage.local.get('settings');
+  const profiles = [...(settings.settingsProfiles || [])];
+  profiles.push({ name, cfg: readForm() });
+  await chrome.storage.local.set({ settings: { ...settings, settingsProfiles: profiles } });
+  $('profileNameInput').value = '';
+  note.textContent = t('settingsHookSaved', 'Saved.');
+  await paintProfiles();
+});
+
+/** Populates the "Use a ready-made expression" select from the static EXPRESSION_LIBRARY. */
+function paintLibrary() {
+  const sel = $('kwLibrarySelect');
+  sel.length = 1; // keep the placeholder option
+  EXPRESSION_LIBRARY.forEach((entry, i) => {
+    const opt = document.createElement('option');
+    opt.value = String(i);
+    opt.textContent = entry.name;
+    opt.title = entry.hint || '';
+    sel.appendChild(opt);
+  });
+}
+
+$('kwLibrarySelect').addEventListener('change', () => {
+  const i = $('kwLibrarySelect').value;
+  $('kwLibrarySelect').value = '';
+  if (i === '') return;
+  const entry = EXPRESSION_LIBRARY[Number(i)];
+  if (!entry) return;
+  // Same "replace, don't append" rule as applying a saved template — a
+  // starter pattern is meant to be edited into place, not stacked onto
+  // whatever was already there.
+  keywords = entry.pattern.split('\n').filter(Boolean);
+  seg.matchType = entry.matchType;
   renderKeywords();
   sync();
   persist();
@@ -989,7 +1280,10 @@ async function loadCustomTones() {
   applyPrefs(got.settings || {});
   await paintHookCount();
   await paintTemplates();
+  await paintProfiles();
+  paintLibrary();
   await loadCustomTones(); // before the profile loads, so its tone can be selected
+  loadVoices(); // deliberately not awaited — see paintVoices()'s comment
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab) return;
