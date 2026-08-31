@@ -797,6 +797,21 @@ button.mitem:hover {
   margin-top: 10px;
 }
 
+/* `#kwBlock` is a plain wrapper div between the card and its rows, so the
+   direct-child rule above never reaches these two pairs — "Apply a saved
+   template" sat flush against "Use a ready-made expression" with no gap,
+   and the match-type note touched the keyword input right below it.
+   Scoped to `#kwBlock` rather than broadened to a descendant selector: a
+   bare `.card .row + .row` would also catch `.osub`'s row-after-note pairs,
+   which are deliberately hairline-only with no extra margin. */
+#kwBlock > .row + .row {
+  margin-top: 10px;
+}
+
+#kwBlock > .note + .row {
+  margin-top: 8px;
+}
+
 .secthead {
   display: flex;
   align-items: baseline;
@@ -1107,8 +1122,15 @@ input.heronum:focus {
   gap: 8px;
 }
 
+/* Opacity alone reads fine on dark (near-black behind it), but every light
+   surface here is a warm cream close in lightness to the next — 40% opacity
+   barely moves a light tan input against a light tan card, so a genuinely
+   inert section looked identical to a live one. Grayscale doesn't depend on
+   that lightness gap: it pulls the whole warm palette toward neutral grey,
+   which stands out against warm cream/dark-olive in both themes. */
 .gated.off {
   opacity: 0.4;
+  filter: grayscale(0.7);
   pointer-events: none;
 }
 

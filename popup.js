@@ -400,6 +400,7 @@ function sync() {
   $('matchLogicRow').classList.toggle('hidden', keywords.length < 2);
   $('kwBlock').classList.toggle('off', !$('monitorEnabled').checked);
   $('cookieRuleBlock').classList.toggle('off', !$('cookieRulesEnabled').checked);
+  $('notifyTemplateRow').classList.toggle('off', !$('alertNotify').checked);
 
   const cycled = $('scanBeforeReload').checked && $('reloadEnabled').checked;
   $('recheckRow').classList.toggle('off', cycled);

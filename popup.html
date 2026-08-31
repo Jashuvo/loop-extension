@@ -664,7 +664,12 @@
             <div class="otxt"><b data-i18n="popupDesktopNotification">Desktop notification</b><span data-i18n="popupDesktopNotificationNote">Click it to jump to the tab</span></div>
             <label class="sw"><input type="checkbox" id="alertNotify" /><span></span></label>
           </div>
-          <div class="osub col gated" data-for="alertNotify" id="notifyTemplateRow">
+          <!-- `.dimmable`, not `.gated`: composing a custom title/message is
+               exactly the "set it up before flipping the switch" case
+               `.dimmable` exists for (see `#kwBlock`) — `.gated` would lock
+               these fields while dimmed, so anyone typing a title first,
+               then turning notifications on, couldn't type at all. -->
+          <div class="osub col dimmable" id="notifyTemplateRow">
             <input type="text" id="notifyTitleTemplate" class="wide"
                    placeholder="Title — leave blank for the default" data-i18n-placeholder="popupNotifyTitlePlaceholder" />
             <input type="text" id="notifyMessageTemplate" class="wide"
