@@ -713,6 +713,14 @@ a.ghost {
   line-height: 1.55;
 }
 
+/* The scripts section's `.hint` is the one place this banner isn't the last
+   thing in its `.osec` — `#scriptBlock` right after it is a plain wrapper
+   div, so it carries none of a `.card`'s or `.hooks`'s own top margin and
+   sat flush against the banner above it. */
+.hint + #scriptBlock {
+  margin-top: 16px;
+}
+
 .hint svg {
   width: 19px;
   height: 19px;

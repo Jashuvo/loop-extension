@@ -1794,10 +1794,17 @@ function highlightMatch(opts) {
     paint(rects(hit), wordOf(hit), hit.el || hit.node.parentElement);
   }, 250);
 
-  // Follow for a bounded window either way, so a permanent mark cannot leave a
-  // timer running for the life of the tab.
-  setTimeout(() => clearInterval(follow), LIFE || 30000);
-  if (LIFE) setTimeout(() => box.remove(), LIFE);
+  // A temporary mark stops following once it's about to disappear anyway —
+  // that bound is what keeps a timer from outliving the box for the life of
+  // the tab. A permanent mark (LIFE === 0, the job stopped on this match) has
+  // no removal to hand off to, so it has to keep tracking indefinitely:
+  // capping it here left the box frozen at a stale viewport position after
+  // 30s, drifting away from the real text on the next scroll instead of
+  // marking the end state it's supposed to represent.
+  if (LIFE) {
+    setTimeout(() => clearInterval(follow), LIFE);
+    setTimeout(() => box.remove(), LIFE);
+  }
   return true;
 }
 

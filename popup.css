@@ -811,7 +811,21 @@ button.mitem:hover {
 }
 
 .card > .row + .row,
-.card > .lbl + .row {
+.card > .lbl + .row,
+.card > .row + .lbl {
+  margin-top: 10px;
+}
+
+/* The macro editor is the one `.card` that puts a `.list` between a `.lbl`
+   and the row that follows it ("Steps" above the empty step list, the step
+   list above the "Click"-type row that builds the next one) — neither pair
+   was covered above, so both sat flush, and an empty list (0 height while no
+   steps exist yet) collapsed the two neighbouring gaps into one 0px seam. */
+.card > .lbl + .list {
+  margin-top: 8px;
+}
+
+.card > .list + .row {
   margin-top: 10px;
 }
 
@@ -1171,6 +1185,18 @@ input.heronum:focus {
   border-top: 1px solid var(--rule);
 }
 
+/* Another plain wrapper div (needed only so `gateUnavailableFeatures()` can
+   hide the click half on Firefox without touching cookie automation below
+   it — see the comment on it in popup.html), so it carries none of
+   `.accbody`'s flex/gap and none of `.card`'s row rules either: the toggle,
+   its fields, the "Additional click targets" heading, and the target list
+   and form all sat back to back with zero space between every one of them. */
+#clickSection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 /* A switch plus the setting it governs, in one container. Two separate cards
    read as two unrelated options; one card with a hairline between them reads
    as a thing and its detail. The row inside drops its own fill so the stack
@@ -1188,7 +1214,16 @@ input.heronum:focus {
    it instead of leaving a band of dead space to its right. */
 /* The hairline is inset from the card edges rather than run wall to wall: it
    separates the two settings without cutting the card in half. */
+/* `display: flex` belongs here, not left for `.gated` to supply — every
+   `.osub` that isn't also `.gated` (`.col`, `.col dimmable`, plain `.col`)
+   rendered as a plain block with `flex-direction`/`gap` silently doing
+   nothing, so its children stacked with zero space between them. That's
+   what made `#notifyTemplateRow`'s Title and Message fields, and the
+   reload/URL-mode `.osub.col`s' segmented control and note, read as
+   touching. `.osub.why` still wins with its own explicit `display: block`
+   (two classes beats one), so that single-block variant is unaffected. */
 .osub {
+  display: flex;
   flex-direction: row;
   align-items: center;
   gap: 14px;
@@ -1928,6 +1963,20 @@ button.pill.link:hover {
 .card .seg + .note { margin-top: 8px; }
 .card > .seg { margin-top: 8px; }
 .card > .lbl + .seg { margin-top: 8px; }
+
+/* The macro editor's "Edit as JSON" textarea is the one `.card` control that
+   isn't a `.seg` — a bare `<textarea>` carries no margin of its own, so it
+   sat flush against the button that reveals it, and `#macroJsonNote` (blank
+   until a parse actually fails) sat flush against the textarea above it and
+   the "Test run" row below it the moment it had an error to show. */
+.card > .row + textarea,
+.card > textarea + .note {
+  margin-top: 8px;
+}
+
+.card > .note + .row {
+  margin-top: 8px;
+}
 
 /* A sub-block whose parent row already reads as its heading needs no rule. */
 .osub.nodivider {

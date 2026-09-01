@@ -3,6 +3,45 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 5.13.0
+
+Added
+- **The visual timer pill is bigger and can be dragged anywhere on the page.**
+  Font size and padding grew (12px → 14px, more room around the buttons too);
+  it's no longer pinned to the five preset spots (four corners plus centre)
+  or nothing — grab it and drop it wherever, and it stays there across
+  reloads, pauses, and even a worker eviction. Picking a preset position
+  again in the popup is still the way back to a fixed corner.
+- **A badge shows while a macro recording is running.** The popup that starts
+  a recording closes the moment you click the page to record something on
+  it, so there was no surface left saying a recording was even happening.
+  The toolbar icon now shows a dot on that tab for the duration, restored on
+  a worker eviction mid-recording too.
+
+Fixed
+- **Four spacing bugs where a control sat flush against the label, list, or
+  banner above it, in the popup and Settings.** The macro editor's "Steps"
+  label against its (empty) step list and the row that builds the next step;
+  "Edit as JSON"'s textarea against the button that reveals it and the error
+  note below it (which, being a `<span>`, was actually overlapping the
+  textarea's own bottom edge rather than merely touching it); the "Additional
+  click targets" section, entirely unstyled from the toggle above it down to
+  the add-target form; Settings' Custom scripts warning banner against the
+  script list below it. Also fixed: notification Title/Message sitting flush
+  against each other, and two `.osub` variants elsewhere with the same root
+  cause — `.osub` relied on `.gated` to supply `display: flex`, so every
+  `.osub` that wasn't also `.gated` rendered as a plain block with its own
+  `flex-direction`/`gap` silently doing nothing.
+- **A permanent match highlight (`onDetect: 'stop'`) went stale and floated
+  free of the text it was supposed to be marking.** `highlightMatch()`
+  re-measures the marked word every 250ms so the ring tracks scrolling and
+  re-renders, but the timer driving that re-measurement was capped at 30s for
+  *every* highlight, including ones with no removal timeout to hand off to.
+  Past 30s the ring froze at its last on-screen position and any further
+  scrolling left it hovering over unrelated content instead of the match.
+  Only a highlight with a real lifetime now stops tracking (right as it's
+  removed); a permanent one keeps following for as long as the mark is up.
+
 ## 5.12.0
 
 Added
