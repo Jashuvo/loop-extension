@@ -2765,11 +2765,33 @@ after_fire = json.loads(sw.evaluate("chrome.storage.local.get('rules').then(o=>J
 check(after_fire[0]["schedule"]["enabled"] is False,
       f"and turns its own schedule off immediately after ({after_fire[0]['schedule']})")
 stop()
-time.sleep(0.3)
+time.sleep(0.5)  # stopJob() must fully land before the next sweep, same margin discipline as suite 79
 sw.evaluate("suppressed.clear()")
 sw.evaluate("sweepSchedules().then(()=>'ok')")
-time.sleep(0.8)
+time.sleep(1.5)
 check(job_status().get("running") is False, "a disabled schedule does not restart the job on the next sweep")
+
+# The real bug this masked as flaky: SCHEDULE_ALARM's handler calls
+# sweepSchedules() *and* sweepAutoStart() back to back every minute in
+# production. sweepAutoStart() -> maybeAutoStart() matches a rule with
+# ruleMatches() (the rule's own `enabled`, untouched by autoDisableOnFirst)
+# and scheduleOpen() — which treats a *disabled* schedule as "no time
+# restriction, always open" (correct for a rule that was never given a
+# window at all). autoDisableOnFirst spends that same enabled:false to mean
+# the opposite — "already fired, don't fire again" — and without excluding
+# a spent rule explicitly, the very next sweepAutoStart() tick (or a real
+# navigation back to the URL) restarted the job it had just turned itself
+# off to stop restarting. Call the exact function SCHEDULE_ALARM calls,
+# deterministically, rather than waiting for the real 1-minute alarm to
+# land in this test's own narrow window — which is why this only ever
+# surfaced as an intermittent failure in a full run before now.
+stop()
+time.sleep(0.3)
+r = sw.evaluate("sweepAutoStart().then(()=>'ok').catch(e=>'ERR:'+e.message)")
+time.sleep(0.5)
+check(job_status().get("running") is False,
+      f"and sweepAutoStart(), which the same alarm also runs, does not restart a spent rule's job either ({r})")
+
 sw.evaluate("chrome.storage.local.remove('rules')")
 time.sleep(0.2)
 
@@ -4775,8 +4797,15 @@ stop()
 
 suite("76. urlMode — follow a redirect, or snap back to the start URL")
 reset_page()
-start({"reloadEnabled": False, "clickEnabled": False, "monitorEnabled": False, "jitter": 0,
-       "urlMode": "original"})
+# This was never actually testing urlMode: reloadEnabled/clickEnabled/
+# monitorEnabled all false makes startJob() throw "Enable auto-reload,
+# auto-click, or the page monitor." before a job ever exists, so the
+# redirect handler in onUpdated (gated on `jobs.get(tabId)`) never ran and
+# the tab just sat on the redirected URL forever — a deterministic failure
+# mislabeled as flaky. reloadEnabled with a very long interval satisfies the
+# guard without an actual reload firing inside this test's ~2s window.
+start({"reloadEnabled": True, "reloadInterval": 9999, "clickEnabled": False,
+       "monitorEnabled": False, "jitter": 0, "urlMode": "original"})
 time.sleep(0.3)
 redirected = SITE.rstrip("/") + "/?redirected=1"
 sw.evaluate(f"chrome.tabs.update({tab_id}, {{url:{json.dumps(redirected)}}})")
@@ -4787,8 +4816,8 @@ check(back_url is not None and "redirected" not in back_url,
 stop()
 reset_page()
 
-start({"reloadEnabled": False, "clickEnabled": False, "monitorEnabled": False, "jitter": 0,
-       "urlMode": "follow"})
+start({"reloadEnabled": True, "reloadInterval": 9999, "clickEnabled": False,
+       "monitorEnabled": False, "jitter": 0, "urlMode": "follow"})
 time.sleep(0.3)
 sw.evaluate(f"chrome.tabs.update({tab_id}, {{url:{json.dumps(redirected)}}})")
 time.sleep(1.6)

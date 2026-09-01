@@ -33,6 +33,11 @@ const MACRO_REC_KEY = 'macroRecording'; // {tabId, steps} | null
 // clobbers the first's step, silently dropping it. Every append chains onto
 // this instead of racing chrome.storage.session directly.
 let macroRecordQueue = Promise.resolve();
+// Mirrors MACRO_REC_KEY's tabId in memory so paintBadges()'s once-a-second
+// tick can skip that tab synchronously — a storage read per tick, on every
+// running job, just to answer "is this the recording tab" would be the wrong
+// trade for something that changes only twice per recording (start, stop).
+let recordingTabId = null;
 const REVIEW_KEY = 'reviewPrompt';
 const KEEPALIVE_MS = 20000;
 const HEARTBEAT_ALARM = 'mcr-heartbeat';
@@ -710,6 +715,7 @@ function snapshot() {
       nextMonitorAt: j.nextMonitorAt,
       deadlineAt: j.deadlineAt,
       startedAt: j.startedAt,
+      timerCustomPos: j.timerCustomPos || null,
     }));
 }
 
@@ -762,10 +768,40 @@ async function setBadgeRaw(tabId, text, color) {
   }
 }
 
+/**
+ * Set once, from `macroRecordStart`, and left up for the whole recording —
+ * there is nothing to tick, unlike the countdown badges below, and it has to
+ * survive on its own since a recording tab need not have any job running on
+ * it at all.
+ */
+function paintRecordingBadge(tabId) {
+  recordingTabId = tabId;
+  setBadgeRaw(tabId, '●', '#E2705A');
+  chrome.action.setTitle({ tabId, title: t('bgRecordingTitle', 'Loop — recording a macro') }).catch(() => {});
+}
+
+/**
+ * `paintBadges()`'s tick would otherwise overwrite this badge within a
+ * second on any tab that also has a job running — the countdown resumes on
+ * its own from there, so this only needs to hand the tab back, not repaint
+ * it itself. `nextFireIn`/`countdownTitle` are what the tab's own title
+ * reverts to once a real job repaints it; with none running there, leaving
+ * an empty title is correct too.
+ */
+function clearRecordingBadge() {
+  if (recordingTabId == null) return;
+  const tabId = recordingTabId;
+  recordingTabId = null;
+  if (!jobs.get(tabId)?.running) {
+    setBadgeRaw(tabId, '', '#000');
+    chrome.action.setTitle({ tabId, title: '' }).catch(() => {});
+  }
+}
+
 /** Live countdown on the toolbar icon, ticking once a second. */
 function paintBadges() {
   for (const job of jobs.values()) {
-    if (!job.running) continue;
+    if (!job.running || job.tabId === recordingTabId) continue;
     if (job.paused) {
       setBadgeRaw(job.tabId, '❙❙', '#E0B15E');
       continue;
@@ -1129,7 +1165,7 @@ async function locateMatchPoint(job, keyword) {
  * pausing from the overlay's own button does not remove the very panel that
  * button lives on. See pushOverlay()'s pause handling for why that matters.
  */
-function overlayTimer(deadline, gone, position) {
+function overlayTimer(deadline, gone, position, customPos) {
   const ID = '__mcr_timer';
   let el = document.getElementById(ID);
 
@@ -1149,7 +1185,16 @@ function overlayTimer(deadline, gone, position) {
     bottomRight: 'bottom:14px;right:14px',
     center: 'top:50%;left:50%;transform:translate(-50%,-50%)',
   };
-  const place = PLACE[position] || PLACE.bottomRight;
+  // A drag overrides whichever preset is configured — `customPos` is the
+  // last place the user actually dropped it, in viewport px, clamped again
+  // here in case the window shrank since. Left/top rather than transform:
+  // a `translate(-50%,-50%)` center placement would otherwise survive a
+  // drag and offset every subsequent pixel the pointer moves by half the
+  // pill's own size.
+  const place = customPos
+    ? `left:${Math.max(0, Math.min(customPos.x, window.innerWidth - 40))}px;`
+      + `top:${Math.max(0, Math.min(customPos.y, window.innerHeight - 24))}px`
+    : (PLACE[position] || PLACE.bottomRight);
 
   let text;
   let btns;
@@ -1157,24 +1202,20 @@ function overlayTimer(deadline, gone, position) {
     el = document.createElement('div');
     el.id = ID;
     text = document.createElement('span');
-    // The pill itself stays pointer-events:none, so it never blocks a click on
-    // whatever the page has underneath it; the button row opts back in, since
-    // those specifically need to be clickable.
     btns = document.createElement('span');
-    btns.style.cssText = 'display:inline-flex;gap:4px;margin-left:7px;pointer-events:auto;vertical-align:middle';
+    btns.style.cssText = 'display:inline-flex;gap:6px;margin-left:9px;vertical-align:middle';
     const mkBtn = (action, glyph, label) => {
       const b = document.createElement('button');
       b.dataset.act = action;
       b.textContent = glyph;
       b.setAttribute('aria-label', label);
       b.style.cssText = [
-        'all:unset', 'cursor:pointer', 'width:16px', 'height:16px',
+        'all:unset', 'cursor:pointer', 'width:18px', 'height:18px',
         'display:inline-flex', 'align-items:center', 'justify-content:center',
-        'border-radius:50%', 'background:rgba(255,255,255,.16)', 'font-size:9px', 'line-height:1',
+        'border-radius:50%', 'background:rgba(255,255,255,.16)', 'font-size:10px', 'line-height:1',
       ].join(';');
-      // stopPropagation so a click here is never also seen as a click on the
-      // page underneath — the pill is otherwise pointer-events:none for
-      // exactly that reason, and a leaked click would defeat it.
+      // stopPropagation so a click here is never also read as the mousedown
+      // the drag handler below listens for on the pill as a whole.
       b.addEventListener('click', (e) => {
         e.stopPropagation();
         try {
@@ -1192,6 +1233,59 @@ function overlayTimer(deadline, gone, position) {
     );
     el.append(text, btns);
     document.documentElement.appendChild(el);
+
+    // Drag the whole pill by anything on it that isn't one of the three
+    // buttons above (they stopPropagation on their own click, but not on
+    // mousedown, so bailing out by tagName here is still required). This is
+    // the one place the pill accepts pointer input over its full area, not
+    // just the button row — the tradeoff CLAUDE.md's earlier
+    // pointer-events:none note describes, made deliberately so the pill can
+    // be picked up and moved anywhere on screen, not just the four corners
+    // and center `timerPosition` offers. Wired once per element via this
+    // `window.__mcr*` guard, the same idiom `__mcrTick` already uses, since
+    // overlayTimer() re-runs on every push and would otherwise stack a fresh
+    // set of listeners on top of the ones from the last run.
+    if (!window.__mcrDragWired) {
+      window.__mcrDragWired = true;
+      let dragging = false;
+      let startX = 0;
+      let startY = 0;
+      let baseLeft = 0;
+      let baseTop = 0;
+      el.addEventListener('mousedown', (e) => {
+        if (e.target.tagName === 'BUTTON') return;
+        dragging = true;
+        const r = el.getBoundingClientRect();
+        baseLeft = r.left;
+        baseTop = r.top;
+        startX = e.clientX;
+        startY = e.clientY;
+        e.preventDefault();
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        const x = Math.max(0, Math.min(baseLeft + (e.clientX - startX), window.innerWidth - el.offsetWidth));
+        const y = Math.max(0, Math.min(baseTop + (e.clientY - startY), window.innerHeight - el.offsetHeight));
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+        el.style.right = 'auto';
+        el.style.bottom = 'auto';
+        el.style.transform = 'none';
+      });
+      window.addEventListener('mouseup', () => {
+        if (!dragging) return;
+        dragging = false;
+        const r = el.getBoundingClientRect();
+        try {
+          chrome.runtime.sendMessage({
+            type: 'timerReposition', x: Math.round(r.left), y: Math.round(r.top),
+          });
+        } catch {
+          /* worker asleep; the drop lands wherever the mouse let go, but
+             nothing records it, so the next push snaps back to the preset */
+        }
+      });
+    }
   } else {
     text = el.firstChild;
     btns = el.lastChild;
@@ -1202,8 +1296,8 @@ function overlayTimer(deadline, gone, position) {
   el.style.cssText = [
     'position:fixed', place, 'z-index:2147483646',
     'background:rgba(30,30,30,.92)', 'color:#FAE6D2',
-    'font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace',
-    'padding:7px 11px', 'border-radius:999px', 'pointer-events:none',
+    'font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,monospace',
+    'padding:9px 14px', 'border-radius:999px', 'cursor:move', 'user-select:none',
     'box-shadow:0 4px 16px rgba(0,0,0,.35)', 'letter-spacing:.04em',
   ].join(';');
 
@@ -1394,7 +1488,7 @@ function pushOverlay(job, remove = false) {
   chrome.scripting.executeScript({
     target: { tabId: job.tabId },
     func: overlayTimer,
-    args: [job.nextReloadAt || 0, remove, job.cfg.timerPosition],
+    args: [job.nextReloadAt || 0, remove, job.cfg.timerPosition, job.timerCustomPos || null],
   }).catch(() => {});
 }
 
@@ -2737,6 +2831,7 @@ async function startJob(tabId, rawCfg, { auto = false } = {}) {
     attached: false,
     mouse: null,
     scrollAt: null,
+    timerCustomPos: null,
     startUrl: tab.url || '',
     // The URL of the last genuinely new document the job saw, as opposed to
     // `job.url`, which the route-change handler updates too. A reload of the
@@ -2805,6 +2900,20 @@ async function startJob(tabId, rawCfg, { auto = false } = {}) {
       }
     }
     if (!job.running) return status(tabId); // stopped while we were scanning
+    // sweepAfterLoad() is otherwise only ever reached from rearmAfterRefresh(),
+    // which only runs on a *subsequent* reload/navigation — a job started on a
+    // page that's already sitting there (no reload enabled, nothing about to
+    // navigate) would otherwise never get a delayed sweep at all, and
+    // afterLoadScanDelay would silently do nothing for exactly the case its
+    // own name describes: the load this job just started watching after.
+    // Gated the same way rearmAfterRefresh() gates its own call to this —
+    // a cycle-scan job (reload + scanBeforeReload both on) already gets its
+    // one scan right before each reload; adding this here too fired a second,
+    // untimed scan competing for the same edge-triggered lastCondition and
+    // silently ate real alerts (measured: 3 alerts over 5 reload cycles,
+    // should be ~5 — suite 40's "roughly one alert per load").
+    const cycleScan = cfg.scanBeforeReload && cfg.reloadEnabled;
+    if (!cycleScan) sweepAfterLoad(job);
   }
 
   // startDelay/startAt only ever govern *this* first call — every reload
@@ -3037,6 +3146,11 @@ async function applyConfig(tabId, rawCfg, { restart = false } = {}) {
   const prev = job.cfg;
   const wantsDebugger = needsDebugger(cfg);
   const deadline = job.deadlineAt;
+
+  // Picking a preset in the popup is the one explicit way back from a drag —
+  // without clearing it here, `pushOverlay()` would keep passing the old
+  // dropped point and the new preset would never visibly take effect.
+  if (prev.timerPosition !== cfg.timerPosition) job.timerCustomPos = null;
 
   /**
    * Editing a setting must not push the next reload back to a full interval.
@@ -3634,7 +3748,15 @@ async function maybeAutoStart(tabId, url, knownRules) {
   }
 
   const rules = knownRules || await getRules();
-  const rule = rules.find((r) => ruleMatches(r, url) && scheduleOpen(r.schedule));
+  // scheduleOpen()'s `!sched.enabled -> always open` is correct for a rule
+  // that was never given a time window — but autoDisableOnFirst spends that
+  // same `enabled:false` state to mean the opposite: "this fired once,
+  // don't fire again." Without excluding it here, the very next periodic
+  // sweepAutoStart() tick (or a real navigation back to the URL) reads
+  // "disabled schedule" as "unrestricted" and restarts the job it just
+  // turned itself off to stop restarting.
+  const spent = (r) => r.schedule?.autoDisableOnFirst && r.schedule?.enabled === false;
+  const rule = rules.find((r) => ruleMatches(r, url) && !spent(r) && scheduleOpen(r.schedule));
 
   // A rule carries its own settings; a bare Autostart URL uses whatever that
   // site was last configured with.
@@ -3827,6 +3949,11 @@ async function restore() {
       lastErrorSource: null,
       attached: false,
       mouse: null,
+      // Carried through the same way `auto` is: a worker eviction mid-drag
+      // would otherwise silently snap the pill back to its preset corner,
+      // which is exactly the kind of "no timer showing, but it moved on its
+      // own" surprise CLAUDE.md's other restore()-carrying notes warn about.
+      timerCustomPos: s.timerCustomPos || null,
       url: s.url || '',
       docUrl: s.docUrl || s.url || '',
       fingerprint: undefined,
@@ -3895,6 +4022,12 @@ function boot() {
       saveReviewPrompt();
     }
     await restore();
+    // A recording in progress when the worker gets evicted is otherwise
+    // invisible on wake: nothing else touches MACRO_REC_KEY until the user
+    // clicks Stop, so the badge has to be repainted here or it just stays
+    // dark until then despite the recording itself still being live.
+    const rec = (await chrome.storage.session.get(MACRO_REC_KEY))[MACRO_REC_KEY];
+    if (rec) paintRecordingBadge(rec.tabId);
   })();
   return booted;
 }
@@ -3959,6 +4092,13 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   if (jobs.has(tabId)) stopJob(tabId, t('bgReasonTabClosed', 'Tab closed'), { silent: true });
   lastStopped.delete(tabId);
   unsuppress(tabId);
+  // The badge dies with the tab either way; this is only so a reopened
+  // popup does not offer to resume a recording on a tab that no longer
+  // exists, and so a later boot() does not repaint a badge for it.
+  if (tabId === recordingTabId) {
+    recordingTabId = null;
+    chrome.storage.session.remove(MACRO_REC_KEY);
+  }
 });
 
 chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
@@ -4470,6 +4610,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
               target: { tabId: msg.tabId },
               func: recordSteps,
             });
+            // The popup that started this closes the moment its user clicks
+            // the page to record something — the badge is the only surface
+            // left to say a recording is running at all.
+            paintRecordingBadge(msg.tabId);
             sendResponse({ ok: true });
           } catch (e) {
             await chrome.storage.session.remove(MACRO_REC_KEY);
@@ -4491,6 +4635,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             });
           } catch { /* tab may already be gone — the steps recorded so far still matter */ }
           await chrome.storage.session.remove(MACRO_REC_KEY);
+          clearRecordingBadge();
           const match = rec?.tabId === msg.tabId;
           sendResponse({
             ok: true,
@@ -4614,7 +4759,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
               chrome.scripting.executeScript({
                 target: { tabId },
                 func: overlayTimer,
-                args: [frozenAt, 'paused', job.cfg.timerPosition],
+                args: [frozenAt, 'paused', job.cfg.timerPosition, job.timerCustomPos || null],
               }).catch(() => {});
             }
           } else if (msg.action === 'reset') {
@@ -4629,6 +4774,20 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             // that was simply never started and silently restarts it.
             suppress(tabId);
             await stopJob(tabId, t('bgReasonStoppedOverlay', 'Stopped from the on-page timer'));
+          }
+          sendResponse({ ok: true });
+          break;
+        }
+
+        case 'timerReposition': {
+          // Sent from the drag handler `overlayTimer()` wires on the pill
+          // itself — same tabId-from-sender reasoning as timerControl above,
+          // not msg.tabId, so a page can only move its own tab's pill.
+          const tabId = sender.tab?.id;
+          const job = tabId != null && jobs.get(tabId);
+          if (job && job.running) {
+            job.timerCustomPos = { x: msg.x, y: msg.y };
+            await save();
           }
           sendResponse({ ok: true });
           break;
