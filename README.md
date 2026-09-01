@@ -146,8 +146,12 @@ same `chrome.offscreen` API as Sound and is Chrome-only for the same reason),
 show a toast on the page itself — separate from the outline below, and shown
 even for a `changed`/`lost`/captcha/error alert that has no specific element
 to ring — bring the tab to the front, outline the matched element for eight
-seconds, click a target, and/or stop the job. The notification, the voice
-announcement and the on-page toast all read the same title/message text,
+seconds, click a target, post to a webhook, and/or stop the job. A webhook
+(Settings → Notifications) can be tagged Discord, Slack, Telegram,
+Mattermost or ntfy — each shapes the request the way that service actually
+expects instead of the plain generic JSON body every webhook sent before;
+"Custom" keeps sending that same generic body unchanged. The notification,
+the voice announcement and the on-page toast all read the same title/message text,
 which is either the built-in default or, if you set one in Settings →
 Notifications (or override it per-site here), a template using `{keyword}`,
 `{event}` and `{website}` placeholders. The click target is either your
@@ -165,6 +169,14 @@ Patterns match **anywhere** in the URL, so `example.com/queue` is enough — no
 scheme needed — and `*` stands for any run of characters. Pressing **Stop** on
 an auto-started job suppresses that rule for that tab until it navigates
 somewhere no rule covers, so a rule can't fight you.
+
+A rule can be restricted to a **schedule**: chosen days of the week (leave
+none picked for every day) and a from/to time window, checked once a
+minute — a matching tab opened outside the window simply doesn't start, and
+a job already running from that rule stops the moment the window closes.
+**Run once, then turn this rule off** fires the schedule a single time and
+disables it afterward, for a one-shot "start this at 9am tomorrow" rule
+rather than a recurring one.
 
 **Keep them open** (Settings → Autostart, off by default) does the same thing
 for the plain Autostart URL list, continuously rather than once. "Refresh on
@@ -193,9 +205,35 @@ already has and works on Firefox too — the tradeoff is that there's no "run
 before the page loads" injection point, since nothing can inject earlier than
 the extension itself is able to.
 
-The **script marketplace**, right below, fetches a small catalog only when
-you click Browse — never automatically. Installing one adds it to Custom
-scripts, disabled, same as writing your own.
+The **script marketplace**, right below, opens
+[its own page](https://jashuvo.github.io/loop-extension/marketplace.html) in a
+new tab rather than fetching a list into Settings — browsable whether or not
+you have Loop installed at all. If you do, the page detects it and installs a
+script with one click, always disabled, same as writing your own; otherwise
+it offers a "Copy code" button instead. That one-click path is a page on
+Loop's own GitHub Pages site talking to the extension through
+`externally_connectable`, scoped to exactly that origin — no other website
+can reach it, and it needs no extra permission prompt on install.
+
+## Macros
+
+Popup → **Monitor** tab, **Macros** accordion. Record a real sequence of
+clicks, typing, dropdown choices, key presses, hovers, scrolling, waits,
+and navigation — click **● Record**, interact with the page, then reopen
+the popup and click **Stop recording** (the popup itself closes the moment
+you click the page, same as any extension popup; reopening picks the
+in-progress recording back up rather than losing it). Or build one by hand
+from the step-type picker, or paste raw JSON directly.
+
+Steps replay on a keyword match, the same trigger an "on keyword match"
+click target already fires on. They run as ordinary scripted page
+interactions (`chrome.scripting.executeScript`), not `chrome.debugger`
+clicks — no extra permission beyond what Loop already has, and it works on
+Firefox too, unlike real trusted clicks. **Test run** replays the current
+draft against the live page and reports pass/fail per step before you save
+anything. A new macro is added **disabled**, same as every other new
+automation entry here — recorded or hand-typed, review it before it fires
+unattended.
 
 ## What to expect
 

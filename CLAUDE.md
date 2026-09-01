@@ -142,6 +142,17 @@ Don't re-derive these. They cost real debugging time to establish.
   poll of nothing. Both guards live in the page-side injected function, not in
   background.js, because the decision has to be made before a message is even
   sent.
+- **`instantDetectionEngine: 'basic'` is the one deliberate exception to the
+  guard above, and it must stay that way.** It exists because a competing
+  extension's equivalent observer has no input-recency guard at all — faster
+  to fire, but it also alerts on the user's own page interactions. `'basic'`
+  reproduces that tradeoff on purpose, as something the user opts into
+  per-job; `'advanced'` (the default) keeps the full guard. "Fixing" `'basic'`
+  by quietly re-adding the `SUPPRESS_MS` check would just make it a second
+  copy of `'advanced'` and defeat the reason the setting exists. The
+  `__mcr_*` self-exclusion guard is unconditional in both modes — it isn't
+  a detection-quality tradeoff, just correctness against the observer
+  self-triggering on Loop's own overlay repaints.
 - **Every `runMonitor()` call site shares one mutex (`beginScan`/`endScan`),
   not just the cycle scan.** `instantDetection` can land at genuinely
   arbitrary times — including mid-flight of the cycle scan, which clears
@@ -212,6 +223,63 @@ Don't re-derive these. They cost real debugging time to establish.
   and flips the switch second. `.dimmable` is the softer form: dimmed, still
   live. Adding the first keyword turns `monitorEnabled` on, since that is what
   typing one means.
+- **Custom scripts run via `chrome.scripting.executeScript({world:'MAIN'})`,
+  not `chrome.userScripts`, on purpose.** `userScripts` needs a Chrome 138+
+  per-extension manual "Allow User Scripts" toggle and an incompatible
+  runtime-permission model on Firefox — neither fits "fire at these exact
+  lifecycle moments" imperatively. `world:'MAIN'` needs only the `scripting`
+  permission Loop already has, runs under the *page's* CSP not the
+  extension's, and works on Firefox too. The real cost: no "before page load"
+  injection point exists, since nothing can inject earlier than the extension
+  itself can act — `onUrlOpen` (fires at job start, immediately if the page is
+  already loaded) is as early as this gets.
+- **The marketplace page and the extension are two different codebases that
+  only talk through `externally_connectable`**, scoped in `manifest.json` to
+  exactly `https://jashuvo.github.io/loop-extension/*` — no other origin can
+  reach `handleExternalMessage()`. Named for the same reason
+  `handleDebuggerDetach` is: a real cross-origin `chrome.runtime.sendMessage`
+  from an actual external page can't be synthesised over CDP, so a test calls
+  the function directly. Treat its payload exactly as untrusted as any other
+  page's DOM content — every field is coerced/clamped the same way the
+  hand-typed Add form's fields are, and a script installed this way always
+  lands `enabled:false` regardless of what the page sent, no exceptions.
+- **The extension has two different IDs, and the marketplace page has to try
+  both.** A side-loaded build's ID comes from `manifest.json`'s `key` field
+  (`ocdgenlcgjdclhjngnbiifnfehcdcakd`); the Chrome Web Store issues its own on
+  publish (`ainlihomgljcihhkphdidkmnimmlgcfd`) and `pack.sh` strips `key` from
+  that build specifically so the two never collide. A real user has the
+  Store one. `marketplace.html` pings the Store ID first, falling back to the
+  dev one only so the page itself is testable against a side-loaded copy.
+- **A macro recording cannot live in the popup's own memory.**
+  `chrome.action.default_popup` closes the instant its user clicks anywhere
+  outside it — including the very page a recording needs them to interact
+  with. `MACRO_REC_KEY` in `chrome.storage.session` is the recording's real
+  home: `recordSteps()`'s `macroStepRecorded` messages accumulate there via
+  background.js, not in a popup-side array. `macroRecordStart` also snapshots
+  the editor's state at that moment (`editingIndex`/`name`/`enabled`/
+  `priorSteps`) into the same record, so a popup that reopens mid-recording
+  (`macroRecordingStatus`) restores the *same* macro draft rather than losing
+  track of which macro the newly recorded steps belong to.
+- **Macro steps run via `chrome.scripting.executeScript`, synthetic like
+  custom scripts — never `chrome.debugger`.** A macro's steps come from the
+  user's own recording or their own typing, so unlike click targets there is
+  no "must look real to the page" requirement, and this is what lets macros
+  work on Firefox with no extra permission. `navigate`/`reload`/`openTab`
+  are the three step types `runMacroSteps()` handles directly via
+  `chrome.tabs`, never injected — nothing else needs `chrome.tabs` itself.
+- **`restore()` must carry `job.auto` through from the snapshot, never
+  hardcode it.** `sweepSchedules()`'s stop-half only manages jobs with
+  `auto: true`; a schedule-started job that survives a worker eviction with
+  `auto` clobbered back to `false` silently stops being managed by its own
+  schedule and keeps running straight through the window that was supposed
+  to close it. `snapshot()` has to save it for `restore()` to have anything
+  to carry.
+- **`normaliseSchedule()`'s `autoDisableOnFirst` flips itself off from
+  inside `sweepSchedules()`'s own start-half**, riding the rule's existing
+  persistence rather than tracking separate "already fired" runtime state —
+  and because the mutation happens on the same in-memory `rules` array the
+  loop is iterating, a schedule matching two tabs in one sweep correctly
+  fires on only the first before the second iteration sees it disabled.
 
 ## Layout
 
@@ -222,7 +290,8 @@ Don't re-derive these. They cost real debugging time to establish.
 | `picker.js` | Injected crosshair for picking coordinates or a selector |
 | `offscreen.*` | Alert tone synthesis |
 | `settings.*` | Settings page — global prefs, autostart list, webhooks, hotkeys |
-| `test/run_tests.py` | 529 checks against a real Chrome over CDP |
+| `marketplace.html` | Standalone GitHub Pages site, not part of the extension bundle — talks to it via `externally_connectable` |
+| `test/run_tests.py` | 700+ checks against a real Chrome over CDP |
 | `test/gap_sweep.py` | Flags boundaries between different kinds of block |
 | `test/run_tntdash.py` | 32 live checks against tntdash.one (needs network) |
 

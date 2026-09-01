@@ -111,6 +111,37 @@
         document.body.appendChild(pad);
       }
       window.__pickerUp = () => !!window.__mcrPickerActive;
+
+      // ?macro=1 adds the elements the macro-step-executor suite needs: a
+      // text input and a select for fill/select, and a tall scrollable region
+      // for scroll's top/bottom. Gated the same way ?tall=1 is, so no other
+      // suite's markup shifts.
+      if (new URLSearchParams(location.search).get('macro')) {
+        const input = document.createElement('input');
+        input.id = 'macroInput';
+        input.type = 'text';
+        document.body.appendChild(input);
+        const select = document.createElement('select');
+        select.id = 'macroSelect';
+        for (const v of ['a', 'b', 'c']) {
+          const opt = document.createElement('option');
+          opt.value = v; opt.textContent = v;
+          select.appendChild(opt);
+        }
+        document.body.appendChild(select);
+        const top = document.createElement('div');
+        top.id = 'macroScrollTop';
+        top.textContent = 'top';
+        document.body.appendChild(top);
+        const pad = document.createElement('div');
+        pad.style.height = '3000px';
+        document.body.appendChild(pad);
+        const bottom = document.createElement('div');
+        bottom.id = 'macroScrollBottom';
+        bottom.textContent = 'bottom';
+        document.body.appendChild(bottom);
+      }
+
       render();
     </script>
   <!-- A big app carries a lot of text that is never drawn: collapsed menus,

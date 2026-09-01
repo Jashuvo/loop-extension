@@ -3,6 +3,130 @@
 Versions follow [semver](https://semver.org). The `version` field in
 `manifest.json` is the source of truth and must move with each entry.
 
+## 5.12.0
+
+Added
+- **Macro recorder.** Record a real sequence of clicks, typing, dropdown
+  choices, key presses, scrolling, waits, and navigation into a named macro,
+  or build one by hand (a step-type picker plus a raw JSON edit mode), then
+  replay it on a keyword match — the same "on keyword match" trigger an
+  Automation click target already fires on. New "Macros" accordion in the
+  popup's Monitor panel, after Automation. Steps run as synthetic page
+  interactions (`chrome.scripting.executeScript`), not trusted clicks — the
+  same approach Custom scripts already use — so this works on Firefox too,
+  no `chrome.debugger` involved. A macro starts disabled, like every other
+  new automation entry in this popup. Job-level, like click targets and
+  cookie rules — a macro is "this site's specific sequence," not a portable
+  script.
+
+## 5.11.0
+
+Added
+- **Recurring schedules now have a UI.** The URL-rule schedule engine
+  (`{days, from, to}` windows, checked once a minute) has existed and worked
+  for a while with no way to create or edit one short of importing a
+  settings file. Settings → Autostart → URL rules gets a real "Add rule"
+  form: a pattern, an optional day picker and from/to time window, and a new
+  "run once, then turn this rule off" switch for a schedule meant to fire a
+  single time. The popup's Schedules card, previously a permanent "0
+  active," now counts real enabled schedules and its "Open schedules" button
+  deep-links straight to the rule form in Settings.
+
+Fixed
+- **A schedule-started job that survived a Chrome worker eviction stopped
+  being managed by its own schedule.** `restore()` hardcoded the restored
+  job's `auto` flag to `false`; the schedule sweep only manages jobs with
+  `auto: true`, so a job an eviction happened to catch mid-run kept
+  reloading right past the window that was supposed to close it, silently,
+  with nothing in the UI showing anything wrong.
+
+## 5.10.0
+
+Added
+- **Named webhook presets.** A webhook can now be tagged Discord, Slack,
+  Telegram, Mattermost, or ntfy — each shapes the request the way that
+  service actually expects (Telegram's bot-token URL path and chat ID,
+  ntfy's topic path and Authorization/X-Priority/X-Title headers, Discord
+  and Slack's own field names) instead of Loop's one generic JSON body.
+  Picking "Custom / generic" — still the default — sends the exact same
+  payload every webhook has always sent; nothing changes for anyone who
+  hasn't picked a service. The endpoint URL still pre-fills a guessed
+  service the way it already guessed a display label, and the guess can
+  always be overridden by hand.
+
+## 5.9.0
+
+Added
+- **"Any change" watching now points at what changed, not just that it
+  did.** `monitorMode: 'changed'` still compares the same reload-cheap
+  fingerprint it always has to decide *whether* to alert, but now also
+  diffs the current scan against the previous one to pull out the actual
+  changed excerpt. With Highlight on, that excerpt gets outlined on the
+  page like a real keyword match instead of nothing; the stop reason and
+  desktop notification show the real text instead of the literal word
+  "changed." Deliberately does **not** reach the webhook payload — that
+  leaves the browser for a URL you supply, and page content has never gone
+  out through it; the excerpt stays a highlight/notification-only,
+  local-machine improvement.
+
+## 5.8.0
+
+Changed
+- **Popup reorganized: less clutter in Monitor and Interval.** Click
+  automation and Cookie automation now share one "Automation" accordion
+  instead of two — Cookie automation was never its own section to begin
+  with, just a toggle nested at the bottom of Click automation's config.
+  "Scan method" folds into "Detection behaviour" (it was two rows and the
+  same "how the text comparison behaves" family as case-sensitivity, not
+  its own accordion's worth). "Alert settings" now starts closed like every
+  other Monitor accordion instead of open by default. Interval's 15-row
+  Options accordion is split into three labelled groups — Refresh
+  behaviour, Timing & pacing, Interaction & scope — instead of one flat
+  list.
+- **The bug/feature-report compose box is now a generic, reusable dialog
+  component** (`.dialogoverlay`/`.dialogcard`/`.dialogbody`/`.dialogfoot`)
+  rather than a one-off — no visible change to it, just the groundwork for
+  reusing the same show/hide/backdrop/Escape mechanics the next time
+  something in the popup needs a modal.
+
+## 5.7.0
+
+Added
+- **A selectable engine for Instant detection: Advanced (beta) or Basic.**
+  Advanced is the existing behaviour, unchanged — a page-driven change is
+  caught immediately, but a mutation within 800ms of your own click,
+  keypress, scroll or typing is ignored, so it won't false-alarm on things
+  you did yourself. Basic skips that guard on purpose: it reacts to every
+  page change the instant it happens, including ones your own interaction
+  causes — faster, but noisier. Off by default in the sense that nothing
+  changes unless you pick Basic; every existing job keeps behaving exactly
+  as it did. Picked from the popup's Monitor panel, right under "Instant
+  detection"; switching modes on a running job takes effect immediately,
+  no reload required.
+
+## 5.6.0
+
+Added
+- **The script marketplace is now a real, standalone website** —
+  `marketplace.html`, hosted on the project's existing GitHub Pages site —
+  instead of a list fetched inline into the Settings page. Anyone can browse
+  it without Loop installed at all. Settings → Custom scripts' "Browse
+  marketplace" button now opens it in a new tab rather than rendering a list
+  in place.
+- **One-click install from that page**, for anyone who does have Loop: the
+  page pings the extension (`chrome.runtime.sendMessage`, gated by a new
+  `externally_connectable` manifest entry scoped to exactly that GitHub
+  Pages origin — no new permission prompt) to detect whether it's installed,
+  and an "Install to Loop" button sends the script straight into
+  `customScripts`. Handled by a new named `handleExternalMessage()` in
+  background.js, which treats everything the page sends exactly as
+  untrusted as any other page's content: every field is coerced and
+  clamped, an unrecognised trigger falls back to `afterLoad`, and the
+  script always lands **disabled** regardless of what the page asked for —
+  the page can add something for you to review, never switch it on. A
+  browser without Loop (or without the extension detected) gets a "Copy
+  code" fallback and a link to the Chrome Web Store instead.
+
 ## 5.5.1
 
 Fixed

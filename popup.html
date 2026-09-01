@@ -295,6 +295,7 @@
             stroke-linejoin="round"/></svg>
         </button>
         <div class="accbody open" id="ivOpts">
+          <div class="lbl" data-i18n="popupRefreshBehaviourGroup">Refresh behaviour</div>
           <div class="orow">
             <div class="oico"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"
               fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -338,6 +339,7 @@
             <div class="otxt"><b data-i18n="popupMaxReloads">Set refresh number</b><span data-i18n="popupMaxReloadsNote">Stop after a fixed count</span></div>
             <input type="number" id="maxReloads" min="0" step="1" class="num sm" />
           </div>
+          <div class="lbl" data-i18n="popupTimingPacingGroup">Timing &amp; pacing</div>
           <div class="lbl" data-i18n="popupStartCondition">Delay before starting</div>
           <div class="seg" data-group="startMode">
             <button type="button" class="segb" data-v="delay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg><span data-i18n="commonDuration">Duration</span></button>
@@ -394,6 +396,7 @@
             <div class="otxt"><b data-i18n="popupJitter">Jitter</b><span data-i18n="popupJitterNote">Randomise each interval by ±%</span></div>
             <input type="number" id="jitter" min="0" max="90" step="5" class="num sm" />
           </div>
+          <div class="lbl" data-i18n="popupInteractionScopeGroup">Interaction &amp; scope</div>
           <div class="orow">
             <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
               stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path
@@ -648,7 +651,7 @@
           </div>
         </div>
 
-        <button type="button" class="grp open" data-acc="alertGrp">
+        <button type="button" class="grp" data-acc="alertGrp">
           <svg viewBox="0 0 24 24" class="gico"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"
             fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
           <span data-i18n="popupAlertSettings">Alert settings</span>
@@ -656,7 +659,7 @@
             stroke="currentColor" stroke-width="2" stroke-linecap="round"
             stroke-linejoin="round"/></svg>
         </button>
-        <div class="accbody open" id="alertGrp">
+        <div class="accbody" id="alertGrp">
           <div class="ostack" id="notifyStack">
           <div class="orow">
             <div class="oico"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10.3 21a2 2 0 0 0 3.4 0"
@@ -822,6 +825,13 @@
               <span data-i18n="popupInstantDetectionNote">Scan as soon as the page changes on its own, without waiting for the next reload</span></div>
             <label class="sw"><input type="checkbox" id="instantDetection" /><span></span></label>
           </div>
+          <div class="row hidden" id="instantDetectionEngineRow">
+            <div class="seg" data-group="instantDetectionEngine">
+              <button type="button" class="segb" data-v="advanced"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg><span data-i18n="popupEngineAdvanced">Advanced (beta)</span></button>
+              <button type="button" class="segb" data-v="basic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4.5 13H11l-1 9 8.5-11H12l1-9z"/></svg><span data-i18n="popupEngineBasic">Basic</span></button>
+            </div>
+            <div class="note" id="instantDetectionEngineNote">—</div>
+          </div>
           <div class="orow">
             <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg></div>
             <div class="otxt"><b data-i18n="popupWaitForContent">Wait before scanning after a load</b>
@@ -848,12 +858,36 @@
             <div class="otxt"><b data-i18n="popupAlarmError">Alarm on error page</b><span data-i18n="popupAlarmErrorNote">Alert on 4xx/5xx or an unreachable page</span></div>
             <label class="sw"><input type="checkbox" id="alarmOnError" /><span></span></label>
           </div>
+          <!-- Scan method used to be its own accordion (scanGrp) — at 2
+               rows it never earned one, and it's the same "how the text
+               comparison itself behaves" family as case-sensitivity above,
+               not a "when detection fires" setting. -->
+          <div class="lbl" data-i18n="popupScanMethod">Scan method</div>
+          <div class="seg" data-group="matchSource">
+            <button type="button" class="segb" data-v="text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 10h16M4 14h16M4 18h10"/></svg><span data-i18n="commonAllText">All text</span></button>
+            <button type="button" class="segb" data-v="visible"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></svg><span data-i18n="commonVisible">Visible</span></button>
+            <button type="button" class="segb" data-v="html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg><span data-i18n="commonHtml">HTML</span></button>
+          </div>
+          <div class="note" id="scanNote">—</div>
         </div>
 
-        <button type="button" class="grp" data-acc="clickGrp" id="clickGrpTrigger">
+        <!-- Click and Cookie automation share one accordion, not two —
+             checked against ARP's own popup bundle: its "Automation"
+             section (collapsible id auto-clicker) contains the full click
+             config *and* a nested cookie-automation toggle at the bottom,
+             not a separate section each. Closed by default, matching both
+             ARP's alwaysOpen:false for that section and this codebase's
+             own convention for every other Monitor accordion. Placed last,
+             after Alert settings/Detection behaviour — matching ARP's own
+             render order and where this section's precursor (clickGrp)
+             lived before this reorg; an earlier revision of this reorg left
+             it right after the Monitoring-mode card by mistake (inherited
+             from the abandoned dialog design's insertion point) and only a
+             live screenshot caught it, not any test. -->
+        <button type="button" class="grp" data-acc="automationGrp" id="automationGrpTrigger">
           <svg viewBox="0 0 24 24" class="gico"><path d="M6 3l13 7-5.5 1.8L11 18z" fill="none"
             stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-          <span data-i18n="popupClickAutomation">Click automation</span>
+          <span data-i18n="popupAutomation">Automation</span>
           <svg viewBox="0 0 24 24" class="chev"><path d="M6 9l6 6 6-6" fill="none"
             stroke="currentColor" stroke-width="2" stroke-linecap="round"
             stroke-linejoin="round"/></svg>
@@ -863,7 +897,13 @@
           expose to extensions — not available here. Reload and Watch are
           unaffected.</span>
         </div>
-        <div class="accbody" id="clickGrp">
+        <div class="accbody" id="automationGrp">
+          <!-- Wrapped so gateUnavailableFeatures() can hide only the click
+               half on Firefox — cookie automation needs the `cookies`
+               permission, not `chrome.debugger`, and stays fully usable
+               there even though it now shares an accordion with the click
+               half, which doesn't. -->
+          <div id="clickSection">
           <div class="orow">
             <div class="oico"><svg viewBox="0 0 24 24"><path d="M6 3l13 7-5.5 1.8L11 18z" fill="none"
               stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
@@ -953,20 +993,11 @@
               <span id="ctNote" class="note"></span>
             </div>
           </div>
-        </div>
+          </div>
 
-        <button type="button" class="grp" data-acc="cookieGrp">
-          <svg viewBox="0 0 24 24" class="gico"><circle cx="12" cy="12" r="9" fill="none"
-            stroke="currentColor" stroke-width="2"/><circle cx="8.5" cy="10" r="1.2" fill="currentColor" stroke="none"/><circle cx="13" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="14" cy="14" r="1.3" fill="currentColor" stroke="none"/></svg>
-          <span data-i18n="popupCookieAutomation">Cookie automation</span>
-          <svg viewBox="0 0 24 24" class="chev"><path d="M6 9l6 6 6-6" fill="none"
-            stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round"/></svg>
-        </button>
-        <div class="accbody" id="cookieGrp">
           <div class="orow">
             <div class="oico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.2" fill="currentColor" stroke="none"/><circle cx="13" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="14" cy="14" r="1.3" fill="currentColor" stroke="none"/></svg></div>
-            <div class="otxt"><b data-i18n="popupCookieRulesEnabled">Cookie rules</b><span data-i18n="popupCookieRulesEnabledNote">Add, edit or delete a cookie around each refresh</span></div>
+            <div class="otxt"><b data-i18n="popupCookieAutomation">Cookie automation</b><span data-i18n="popupCookieRulesEnabledNote">Add, edit or delete a cookie around each refresh</span></div>
             <label class="sw"><input type="checkbox" id="cookieRulesEnabled" /><span></span></label>
           </div>
           <div class="dimmable" id="cookieRuleBlock">
@@ -1000,32 +1031,126 @@
           </div>
         </div>
 
-        <button type="button" class="grp" data-acc="scanGrp">
-          <svg viewBox="0 0 24 24" class="gico"><path d="M6 3h9l4 4v14H6z" fill="none"
-            stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-          <span data-i18n="popupScanMethod">Scan method</span>
+        <!-- No CAN_CLICK/CAN_SOUND gating: both recording and replay run via
+             chrome.scripting.executeScript (synthetic, like custom scripts),
+             not chrome.debugger — this works the same on Firefox. -->
+        <button type="button" class="grp" data-acc="macrosGrp" id="macrosGrpTrigger">
+          <svg viewBox="0 0 24 24" class="gico" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.5 15.5l2.9 2.9M5.6 18.4l2.8-2.8M15.5 8.5l2.9-2.9"/></svg>
+          <span data-i18n="popupMacros">Macros</span>
           <svg viewBox="0 0 24 24" class="chev"><path d="M6 9l6 6 6-6" fill="none"
             stroke="currentColor" stroke-width="2" stroke-linecap="round"
             stroke-linejoin="round"/></svg>
         </button>
-        <div class="accbody" id="scanGrp">
-          <div class="seg" data-group="matchSource">
-            <button type="button" class="segb" data-v="text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 10h16M4 14h16M4 18h10"/></svg><span data-i18n="commonAllText">All text</span></button>
-            <button type="button" class="segb" data-v="visible"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></svg><span data-i18n="commonVisible">Visible</span></button>
-            <button type="button" class="segb" data-v="html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg><span data-i18n="commonHtml">HTML</span></button>
+        <div class="accbody" id="macrosGrp">
+          <p class="note" data-i18n="popupMacrosNote">Record a sequence of clicks and typing, or build one by hand,
+            then replay it on a keyword match — the same way an "on keyword match" click target does.</p>
+          <div id="macroList" class="list"></div>
+          <div class="card" id="macroEditor">
+            <div class="row">
+              <span class="lbl2" data-i18n="commonName">Name</span>
+              <input type="text" id="macroName" class="wide" placeholder="Log in" data-i18n-placeholder="popupMacroNamePlaceholder" />
+            </div>
+            <div class="row wrap">
+              <button type="button" id="macroRecord" class="ghost" data-i18n="popupRecord">● Record</button>
+              <button type="button" id="macroRecordStop" class="ghost hidden" data-i18n="popupStopRecording">Stop recording</button>
+              <span id="macroRecordNote" class="note"></span>
+            </div>
+
+            <div class="lbl" data-i18n="popupSteps">Steps</div>
+            <div id="macroStepList" class="list"></div>
+
+            <div class="row wrap">
+              <select id="macroStepType" class="wide">
+                <option value="click" data-i18n="popupMsClick">Click</option>
+                <option value="fill" data-i18n="popupMsFill">Fill in text</option>
+                <option value="select" data-i18n="popupMsSelect">Choose a dropdown option</option>
+                <option value="keypress" data-i18n="popupMsKeypress">Press a key</option>
+                <option value="hover" data-i18n="popupMsHover">Hover</option>
+                <option value="scroll" data-i18n="popupMsScroll">Scroll</option>
+                <option value="wait" data-i18n="popupMsWait">Wait</option>
+                <option value="waitFor" data-i18n="popupMsWaitFor">Wait for an element</option>
+                <option value="navigate" data-i18n="popupMsNavigate">Go to a URL</option>
+                <option value="reload" data-i18n="popupMsReload">Reload the page</option>
+                <option value="openTab" data-i18n="popupMsOpenTab">Open a URL in a new tab</option>
+              </select>
+            </div>
+            <div class="row hidden" id="macroStepSelectorRow">
+              <input type="text" id="macroStepSelector" class="wide mono" placeholder="#submit" data-i18n-placeholder="popupSelectorPlaceholder" />
+            </div>
+            <div class="row hidden" id="macroStepValueRow">
+              <input type="text" id="macroStepValue" class="wide" placeholder="value" data-i18n-placeholder="popupMsValuePlaceholder" />
+            </div>
+            <div class="row hidden" id="macroStepKeyRow">
+              <select id="macroStepKey" class="wide">
+                <option value="Enter">Enter</option>
+                <option value="Escape">Escape</option>
+                <option value="Tab">Tab</option>
+              </select>
+            </div>
+            <div class="row hidden" id="macroStepToRow">
+              <select id="macroStepTo" class="wide">
+                <option value="" data-i18n="popupMsScrollToElement">Scroll to element (uses selector above)</option>
+                <option value="top" data-i18n="popupMsScrollTop">Scroll to top</option>
+                <option value="bottom" data-i18n="popupMsScrollBottom">Scroll to bottom</option>
+              </select>
+            </div>
+            <div class="row hidden" id="macroStepMsRow">
+              <span class="lbl2" data-i18n="popupWait">Wait</span>
+              <input type="number" id="macroStepMs" min="0" step="100" class="num" />
+              <span class="unit" data-i18n="popupMsMs">ms</span>
+            </div>
+            <div class="row hidden" id="macroStepTimeoutRow">
+              <span class="lbl2" data-i18n="popupMsTimeout">Timeout</span>
+              <input type="number" id="macroStepTimeout" min="100" step="100" class="num" />
+              <span class="unit" data-i18n="popupMsMs">ms</span>
+            </div>
+            <div class="row hidden" id="macroStepUrlRow">
+              <input type="text" id="macroStepUrl" class="wide mono" placeholder="https://example.com" />
+            </div>
+            <div class="row hidden" id="macroStepWaitForLoadRow">
+              <label class="sw sm"><input type="checkbox" id="macroStepWaitForLoad" /><span></span></label>
+              <span class="lbl2" data-i18n="popupMsWaitForLoad">Wait for it to finish loading</span>
+            </div>
+            <div class="row wrap">
+              <button type="button" id="macroStepAdd" class="ghost" data-i18n="popupAddStep">+ Add step</button>
+              <span id="macroStepNote" class="note"></span>
+            </div>
+
+            <div class="row wrap">
+              <button type="button" id="macroJsonToggle" class="ghost" data-i18n="popupEditAsJson">Edit as JSON</button>
+            </div>
+            <textarea id="macroJson" class="mono hidden" rows="8"></textarea>
+            <span id="macroJsonNote" class="note"></span>
+
+            <div class="row wrap">
+              <button type="button" id="macroTest" class="ghost" data-i18n="popupTestRun">Test run</button>
+              <span id="macroTestNote" class="note"></span>
+            </div>
+
+            <div class="row">
+              <label class="sw sm"><input type="checkbox" id="macroEnabled" /><span></span></label>
+              <span class="lbl2" data-i18n="commonEnabled">Enabled</span>
+            </div>
+            <div class="row wrap">
+              <button type="button" id="macroSave" class="ghost accentbtn" data-i18n="commonSave">Save macro</button>
+              <button type="button" id="macroCancel" class="ghost hidden" data-i18n="commonCancel">Cancel</button>
+              <span id="macroNote" class="note"></span>
+            </div>
           </div>
-          <div class="note" id="scanNote">—</div>
         </div>
       </section>
     </div>
 
-    <div id="reportOverlay" class="reportoverlay hidden">
-      <div class="reportcard">
-        <div class="reporttitle" id="reportTitle" data-i18n="popupReportBugTitle">Report a bug</div>
-        <textarea id="reportBody" class="reporttext" rows="6"></textarea>
-        <div class="reportfoot">
+    <div id="reportOverlay" class="dialogoverlay hidden">
+      <div class="dialogcard">
+        <div class="dialogtitle" id="reportTitle" data-i18n="popupReportBugTitle">Report a bug</div>
+        <div class="dialogbody">
+          <textarea id="reportBody" class="reporttext" rows="6"></textarea>
+        </div>
+        <div class="dialogfoot">
           <span class="reportstatus" id="reportStatus"></span>
-          <button type="button" id="reportCancel" class="ghost" data-i18n="commonCancel">Cancel</button>
+          <button type="button" id="reportCancel" class="ghost" data-dialog-close data-i18n="commonCancel">Cancel</button>
           <button type="button" id="reportSend" class="ghost accentbtn" data-i18n="commonSend">Send</button>
         </div>
       </div>

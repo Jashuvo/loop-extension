@@ -18,7 +18,7 @@ def _wav(seconds=0.5, freq=520, rate=8000):
 
 
 WAV = _wav()
-STATE = {"hits": 0, "last_headers": {}, "hooks": []}
+STATE = {"hits": 0, "last_headers": {}, "hooks": [], "hook_requests": []}
 LOCK = threading.Lock()
 
 
@@ -62,6 +62,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 STATE["hits"] = 0
                 STATE["last_headers"] = {}
                 STATE["hooks"] = []
+                STATE["hook_requests"] = []
             self._send("{}", "application/json", {"Cache-Control": "no-store"})
             return
 
@@ -77,7 +78,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
     def do_POST(self):
-        """Webhook sink: records payloads so the tests can assert on them."""
+        """Webhook sink: records payloads so the tests can assert on them.
+        `hook_requests` additionally carries the path and headers of each POST —
+        needed for services (Telegram's bot-token path, ntfy's Authorization/
+        X-Priority/X-Title headers) whose shape lives outside the JSON body."""
         n = int(self.headers.get("Content-Length") or 0)
         raw = self.rfile.read(n).decode("utf-8", "replace")
         try:
@@ -86,6 +90,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             payload = {"raw": raw}
         with LOCK:
             STATE["hooks"].append(payload)
+            STATE["hook_requests"].append({
+                "path": self.path,
+                "headers": {k.lower(): v for k, v in self.headers.items()},
+                "body": payload,
+            })
         self._send('{"ok":true}', "application/json", {"Cache-Control": "no-store"})
 
 

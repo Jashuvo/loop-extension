@@ -805,6 +805,33 @@ a.ghost {
   margin-top: 16px;
 }
 
+/* ------------------------------------------------- schedule day picker */
+
+/* A 7-way multi-select, unlike `.seg`'s exclusive single-value groups — each
+   day toggles independently, so it stays out of the generic seg wiring on
+   purpose (same reasoning CLAUDE.md documents for `.mseg`). "Filled = selected"
+   still applies, just per-button rather than per-group. */
+.daybtn {
+  min-width: 44px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--text2);
+  font: 600 12px/1 'Manrope', sans-serif;
+  cursor: pointer;
+}
+
+.daybtn:hover {
+  border-color: var(--accent);
+}
+
+.daybtn.active {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--bg);
+}
+
 /* ------------------------------------------------------- custom scripts */
 
 .addicon {

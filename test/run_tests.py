@@ -11,7 +11,7 @@ worker, and asserts against what the page and the HTTP server actually saw.
 
 Nothing here touches your normal Chrome profile.
 """
-import base64, atexit, json, os, re, shutil, sys, tempfile, time, urllib.request
+import base64, atexit, datetime, json, os, re, shutil, sys, tempfile, time, urllib.request
 
 sys.dont_write_bytecode = True  # __pycache__ in the extension root makes
                                 # Extensions.loadUnpacked fail: filenames
@@ -246,6 +246,24 @@ def close_popup():
         sw.evaluate(f"chrome.tabs.remove({popup_tab}).then(()=>'ok').catch(()=>'gone')")
         popup_tab = None
         time.sleep(0.3)
+
+
+# Moved up from its original spot just above suite 33 (still defined fresh
+# there too, harmlessly re-defining the same function) so suite 30b — which
+# needs it for real addRule/updateRule calls — can use it. Python doesn't
+# care where in a flat script a function is defined, only that it's defined
+# before its first call.
+def open_options():
+    sw.evaluate(f"chrome.tabs.create({{url:'chrome-extension://{ext_id}/settings.html',"
+                "active:false}).then(t=>t.id)")
+    t = find_target(PORT, lambda x: x["type"] == "page" and "settings.html" in x["url"], 10)
+    if not t:
+        return None
+    o = WsTarget(t["webSocketDebuggerUrl"])
+    o.send("Page.enable")
+    o.send("Runtime.enable")
+    time.sleep(1.2)
+    return o
 
 
 def overlay_count():
@@ -941,7 +959,32 @@ time.sleep(2.2)
 check(job_status()["running"] is True, "changes outside the scope are ignored")
 set_status("mutated")
 time.sleep(2.2)
-check(job_status()["running"] is False, "a change inside the scope triggers")
+st = job_status()
+check(st["running"] is False, "a change inside the scope triggers")
+check("mutated" in str(st.get("last", {}).get("reason")),
+      f"the stop reason names the actual changed text, not just 'changed' ({st.get('last', {}).get('reason')})")
+
+suite("20a. watch — any change, highlight and webhook payload")
+http_json("/__reset")
+reset_page()
+set_status("baseline")
+start({**MON, "monitorMode": "changed", "monitorScope": "#area", "alertHighlight": True,
+       "webhookUrl": f"{SITE}__hook"})
+time.sleep(2.2)
+set_status("diffed")
+time.sleep(2.2)
+check(job_status()["running"] is False, "still fires with highlight+webhook configured")
+check(page.evaluate("!!document.getElementById('__mcr_hl')"),
+      "the diff snippet is highlighted on the page")
+hooks = [h for h in http_json("/__state")["hooks"] if h.get("event") == "match"]
+check(len(hooks) == 1, f"exactly one webhook fired ({len(hooks)})")
+if hooks:
+    h = hooks[0]
+    # The diff snippet is real page content, unlike a typed keyword — the
+    # webhook payload must never carry it, regardless of what the local-only
+    # highlight/notification/stop-reason use. See background.js's `hookHits`.
+    check(h["keyword"] == "changed" and h["matched"] == [],
+          f"webhook payload stays scrubbed for 'changed' mode ({h['keyword']!r}, {h['matched']!r})")
 
 suite("20b. a scan error does not stick around forever")
 # The scope selector is not on the page yet, so the synchronous baseline scan
@@ -2635,6 +2678,144 @@ check(sw.evaluate(f"({S})({{enabled:true,days:[1],from:'22:00',to:'11:00'}})") i
 check(sw.evaluate(f"({S})({{enabled:true,days:[1],from:'22:00',to:'09:00'}})") is False,
       "and correctly excludes the gap")
 
+suite("30b. recurring schedules — rule CRUD, sweep, auto-disable, eviction")
+stop()
+reset_page()
+sw.evaluate("chrome.storage.local.remove('rules')")
+sw.evaluate("suppressed.clear()")  # a prior suite's Stop must not block sweepSchedules() from starting one here
+time.sleep(0.2)
+
+# addRule/updateRule/deleteRule are cases inside the shared onMessage
+# listener, not standalone functions — and a message the *service worker's
+# own* CDP context sends to itself reliably fails with "Receiving end does
+# not exist" (no existing suite in this file does that either). Route
+# through a real settings page instead, the same as every other
+# message-handler test here.
+opt = open_options()
+check(opt is not None, "settings page opened to drive addRule/updateRule")
+
+
+def opt_send(msg):
+    return json.loads(opt.evaluate(f"send({json.dumps(msg)}).then(x=>JSON.stringify(x))"))
+
+
+# addRule/updateRule clamp the same way normalise() clamps a job config —
+# a bogus day, a malformed time, and a missing autoDisableOnFirst all need
+# to come back sane rather than reaching storage as typed.
+added = opt_send({"type": "addRule", "pattern": "127.0.0.1",
+                  "schedule": {"enabled": True, "days": [1, 1, 9, -1, "x", 3], "from": "09:05", "to": "bad"},
+                  "cfg": {}})
+rule = next((r for r in added["data"] if r["pattern"] == "127.0.0.1"), None)
+if check(rule is not None, f"addRule wrote a rule ({added})"):
+    check(rule["schedule"]["days"] == [1, 3], f"days are clamped to valid 0-6 integers, deduped ({rule['schedule']})")
+    check(rule["schedule"]["from"] == "09:05", f"a plausible HH:MM string passes through ({rule['schedule']})")
+    check(rule["schedule"]["to"] == "", f"a malformed time is dropped, not stored broken ({rule['schedule']})")
+    check(rule["schedule"]["autoDisableOnFirst"] is False, "autoDisableOnFirst defaults to false")
+    check(rule["cfg"]["reloadEnabled"] is True, "cfg is normalised from {} into full defaults")
+
+    updated = opt_send({"type": "updateRule", "id": rule["id"],
+                        "patch": {"schedule": {"enabled": True, "days": [], "from": "00:00", "to": "23:59",
+                                               "autoDisableOnFirst": True}}})
+    urule = next((r for r in updated["data"] if r["id"] == rule["id"]), None)
+    check(urule is not None and urule["schedule"]["autoDisableOnFirst"] is True,
+          f"updateRule's patch is normalised too ({urule})")
+
+sw.evaluate("chrome.storage.local.remove('rules')")
+time.sleep(0.2)
+
+# sweepSchedules() end to end: opens a job for a matching tab inside the
+# window, closes it once the window ends — both on the real fixture tab.
+now = datetime.datetime.now()
+open_from = (now - datetime.timedelta(minutes=1)).strftime("%H:%M")
+open_to = (now + datetime.timedelta(minutes=10)).strftime("%H:%M")
+closed_from = (now + datetime.timedelta(minutes=20)).strftime("%H:%M")
+closed_to = (now + datetime.timedelta(minutes=30)).strftime("%H:%M")
+
+opt_send({"type": "addRule", "pattern": "127.0.0.1",
+         "schedule": {"enabled": True, "days": [], "from": open_from, "to": open_to},
+         "cfg": {"reloadEnabled": True, "reloadInterval": 9999}})
+time.sleep(0.2)
+check(sw.evaluate(f"jobs.has({tab_id})") is False, "no job running yet, sweep has something to do")
+sw.evaluate("sweepSchedules().then(()=>'ok')")
+time.sleep(0.8)
+started = job_status()
+check(started.get("running") is True, "sweepSchedules() opened a job inside the window")
+check(started.get("auto") is True, f"started with auto:true, the flag the sweep's stop-half checks ({started})")
+
+rules_now = json.loads(sw.evaluate("chrome.storage.local.get('rules').then(o=>JSON.stringify(o.rules||[]))"))
+rid = rules_now[0]["id"]
+opt_send({"type": "updateRule", "id": rid,
+         "patch": {"schedule": {"enabled": True, "days": [], "from": closed_from, "to": closed_to}}})
+time.sleep(0.2)
+sw.evaluate("sweepSchedules().then(()=>'ok')")
+time.sleep(0.8)
+check(job_status().get("running") is False, "and closed it once the window no longer covers now")
+sw.evaluate("chrome.storage.local.remove('rules')")
+time.sleep(0.2)
+
+# autoDisableOnFirst: fires once, flips its own schedule off, does not fire again.
+opt_send({"type": "addRule", "pattern": "127.0.0.1",
+         "schedule": {"enabled": True, "days": [], "from": open_from, "to": open_to, "autoDisableOnFirst": True},
+         "cfg": {"reloadEnabled": True, "reloadInterval": 9999}})
+time.sleep(0.2)
+sw.evaluate("sweepSchedules().then(()=>'ok')")
+time.sleep(0.8)
+check(job_status().get("running") is True, "autoDisableOnFirst still starts the job on its first window")
+after_fire = json.loads(sw.evaluate("chrome.storage.local.get('rules').then(o=>JSON.stringify(o.rules||[]))"))
+check(after_fire[0]["schedule"]["enabled"] is False,
+      f"and turns its own schedule off immediately after ({after_fire[0]['schedule']})")
+stop()
+time.sleep(0.3)
+sw.evaluate("suppressed.clear()")
+sw.evaluate("sweepSchedules().then(()=>'ok')")
+time.sleep(0.8)
+check(job_status().get("running") is False, "a disabled schedule does not restart the job on the next sweep")
+sw.evaluate("chrome.storage.local.remove('rules')")
+time.sleep(0.2)
+
+# The job.auto eviction bug: restore() used to hardcode auto:false, so a
+# schedule-started job that survived a worker eviction silently stopped
+# being managed by sweepSchedules() — it kept running past its window.
+sw.evaluate(
+    f"startJob({tab_id}, {{reloadEnabled:true, reloadInterval:9999}}, {{auto:true}})"
+    ".then(()=>'ok')")
+time.sleep(0.5)
+check(job_status().get("auto") is True, "job started with auto:true")
+wiped = json.loads(sw.evaluate(
+    "(async()=>{for(const j of jobs.values()) clearTimers(j); jobs.clear();"
+    " await restore(); return JSON.stringify({auto:jobs.get(" + str(tab_id) + ")?.auto})})()"))
+check(wiped["auto"] is True, f"auto:true survives restore(), not hardcoded to false ({wiped})")
+
+opt_send({"type": "addRule", "pattern": "127.0.0.1",
+         "schedule": {"enabled": True, "days": [], "from": closed_from, "to": closed_to},
+         "cfg": {}})
+time.sleep(0.2)
+sw.evaluate("sweepSchedules().then(()=>'ok')")
+time.sleep(0.8)
+check(job_status().get("running") is False,
+      "and sweepSchedules() still stops the restored job once its window closes")
+sw.evaluate("chrome.storage.local.remove('rules')")
+time.sleep(0.2)
+
+# The popup's Schedules card used to be a dead stub, always "0 active".
+sw.evaluate(
+    "chrome.storage.local.set({rules:["
+    "{id:'ra', pattern:'x', enabled:true, schedule:{enabled:true, days:[], from:'00:00', to:'23:59'}, cfg:{}},"
+    "{id:'rb', pattern:'y', enabled:true, schedule:{enabled:false}, cfg:{}},"
+    "]})")
+time.sleep(0.2)
+pop = open_popup()
+if check(pop is not None, "popup opened for the Schedules card"):
+    sched_text = pop.evaluate("document.getElementById('schedCount').textContent")
+    check(sched_text == "1 active", f"it counts real enabled schedules, not a hardcoded 0 ({sched_text!r})")
+    pop.evaluate("document.getElementById('openSchedules').click()")
+    time.sleep(0.8)
+    dt = find_target(PORT, lambda x: x["type"] == "page" and "settings.html#schedules" in x["url"], 10)
+    check(dt is not None, "Open schedules deep-links to the Autostart section's rule form")
+    close_popup()
+sw.evaluate("chrome.storage.local.remove('rules')")
+time.sleep(0.2)
+
 suite("31. webhook alerts")
 http_json("/__reset")
 r = json.loads(sw.evaluate(
@@ -3301,6 +3482,155 @@ check(all(h["keyword"] == "MULTIHOOK" for h in hooks), "each carries the keyword
 sw.evaluate("chrome.storage.local.remove('settings')")
 time.sleep(0.4)
 
+suite("45b. named webhook service presets — payload shaping per service")
+http_json("/__reset")
+svc_cfg = {"webhooks": [
+    {"name": "Discord", "url": f"{SITE}__hook", "enabled": True, "service": "discord"},
+    {"name": "Slack", "url": f"{SITE}__hook", "enabled": True, "service": "slack"},
+    {"name": "Telegram", "url": f"{SITE}__hook", "enabled": True, "service": "telegram",
+     "accessToken": "TESTTOKEN", "chatId": "-100123"},
+    {"name": "Mattermost", "url": f"{SITE}__hook", "enabled": True, "service": "mattermost"},
+    {"name": "ntfy", "url": f"{SITE}__hook", "enabled": True, "service": "ntfy",
+     "accessToken": "tk_test", "topic": "mytopic"},
+]}
+sw.evaluate(f"chrome.storage.local.set({{settings: {json.dumps(svc_cfg)}}})")
+time.sleep(0.6)
+reset_page()
+set_status("idle")
+start({**MON, "keywords": ["SVCHOOK"], "monitorMode": "found", "stopOnMatch": True,
+       "webhookUrl": "", "alertSound": False, "alertNotify": False})
+time.sleep(0.8)
+set_status("SVCHOOK")
+time.sleep(3.5)
+
+reqs = http_json("/__state")["hook_requests"]
+info(f"{len(reqs)} service-hook deliveries")
+check(len(reqs) == 5, f"all five service hooks fired ({len(reqs)})")
+
+def _reqs(pred):
+    return [r for r in reqs if pred(r)]
+
+discord_r = _reqs(lambda r: r["path"] == "/__hook" and isinstance(r["body"], dict) and "content" in r["body"])
+slack_r = _reqs(lambda r: r["path"] == "/__hook" and isinstance(r["body"], dict)
+                and str(r["body"].get("text", "")).startswith("New event triggered: SVCHOOK"))
+mattermost_r = _reqs(lambda r: r["path"] == "/__hook" and isinstance(r["body"], dict)
+                     and str(r["body"].get("text", "")).startswith("New event triggered: (found)"))
+telegram_r = _reqs(lambda r: "/bot" in r["path"] and r["path"].endswith("/sendMessage"))
+ntfy_r = _reqs(lambda r: r["path"].endswith("/mytopic"))
+
+if check(len(discord_r) == 1, f"exactly one Discord-shaped request ({len(discord_r)})"):
+    d = discord_r[0]["body"]
+    check(d["content"].startswith(f"New event triggered: SVCHOOK (found) from {SITE}"),
+          f"Discord content matches ARP's own phrasing ({d})")
+    check(set(d) == {"content"}, f"Discord body carries only 'content' ({d})")
+
+if check(len(slack_r) == 1, f"exactly one Slack-shaped request ({len(slack_r)})"):
+    s = slack_r[0]["body"]
+    check(s["text"].startswith(f"New event triggered: SVCHOOK (found) from {SITE}"),
+          f"Slack text matches ({s})")
+    check(set(s) == {"text"}, f"Slack body carries only 'text' ({s})")
+
+if check(len(telegram_r) == 1, f"exactly one Telegram-shaped request ({len(telegram_r)})"):
+    tr = telegram_r[0]
+    check(tr["path"] == "/__hook/botTESTTOKEN/sendMessage",
+          f"the bot token is in the URL path, not the body ({tr['path']})")
+    check(tr["body"]["chat_id"] == "-100123", f"chat_id carries the configured chat ({tr['body']})")
+    check(tr["body"]["text"].startswith(f"New event triggered: SVCHOOK (found) from {SITE}"),
+          f"Telegram text matches ({tr['body']})")
+
+if check(len(mattermost_r) == 1, f"exactly one Mattermost-shaped request ({len(mattermost_r)})"):
+    m = mattermost_r[0]["body"]
+    check(m["text"].startswith(f"New event triggered: (found) SVCHOOK from {SITE}"),
+          f"Mattermost text matches ARP's own word order ({m})")
+
+if check(len(ntfy_r) == 1, f"exactly one ntfy-shaped request ({len(ntfy_r)})"):
+    n = ntfy_r[0]
+    check(n["path"] == "/__hook/mytopic", f"the topic is in the URL path ({n['path']})")
+    check(n["headers"].get("authorization") == "Bearer tk_test",
+          f"the access token is an Authorization header, not the body ({n['headers']})")
+    check(n["headers"].get("x-priority") == "3", f"carries X-Priority ({n['headers']})")
+    check(n["headers"].get("x-title") == "found the target text", f"carries X-Title ({n['headers']})")
+    check(str(n["body"].get("raw", "")).startswith(f"New event triggered: SVCHOOK (found) from {SITE}"),
+          f"the body is plain text, not JSON ({n['body']})")
+
+sw.evaluate("chrome.storage.local.remove('settings')")
+time.sleep(0.4)
+
+# A hook with no `service` (or an unrecognized one) must fall through to the
+# exact generic shape suite 38 already asserts on — this is what keeps an
+# existing custom/Zapier/Make webhook working unchanged.
+http_json("/__reset")
+default_cfg = {"webhooks": [{"name": "Legacy", "url": f"{SITE}__hook", "enabled": True}]}
+sw.evaluate(f"chrome.storage.local.set({{settings: {json.dumps(default_cfg)}}})")
+time.sleep(0.6)
+reset_page()
+set_status("idle")
+start({**MON, "keywords": ["NOSVC"], "monitorMode": "found", "stopOnMatch": True,
+       "webhookUrl": "", "alertSound": False, "alertNotify": False})
+time.sleep(0.8)
+set_status("NOSVC")
+time.sleep(2.6)
+legacy = [h for h in http_json("/__state")["hooks"] if h.get("event") == "match"]
+if check(len(legacy) == 1, f"a service-less hook still fires ({len(legacy)})"):
+    check(set(legacy[0]) == {"keyword", "type", "url", "title", "host", "at",
+                             "event", "mode", "matched"},
+          f"and keeps the original generic shape unchanged: {sorted(legacy[0])}")
+sw.evaluate("chrome.storage.local.remove('settings')")
+time.sleep(0.4)
+
+# Driven through the real Settings UI, not seeded storage — proves the form
+# actually writes service/accessToken/chatId/topic, not just that background.js
+# can shape a payload once those fields exist.
+sw.evaluate("chrome.storage.local.remove('settings')")
+time.sleep(0.3)
+opt = open_options()
+if check(opt is not None, "settings page opened for webhook service fields"):
+    opt.evaluate("document.querySelector('.sideb[data-sec=\"notify\"]').click()")
+    time.sleep(0.3)
+    opt.evaluate(
+        "(()=>{"
+        "document.getElementById('hookName').value='UI Telegram';"
+        f"document.getElementById('hookUrl').value={json.dumps(f'{SITE}__hook')};"
+        "const s=document.getElementById('hookService');s.value='telegram';"
+        "s.dispatchEvent(new Event('change',{bubbles:true}));"
+        "document.getElementById('hookAccessToken').value='UITOKEN';"
+        "document.getElementById('hookChatId').value='UICHAT';"
+        "})()")
+    check(opt.evaluate("document.getElementById('hookChatIdRow').classList.contains('hidden')") is False,
+          "picking Telegram reveals the chat-ID field")
+    opt.evaluate("document.getElementById('hookAdd').click()")
+    time.sleep(0.4)
+    saved = json.loads(sw.evaluate(
+        "chrome.storage.local.get('settings').then(o=>JSON.stringify(o.settings.webhooks||[]))"))
+    ui_hook = next((h for h in saved if h.get("name") == "UI Telegram"), None)
+    check(ui_hook is not None, f"the UI-added hook landed in storage ({saved})")
+    if ui_hook:
+        check(ui_hook.get("service") == "telegram", f"service persisted ({ui_hook})")
+        check(ui_hook.get("accessToken") == "UITOKEN" and ui_hook.get("chatId") == "UICHAT",
+              f"telegram fields persisted ({ui_hook})")
+
+    # Missing chat ID must be rejected, not silently saved as a broken hook.
+    # A successful Add just reset the whole form (resetHookForm()), so every
+    # field but chat ID needs setting again — this is a fresh add, not an edit.
+    opt.evaluate(
+        "(()=>{"
+        "document.getElementById('hookName').value='UI Telegram 2';"
+        f"document.getElementById('hookUrl').value={json.dumps(f'{SITE}__hook')};"
+        "const s=document.getElementById('hookService');s.value='telegram';"
+        "s.dispatchEvent(new Event('change',{bubbles:true}));"
+        "document.getElementById('hookAccessToken').value='UITOKEN2';"
+        "document.getElementById('hookChatId').value='';"
+        "})()")
+    before = len(saved)
+    opt.evaluate("document.getElementById('hookAdd').click()")
+    time.sleep(0.3)
+    after = json.loads(sw.evaluate(
+        "chrome.storage.local.get('settings').then(o=>JSON.stringify(o.settings.webhooks||[]))"))
+    check(len(after) == before, f"an incomplete Telegram hook is rejected, not saved ({len(after)} vs {before})")
+    note = opt.evaluate("document.getElementById('hookNote').textContent")
+    check(note and "chat" in note.lower(), f"the reason is surfaced: {note!r}")
+sw.evaluate("chrome.storage.local.remove('settings')")
+
 suite("46. the enjoying-Loop nudge and Buy me a coffee")
 COFFEE_URL = "https://www.supportkori.com/jashuvo"
 # Force eligibility rather than waiting 3 real days and 100 real reloads —
@@ -3486,6 +3816,10 @@ stop()
 reset_page()
 
 suite("49. instant detection")
+check(sw.evaluate("normalise({}).instantDetectionEngine") == 'advanced',
+      "advanced by default")
+check(sw.evaluate("normalise({instantDetectionEngine:'bogus'}).instantDetectionEngine") == 'advanced',
+      "invalid engine clamps to advanced")
 # reloadInterval is minutes away on purpose: with scanBeforeReload on and
 # reloadEnabled on, the cycle scan only runs right before that reload and
 # monitorInterval's legacy poll is switched off entirely (see the comment in
@@ -3518,6 +3852,22 @@ time.sleep(1.5)
 st = job_status()
 check(st["running"] is True and st.get("matches", 0) == 0,
       f"a change caused by the user's own gesture does not alert ({st.get('running')}, matches={st.get('matches')})")
+stop()
+
+reset_page()
+set_status("idle")
+start({**INSTANT, "instantDetectionEngine": "basic", "keywords": ["SNEAKY"]})
+time.sleep(1.2)
+# Same gesture as the case above, but in 'basic' mode the SUPPRESS_MS guard
+# is deliberately not applied — this is the one place that guard is allowed
+# to be skipped, and only because the job opted into it.
+page.evaluate(
+    "document.body.dispatchEvent(new MouseEvent('mousedown', {bubbles:true}));"
+    "window.__setStatus('SNEAKY is here');")
+time.sleep(1.5)
+st = job_status()
+check(st["running"] is False,
+      f"basic mode alerts even on a change caused by the user's own gesture ({st.get('running')})")
 stop()
 reset_page()
 
@@ -4205,36 +4555,28 @@ reset_page()
 
 # ----------------------------------------- 69. script marketplace, stubbed fetch
 
-suite("69. script marketplace — install without depending on GitHub being live")
+suite("69. script marketplace — Browse opens the real hosted page")
 sw.evaluate("chrome.storage.local.remove('settings')")
 time.sleep(0.3)
 opt = open_options()
 if check(opt is not None, "settings page opened for the marketplace"):
     opt.evaluate("document.querySelector('.sideb[data-sec=\"scripts\"]').click()")
     time.sleep(0.3)
-    # Never depend on the real marketplace.json actually being live on GitHub
-    # Pages — stub fetch for this one URL so the suite is deterministic either
-    # way, and still exercises the real render/install code path.
+    # 5.6.0: the marketplace moved to its own page (jashuvo.github.io), reached
+    # over chrome.tabs.create — not fetched inline into this settings page
+    # anymore. Stub tabs.create so the suite never makes the real navigation
+    # (run_tests.py touches no live network, unlike run_tntdash.py), while
+    # still exercising the actual click handler and asserting on the real URL.
     opt.evaluate("""
-      window.__origFetch = window.fetch.bind(window);
-      window.fetch = (url, opts) => String(url).includes('marketplace.json')
-        ? Promise.resolve({ ok: true, json: () => Promise.resolve([
-            { name: 'Stub Script', description: 'a fake catalog entry for testing',
-              trigger: 'afterLoad', suggestedPattern: 'example.com', code: 'console.log(1)' },
-          ]) })
-        : window.__origFetch(url, opts);
+      self.__createdTabs = [];
+      chrome.tabs.create = (o) => { self.__createdTabs.push(o); return Promise.resolve({ id: -1 }); };
     """)
     opt.evaluate("document.getElementById('browseMarketplace').click()")
-    time.sleep(0.6)
-    check(opt.evaluate("document.querySelectorAll('#marketplaceList .hookrow').length") == 1,
-          "the stubbed catalog entry renders")
-    opt.evaluate("document.querySelectorAll('#marketplaceList .hookb')[0].click()")
-    time.sleep(0.4)
-    installed = json.loads(sw.evaluate(
-        "chrome.storage.local.get('settings').then(o=>JSON.stringify(o.settings.customScripts||[]))"))
-    check(len(installed) == 1 and installed[0].get("name") == "Stub Script"
-          and installed[0].get("enabled") is False,
-          f"Install adds it to Custom scripts, disabled by default ({installed})")
+    time.sleep(0.2)
+    created = json.loads(opt.evaluate("JSON.stringify(self.__createdTabs)"))
+    check(len(created) == 1
+          and created[0].get("url") == "https://jashuvo.github.io/loop-extension/marketplace.html",
+          f"Browse marketplace opens the real hosted page in a new tab ({created})")
 sw.evaluate("chrome.storage.local.remove('settings')")
 
 # ------------------------------- 70. custom-script matching reuses ruleMatches()
@@ -4246,6 +4588,554 @@ m2 = sw.evaluate("ruleMatches({pattern:'example.com/queue*', enabled:true}, 'htt
 check(m2 is False, "a non-matching URL is rejected")
 m3 = sw.evaluate("ruleMatches({pattern:'example.com', enabled:false}, 'https://example.com/')")
 check(m3 is False, "a disabled entry never matches, regardless of pattern")
+
+# -------------------------- 71. handleExternalMessage — the marketplace page's only way in
+
+suite("71. handleExternalMessage — the marketplace page's only way in")
+# A real cross-origin chrome.runtime.sendMessage from an actual external page
+# can't be synthesised over CDP — handleExternalMessage is named specifically
+# so this can call it directly, the same reason handleDebuggerDetach is named.
+sw.evaluate("chrome.storage.local.remove('settings')")
+time.sleep(0.2)
+
+ping = json.loads(sw.evaluate(
+    "new Promise(r => handleExternalMessage({type:'ping'}, {}, r)).then(JSON.stringify)"))
+check(ping.get("ok") is True, f"ping tells the page Loop is installed ({ping})")
+
+install = json.loads(sw.evaluate(
+    "new Promise(r => handleExternalMessage({type:'installScript', script:{"
+    "name:'From marketplace', pattern:'example.com', trigger:'onFound', "
+    "code:\"sessionStorage.x='1';\", enabled:true}}, {}, r)).then(JSON.stringify)"))
+check(install.get("ok") is True, f"installScript succeeds ({install})")
+
+saved = json.loads(sw.evaluate(
+    "chrome.storage.local.get('settings').then(o=>JSON.stringify(o.settings.customScripts||[]))"))
+check(len(saved) == 1 and saved[0].get("name") == "From marketplace" and saved[0].get("trigger") == "onFound",
+      f"the script actually lands in customScripts ({saved})")
+check(saved[0].get("enabled") is False,
+      f"enabled:true from the page is ignored — Loop decides that, not the site ({saved[0]})")
+
+bad = json.loads(sw.evaluate(
+    "new Promise(r => handleExternalMessage({type:'nonsense'}, {}, r)).then(JSON.stringify)"))
+check(bad.get("ok") is False, f"an unknown message type is rejected, not silently accepted ({bad})")
+
+bad2 = json.loads(sw.evaluate(
+    "new Promise(r => handleExternalMessage({type:'installScript'}, {}, r)).then(JSON.stringify)"))
+check(bad2.get("ok") is False, f"installScript with no script payload is rejected ({bad2})")
+
+install3 = json.loads(sw.evaluate(
+    "new Promise(r => handleExternalMessage({type:'installScript', script:{"
+    "name:'Bad trigger', code:'1', trigger:'DROP TABLE'}}, {}, r)).then(JSON.stringify)"))
+saved2 = json.loads(sw.evaluate(
+    "chrome.storage.local.get('settings').then(o=>JSON.stringify(o.settings.customScripts||[]))"))
+check(install3.get("ok") is True and len(saved2) == 2 and saved2[1].get("trigger") == "afterLoad",
+      f"a bogus trigger value falls back to afterLoad rather than being stored as-is ({saved2})")
+
+long_name = "x" * 5000
+install4 = json.loads(sw.evaluate(
+    "new Promise(r => handleExternalMessage({type:'installScript', script:{"
+    f"name:{json.dumps(long_name)}, code:'1', trigger:'afterLoad'}}}}, {{}}, r)).then(JSON.stringify)"))
+saved3 = json.loads(sw.evaluate(
+    "chrome.storage.local.get('settings').then(o=>JSON.stringify(o.settings.customScripts||[]))"))
+check(len(saved3) == 3 and len(saved3[2].get("name", "")) == 200,
+      f"an oversized field from the page is clamped, not stored whole ({len(saved3[2].get('name', ''))} chars)")
+
+sw.evaluate("chrome.storage.local.remove('settings')")
+
+# ----------------------------------- 72. duplicate a running job to a new tab
+
+suite("72. duplicate a running job to a new tab")
+reset_page()
+start({"reloadEnabled": True, "reloadInterval": 37, "clickEnabled": False,
+       "monitorEnabled": False, "jitter": 0})
+pop = open_popup()
+if check(pop is not None, "popup opened for duplicate"):
+    pop.evaluate("document.querySelector('.tab[data-panel=\"tabs\"]').click()")
+    time.sleep(0.5)
+    before_ids = set(json.loads(sw.evaluate("chrome.tabs.query({}).then(t=>JSON.stringify(t.map(x=>x.id)))")))
+    check(pop.evaluate("!!document.querySelector('.jobwrap .mini[title=\"Duplicate to a new tab\"]')"),
+          "the duplicate button is present in the Tabs panel")
+    pop.evaluate("document.querySelector('.jobwrap .mini[title=\"Duplicate to a new tab\"]').click()")
+    time.sleep(2.0)  # duplicateJob() waits for the new tab's own onUpdated 'complete'
+    after_tabs = json.loads(sw.evaluate(
+        "chrome.tabs.query({}).then(t=>JSON.stringify(t.map(x=>({id:x.id,url:x.url}))))"))
+    new_tabs = [t for t in after_tabs if t["id"] not in before_ids]
+    if check(len(new_tabs) == 1, f"exactly one new tab was created ({new_tabs})"):
+        new_id = new_tabs[0]["id"]
+        new_status = job_status(new_id)
+        check(new_status.get("running") is True
+              and new_status.get("cfg", {}).get("reloadInterval") == 37,
+              f"the duplicate runs with the same config ({new_status.get('cfg', {})})")
+        check(job_status()["running"] is True, "the original job keeps running, untouched")
+        sw.evaluate(f"stopJob({new_id}, 'test').then(()=>chrome.tabs.remove({new_id})).catch(()=>{{}})")
+close_popup()
+stop()
+
+# ------------------------------------ 73. hotkeys actually do something
+
+suite("73. hotkeys actually do something, not just list themselves")
+reset_page()
+tab_obj = sw.evaluate(f"chrome.tabs.get({tab_id}).then(t=>JSON.stringify(t))")
+sw.evaluate(f"handleCommand('toggle-job', {tab_obj}).then(()=>1)")
+time.sleep(0.6)
+check(job_status()["running"] is True, "toggle-job starts a job on the active tab")
+
+sw.evaluate(f"handleCommand('pause-job', {tab_obj}).then(()=>1)")
+time.sleep(0.3)
+check(job_status().get("paused") is True, "pause-job pauses the running job")
+
+sw.evaluate(f"handleCommand('pause-job', {tab_obj}).then(()=>1)")
+time.sleep(0.3)
+check(job_status().get("paused") is False, "pause-job again resumes it")
+
+sw.evaluate(f"handleCommand('toggle-job', {tab_obj}).then(()=>1)")
+time.sleep(0.3)
+check(job_status()["running"] is False, "toggle-job stops a running job")
+
+sw.evaluate("chrome.notifications.create('hotkeytest', "
+            "{type:'basic', iconUrl:'icons/icon48.png', title:'x', message:'y'})")
+time.sleep(0.3)
+sw.evaluate("handleCommand('silence-alerts', null)")
+time.sleep(0.3)
+after_notifs = json.loads(sw.evaluate("chrome.notifications.getAll().then(o=>JSON.stringify(Object.keys(o)))"))
+check("hotkeytest" not in after_notifs, f"silence-alerts clears notifications ({after_notifs})")
+
+# --------------------------------------------- 74. the three "test" buttons
+
+suite("74. test buttons — fire once, never start a job")
+reset_page()
+pop = open_popup()
+if check(pop is not None, "popup opened for the test buttons"):
+    popup_set(pop, {"selector": "#btn", "clickMode": "selector"})
+    before_clicks = stats().get("clicks", 0)
+    pop.evaluate("document.getElementById('test').click()")
+    time.sleep(1.0)
+    after_clicks = stats().get("clicks", 0)
+    check(after_clicks == before_clicks + 1,
+          f"Test click once fires exactly one real click ({before_clicks} -> {after_clicks})")
+    check(job_status()["running"] is False, "and never starts a job")
+
+    pop.evaluate("(()=>{document.getElementById('kwInput').value='TESTWATCHWORD';"
+                 "document.getElementById('kwAdd').click()})()")
+    set_status("TESTWATCHWORD is here")
+    pop.evaluate("document.getElementById('testWatch').click()")
+    time.sleep(0.6)
+    check(job_status()["running"] is False, "Test watch scans once without starting a job either")
+
+    pop.evaluate("document.getElementById('testSound').click()")
+    time.sleep(1.0)
+    check(bool(find_target(PORT, lambda t: "offscreen.html" in t["url"], 5)),
+          "Test sound actually plays a tone, through the real offscreen document")
+close_popup()
+
+# --------------------------------------- 75. captcha and error-page detection
+
+suite("75. captcha and error-page detection")
+# chrome.notifications.getAll() resolves to {id: true} — visibility flags,
+# never the options a notification was created with (no .title anywhere in
+# it) — suite 53 already worked this out and stubs create() itself instead.
+sw.evaluate(
+    "(() => {"
+    "  if (!globalThis.__origNotifyCreate) globalThis.__origNotifyCreate = chrome.notifications.create.bind(chrome.notifications);"
+    "  chrome.notifications.create = (id, opts, cb) => { globalThis.__lastNotify = opts; return globalThis.__origNotifyCreate(id, opts, cb); };"
+    "  return 'ok';"
+    "})()")
+# 'found' mode with a keyword that never appears, not 'changed' — 'changed'
+# mode fires its own independent "Page changed" alert the instant the
+# injected markup below actually changes the page's text (the captcha div
+# has none, so it never showed up there, but the error paragraph does), and
+# whichever alert fires second overwrites __lastNotify above.
+reset_page()
+sw.evaluate("globalThis.__lastNotify = null")
+start({"reloadEnabled": False, "clickEnabled": False, "monitorEnabled": True, "monitorInterval": 1,
+       "keywords": ["NEVER_APPEARS_XYZ"], "monitorMode": "found", "alarmOnCaptcha": True, "alertSound": False,
+       "alertNotify": True, "alertHighlight": False, "jitter": 0, "onDetect": "continue"})
+time.sleep(0.6)  # let the baseline scan pass first, with no captcha present yet
+page.evaluate("document.body.insertAdjacentHTML('beforeend', '<div class=\"g-recaptcha\"></div>')")
+time.sleep(1.6)
+last = json.loads(sw.evaluate("JSON.stringify(globalThis.__lastNotify||null)") or "null")
+check(bool(last) and "Captcha detected" in last.get("title", ""),
+      f"a captcha marker triggers a captcha alert ({last})")
+stop()
+
+reset_page()
+sw.evaluate("globalThis.__lastNotify = null")
+start({"reloadEnabled": False, "clickEnabled": False, "monitorEnabled": True, "monitorInterval": 1,
+       "keywords": ["NEVER_APPEARS_XYZ"], "monitorMode": "found", "alarmOnError": True, "alertSound": False,
+       "alertNotify": True, "alertHighlight": False, "jitter": 0, "onDetect": "continue"})
+time.sleep(0.6)
+page.evaluate("document.body.insertAdjacentHTML('beforeend', '<p>500 Internal Server Error</p>')")
+time.sleep(1.6)
+last2 = json.loads(sw.evaluate("JSON.stringify(globalThis.__lastNotify||null)") or "null")
+check(bool(last2) and "Error page detected" in last2.get("title", ""),
+      f"a 500-page marker triggers an error alert ({last2})")
+stop()
+
+# ------------------------------------- 76. urlMode — follow vs return to start
+
+suite("76. urlMode — follow a redirect, or snap back to the start URL")
+reset_page()
+start({"reloadEnabled": False, "clickEnabled": False, "monitorEnabled": False, "jitter": 0,
+       "urlMode": "original"})
+time.sleep(0.3)
+redirected = SITE.rstrip("/") + "/?redirected=1"
+sw.evaluate(f"chrome.tabs.update({tab_id}, {{url:{json.dumps(redirected)}}})")
+time.sleep(1.6)
+back_url = sw.evaluate(f"chrome.tabs.get({tab_id}).then(t=>t.url)")
+check(back_url is not None and "redirected" not in back_url,
+      f"'original' mode snaps the tab back to the URL the job started on ({back_url})")
+stop()
+reset_page()
+
+start({"reloadEnabled": False, "clickEnabled": False, "monitorEnabled": False, "jitter": 0,
+       "urlMode": "follow"})
+time.sleep(0.3)
+sw.evaluate(f"chrome.tabs.update({tab_id}, {{url:{json.dumps(redirected)}}})")
+time.sleep(1.6)
+followed_url = sw.evaluate(f"chrome.tabs.get({tab_id}).then(t=>t.url)")
+check(followed_url is not None and "redirected" in followed_url,
+      f"'follow' (the default) leaves the tab wherever it was redirected to ({followed_url})")
+stop()
+reset_page()
+
+# ---------------------------- 77. multi-keyword match logic — any vs all
+
+suite("77. multi-keyword match logic — any vs all")
+reset_page()
+set_status("only-alpha")
+start({"reloadEnabled": False, "clickEnabled": False, "monitorEnabled": True, "monitorInterval": 1,
+       "keywords": ["alpha", "beta"], "matchLogic": "any", "monitorMode": "found",
+       "alertOnFirstScan": True, "onDetect": "continue", "alertSound": False, "alertNotify": False,
+       "alertHighlight": False, "jitter": 0})
+time.sleep(1.4)
+check(job_status()["matches"] >= 1, "'any' matches with only one of two keywords present")
+stop()
+
+reset_page()
+set_status("only-alpha")
+start({"reloadEnabled": False, "clickEnabled": False, "monitorEnabled": True, "monitorInterval": 1,
+       "keywords": ["alpha", "beta"], "matchLogic": "all", "monitorMode": "found",
+       "alertOnFirstScan": True, "onDetect": "continue", "alertSound": False, "alertNotify": False,
+       "alertHighlight": False, "jitter": 0})
+time.sleep(1.4)
+check(job_status()["matches"] == 0, "'all' does not match with only one of two keywords present")
+set_status("alpha and beta both here")
+time.sleep(1.4)
+check(job_status()["matches"] >= 1, "'all' matches once every keyword is present")
+stop()
+
+# ---------------------------------- 78. keyword templates, end to end
+
+suite("78. keyword templates — save in Settings, apply from the popup")
+sw.evaluate("chrome.storage.local.get('settings').then(o=>{const s=o.settings||{};"
+            "s.keywordTemplates=[];return chrome.storage.local.set({settings:s});})")
+opt = open_options()
+if check(opt is not None, "settings page opened for keyword templates"):
+    opt.evaluate("document.querySelector('.sideb[data-sec=\"monitor\"]').click()")
+    time.sleep(0.3)
+    opt.evaluate("document.getElementById('templateName').value='Restock alerts'")
+    opt.evaluate("document.getElementById('templateMatchType').value='text'")
+    opt.evaluate("document.getElementById('templateKeywords').value='in stock\\nadd to cart'")
+    opt.evaluate("document.getElementById('templateAdd').click()")
+    time.sleep(0.3)
+    saved = json.loads(sw.evaluate(
+        "chrome.storage.local.get('settings').then(o=>JSON.stringify(o.settings.keywordTemplates||[]))"))
+    check(len(saved) == 1 and saved[0].get("keywords") == ["in stock", "add to cart"],
+          f"the template saves with its keywords ({saved})")
+
+reset_page()
+pop = open_popup()
+if check(pop is not None, "popup opened to apply the template"):
+    n_options = pop.evaluate("document.getElementById('kwTemplateSelect').options.length")
+    check(n_options == 2, f"the saved template appears in the apply select ({n_options})")
+    pop.evaluate("(()=>{const s=document.getElementById('kwTemplateSelect');"
+                 "s.value='0'; s.dispatchEvent(new Event('change'));})()")
+    time.sleep(0.3)
+    chips = json.loads(pop.evaluate(
+        "JSON.stringify([...document.querySelectorAll('#kwChips .chip')].map(c=>c.textContent))"))
+    check(any("in stock" in c for c in chips) and any("add to cart" in c for c in chips),
+          f"applying the template replaces the popup's own keyword list ({chips})")
+close_popup()
+sw.evaluate("chrome.storage.local.get('settings').then(o=>{const s=o.settings||{};"
+            "s.keywordTemplates=[];return chrome.storage.local.set({settings:s});})")
+
+# --------------------------- 79. wait before scanning after a load, timed
+
+suite("79. wait before scanning after a load, timed against the schedule")
+# alertOnFirstScan + the keyword present *before* start would have made the
+# always-immediate baseline scan (startJob()'s own runMonitor(baseline:true),
+# unrelated to afterLoadScanDelay entirely) alert right away — nothing left
+# for the delay to actually gate. Start clean, inject the keyword after, and
+# let sweepAfterLoad()'s own delayed sweep be the only thing that can catch it.
+reset_page()
+start({"reloadEnabled": False, "clickEnabled": False, "monitorEnabled": True, "monitorInterval": 0,
+       "keywords": ["DELAYEDWORD"], "monitorMode": "found", "afterLoadScanDelay": 3,
+       "onDetect": "continue", "alertSound": False, "alertNotify": False,
+       "alertHighlight": False, "jitter": 0})
+time.sleep(0.3)  # let the baseline scan (keyword absent) pass first
+set_status("DELAYEDWORD is here")
+time.sleep(1.2)
+check(job_status()["matches"] == 0, "a 3s delay means no scan has happened yet at ~1.5s")
+time.sleep(3.0)
+check(job_status()["matches"] >= 1, "but the sweep does catch it once the delay has passed")
+stop()
+
+# -------------------------------------------- 80. focus the tab on detection
+
+suite("80. focus the tab on detection")
+reset_page()
+other_tab = sw.evaluate("chrome.tabs.create({url:'about:blank', active:true}).then(t=>t.id)")
+time.sleep(0.4)
+active_before = sw.evaluate(f"chrome.tabs.get({tab_id}).then(t=>t.active)")
+check(active_before is False, "the fixture tab starts inactive")
+set_status("FOCUSME is here")
+start({"reloadEnabled": False, "clickEnabled": False, "monitorEnabled": True, "monitorInterval": 1,
+       "keywords": ["FOCUSME"], "monitorMode": "found", "alertFocus": True,
+       "alertOnFirstScan": True, "onDetect": "continue", "alertSound": False, "alertNotify": False,
+       "alertHighlight": False, "jitter": 0})
+time.sleep(1.6)
+active_after = sw.evaluate(f"chrome.tabs.get({tab_id}).then(t=>t.active)")
+check(active_after is True, "alertFocus brings the tab to the front on a match")
+stop()
+sw.evaluate(f"chrome.tabs.remove({other_tab}).catch(()=>{{}})")
+
+# ----------------------------------------------------- 81. localization
+
+suite("81. localization — a non-English uiLanguage actually changes visible text")
+sw.evaluate("chrome.storage.local.get('settings').then(o=>{const s=o.settings||{};"
+            "s.uiLanguage='es';return chrome.storage.local.set({settings:s});})")
+time.sleep(0.2)
+pop = open_popup()
+if check(pop is not None, "popup opened with Spanish selected"):
+    time.sleep(0.5)  # i18nInit()'s fetch of _locales/es/messages.json
+    test_text = pop.evaluate("document.getElementById('test').textContent.trim()")
+    check(test_text == "Probar un clic", f"a known string is actually translated, not left in English ({test_text!r})")
+close_popup()
+sw.evaluate("chrome.storage.local.get('settings').then(o=>{const s=o.settings||{};"
+            "s.uiLanguage='auto';return chrome.storage.local.set({settings:s});})")
+
+# --------------------------------------------------------------- 82. macros
+
+suite("82. macro recorder and executor")
+
+# --- clamping, same discipline as normalise()'s other fields ---
+clamped = json.loads(sw.evaluate(
+    "JSON.stringify(normalise({macros:[{id:'', name:'', enabled:true, steps:["
+    "{type:'bogus'},"
+    "{type:'wait', ms:'x'},"
+    "{type:'waitFor', selector:' #x ', timeoutMs:99999999},"
+    "{type:'fill', selector:'#a', value:42},"
+    "]}]}).macros)"))
+if check(len(clamped) == 1 and clamped[0]["name"] == "Macro" and clamped[0]["id"],
+         f"a blank name/id is filled in ({clamped})"):
+    steps = clamped[0]["steps"]
+    check(steps[0]["type"] == "click", f"an unrecognized step type falls back to click ({steps[0]})")
+    check(steps[1]["ms"] == 500, f"a non-numeric ms falls back to the default ({steps[1]})")
+    check(steps[2]["selector"] == "#x" and steps[2]["timeoutMs"] == 60000,
+          f"selector is trimmed, timeoutMs is capped ({steps[2]})")
+    check(steps[3]["value"] == "42", f"a non-string value is coerced ({steps[3]})")
+
+# --- runMacroSteps() executes each step type for real, against the fixture ---
+macro_tab = sw.evaluate(f"chrome.tabs.create({{url:'{SITE}?macro=1',active:false}})"
+                        ".then(t=>t.id)")
+time.sleep(1.5)
+
+
+def run_steps(steps):
+    return json.loads(sw.evaluate(
+        f"runMacroSteps({{tabId:{macro_tab}}}, {json.dumps(steps)}).then(r=>JSON.stringify(r))"))
+
+
+def macro_eval(js):
+    # world:'MAIN' — fixture.html's __stats()/scrollY/etc. are defined by the
+    # page's own inline <script>, which lives in the MAIN world. The default
+    # (isolated world) shares the DOM with it but not window-scoped globals,
+    # which is exactly why runMacroStepInPage() itself doesn't need this: a
+    # real click/fill dispatches a genuine DOM event either world can see.
+    return sw.evaluate(
+        f"(async()=>{{const [r]=await chrome.scripting.executeScript("
+        f"{{target:{{tabId:{macro_tab}}},world:'MAIN',func:()=>({js})}});return r.result}})()")
+
+
+r = run_steps([{"type": "click", "selector": "#btn"}])
+check(r[0]["ok"] is True, f"click step reports ok ({r})")
+check(macro_eval("window.__stats().clicks") >= 1, "and the click actually landed")
+
+r = run_steps([{"type": "fill", "selector": "#macroInput", "value": "hello"}])
+check(r[0]["ok"] is True and macro_eval("document.getElementById('macroInput').value") == "hello",
+      f"fill sets the value and fires input/change ({r})")
+
+r = run_steps([{"type": "select", "selector": "#macroSelect", "value": "b"}])
+check(r[0]["ok"] is True and macro_eval("document.getElementById('macroSelect').value") == "b",
+      f"select sets the option ({r})")
+
+r = run_steps([{"type": "hover", "selector": "#btn"}])
+check(r[0]["ok"] is True, f"hover reports ok ({r})")
+
+r = run_steps([{"type": "scroll", "to": "bottom"}])
+check(r[0]["ok"] is True and macro_eval("Math.round(scrollY)") > 100, f"scroll to bottom moves the page ({r})")
+r = run_steps([{"type": "scroll", "to": "top"}])
+check(r[0]["ok"] is True and macro_eval("Math.round(scrollY)") == 0, f"scroll to top returns to 0 ({r})")
+
+t0 = time.time()
+r = run_steps([{"type": "wait", "ms": 400}])
+elapsed = time.time() - t0
+check(r[0]["ok"] is True and elapsed >= 0.35, f"wait actually waits ({elapsed:.2f}s, {r})")
+
+r = run_steps([{"type": "waitFor", "selector": "#btn", "timeoutMs": 1000}])
+check(r[0]["ok"] is True, f"waitFor resolves immediately for an element already present ({r})")
+r = run_steps([{"type": "waitFor", "selector": "#never-exists", "timeoutMs": 400}])
+check(r[0]["ok"] is False and "timed out" in str(r[0].get("error", "")),
+      f"waitFor reports a timeout, not a silent no-op ({r})")
+
+r = run_steps([{"type": "click", "selector": "#unknownselectorxyz"}])
+check(r[0]["ok"] is False and "not found" in str(r[0].get("error", "")),
+      f"a missing selector is a reported failure, not a thrown exception ({r})")
+
+before_url = sw.evaluate(f"chrome.tabs.get({macro_tab}).then(t=>t.url)")
+r = run_steps([{"type": "navigate", "url": f"{SITE}?macro=1&nav=1", "waitForLoad": True}])
+after_url = sw.evaluate(f"chrome.tabs.get({macro_tab}).then(t=>t.url)")
+check(r[0]["ok"] is True and after_url != before_url and "nav=1" in after_url,
+      f"navigate changes the tab's URL ({before_url} -> {after_url})")
+
+before_tabs = sw.evaluate("chrome.tabs.query({}).then(ts=>ts.length)")
+r = run_steps([{"type": "openTab", "url": f"{SITE}?macro=1", "waitForLoad": True}])
+after_tabs = sw.evaluate("chrome.tabs.query({}).then(ts=>ts.length)")
+check(r[0]["ok"] is True and after_tabs == before_tabs + 1, f"openTab creates a new tab ({before_tabs} -> {after_tabs})")
+# Close whatever openTab just created — it's not tracked elsewhere for cleanup.
+sw.evaluate("chrome.tabs.query({url:'*://127.0.0.1/*'}).then(ts=>Promise.all("
+            f"ts.filter(t=>t.id!=={macro_tab} && t.id!=={tab_id}).map(t=>chrome.tabs.remove(t.id))))")
+
+r = run_steps([{"type": "reload"}])
+check(r[0]["ok"] is True, f"reload step reports ok ({r})")
+
+# --- the recorder's real message contract: start, synthesize real DOM
+# events, stop, and read back exactly what recordSteps() sent. Routed
+# through a real popup page, not sw.evaluate(chrome.runtime.sendMessage(...))
+# — the service worker's own CDP context sending a message to itself
+# reliably fails with "Receiving end does not exist"; no other suite in this
+# file does that either, they all go through a real extension page. ---
+sw.evaluate("chrome.storage.session.remove('macroRecording')")
+rec_pop = open_popup()
+check(rec_pop is not None, "popup opened to drive macro recording")
+
+
+def pop_send(msg):
+    return json.loads(rec_pop.evaluate(f"send({json.dumps(msg)}).then(x=>JSON.stringify(x))"))
+
+
+start_res = pop_send({"type": "macroRecordStart", "tabId": macro_tab,
+                      "editingIndex": -1, "name": "", "enabled": False, "priorSteps": []})
+check(start_res.get("ok") is True, f"macroRecordStart succeeds ({start_res})")
+time.sleep(0.3)
+
+status_mid = pop_send({"type": "macroRecordingStatus", "tabId": macro_tab})
+check(status_mid["data"]["recording"] is True, f"a reopened popup can tell recording is in progress ({status_mid})")
+
+sw.evaluate(f"chrome.scripting.executeScript({{target:{{tabId:{macro_tab}}}, world:'MAIN', func:()=>{{"
+            "document.getElementById('btn').click();"
+            "const el=document.getElementById('macroInput'); el.value='typed';"
+            "el.dispatchEvent(new Event('change',{bubbles:true}));"
+            "el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));"
+            "}})")
+time.sleep(0.5)
+
+stop_res = pop_send({"type": "macroRecordStop", "tabId": macro_tab})
+rec_steps = stop_res["data"]["steps"]
+info(f"recorded: {rec_steps}")
+check(len(rec_steps) == 3, f"click + fill + keypress were all captured, in order ({rec_steps})")
+if len(rec_steps) == 3:
+    check(rec_steps[0] == {"type": "click", "selector": "#btn"}, f"click step ({rec_steps[0]})")
+    check(rec_steps[1]["type"] == "fill" and rec_steps[1]["value"] == "typed", f"fill step ({rec_steps[1]})")
+    check(rec_steps[2]["type"] == "keypress" and rec_steps[2]["key"] == "Enter", f"keypress step ({rec_steps[2]})")
+
+status_after = pop_send({"type": "macroRecordingStatus", "tabId": macro_tab})
+check(status_after["data"]["recording"] is False, "recordingStatus clears once stopped")
+close_popup()
+
+sw.evaluate(f"chrome.tabs.remove({macro_tab})")
+time.sleep(0.3)
+
+# --- driven through the real popup UI: add a step, reorder, JSON round trip,
+# Test-run, save, and a real match actually firing the macro's steps. ---
+sw.evaluate("chrome.storage.local.remove('settings')")
+time.sleep(0.3)
+reset_page()
+pop = open_popup()
+if check(pop is not None, "popup opened for the Macros accordion"):
+    pop.evaluate("document.getElementById('macrosGrpTrigger').click()")
+    time.sleep(0.2)
+    pop.evaluate("document.getElementById('macroName').value='Test macro'")
+
+    pop.evaluate("(()=>{document.getElementById('macroStepType').value='click';"
+                 "document.getElementById('macroStepType').dispatchEvent(new Event('change'));})()")
+    pop.evaluate("document.getElementById('macroStepSelector').value='#btn'")
+    pop.evaluate("document.getElementById('macroStepAdd').click()")
+    time.sleep(0.2)
+    pop.evaluate("(()=>{document.getElementById('macroStepType').value='wait';"
+                 "document.getElementById('macroStepType').dispatchEvent(new Event('change'));})()")
+    pop.evaluate("document.getElementById('macroStepMs').value='250'")
+    pop.evaluate("document.getElementById('macroStepAdd').click()")
+    time.sleep(0.2)
+    n = pop.evaluate("document.querySelectorAll('#macroStepList .item').length")
+    check(n == 2, f"both manually-added steps render in the list ({n})")
+
+    # Reorder: move the second row (wait) up above the first (click). Row 0
+    # (first, i=0) only ever renders [↓, ✕] — no ↑; row 1 (last, i=1) renders
+    # [↑, ✕] — no ↓. Global index order is therefore [row0 ↓, row0 ✕, row1 ↑, row1 ✕].
+    pop.evaluate("document.querySelectorAll('#macroStepList .mini')[2].click()")  # row 1's ↑ button
+    time.sleep(0.2)
+    order = json.loads(pop.evaluate("JSON.stringify(macroDraftSteps.map(s=>s.type))"))
+    check(order == ["wait", "click"], f"the ↑ button actually reorders the draft ({order})")
+
+    # JSON edit round trip.
+    pop.evaluate("document.getElementById('macroJsonToggle').click()")
+    time.sleep(0.1)
+    json_shown = pop.evaluate("document.getElementById('macroJson').classList.contains('hidden')") is False
+    check(json_shown, "Edit as JSON reveals the textarea")
+    pop.evaluate("(()=>{const ta=document.getElementById('macroJson');"
+                 "ta.value=JSON.stringify([{type:'click',selector:'#far'}]);"
+                 "ta.dispatchEvent(new Event('blur'));})()")
+    time.sleep(0.2)
+    order2 = json.loads(pop.evaluate("JSON.stringify(macroDraftSteps.map(s=>s.selector))"))
+    check(order2 == ["#far"], f"valid JSON replaces the step list ({order2})")
+
+    pop.evaluate("(()=>{const ta=document.getElementById('macroJson');"
+                 "ta.value='not json';ta.dispatchEvent(new Event('blur'));})()")
+    time.sleep(0.2)
+    err = pop.evaluate("document.getElementById('macroJsonNote').textContent")
+    check(bool(err), f"invalid JSON surfaces an error, not a silent no-op ({err!r})")
+    order3 = json.loads(pop.evaluate("JSON.stringify(macroDraftSteps.map(s=>s.selector))"))
+    check(order3 == ["#far"], "and the previous valid steps are left in place")
+
+    # Test-run against the live page.
+    pop.evaluate("document.getElementById('macroTest').click()")
+    time.sleep(0.6)
+    test_note = pop.evaluate("document.getElementById('macroTestNote').textContent")
+    check("1" in test_note, f"Test-run reports on the one real step ({test_note!r})")
+
+    pop.evaluate("document.getElementById('macroEnabled').checked=true")
+    pop.evaluate("document.getElementById('macroSave').click()")
+    time.sleep(0.3)
+    saved = json.loads(sw.evaluate(f"loadProfile('{SITE}').then(p=>JSON.stringify(p.macros||[]))"))
+    check(len(saved) == 1 and saved[0]["name"] == "Test macro" and saved[0]["enabled"] is True
+          and saved[0]["steps"] == [{"type": "click", "selector": "#far"}],
+          f"the saved macro has the right shape ({saved})")
+    close_popup()
+
+    # A real detection actually replays the macro's steps — proof the
+    # fireAlert() wiring, not just storage, is correct.
+    http_json("/__reset")
+    reset_page()
+    set_status("idle")
+    start({**MON, "keywords": ["MACROFIRE"], "monitorMode": "found", "stopOnMatch": True,
+           "macros": [{"name": "Test macro", "enabled": True, "steps": [{"type": "click", "selector": "#far"}]}]})
+    set_status("MACROFIRE")
+    time.sleep(2.0)
+    check(stats()["farClicks"] >= 1, f"the enabled macro's steps actually ran on the match ({stats()})")
+    stop()
+
+sw.evaluate("chrome.storage.local.remove('settings')")
 
 # ------------------------------------------------------------------- report
 

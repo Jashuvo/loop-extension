@@ -1,12 +1,12 @@
 # Loop — Feature Reference
 
-A complete, categorized index of what Loop 5.5.0 does and exactly where to
-find it. Written after auditing every feature listed at
+A complete, categorized index of what Loop does and exactly where to find
+it. Written after auditing every feature listed at
 [autorefresh.io/docs](https://autorefresh.io/docs/) and
 [autorefresh.io/script-marketplace](https://autorefresh.io/script-marketplace/)
-against this codebase — see [PARITY.md](PARITY.md) for the row-by-row
-comparison this file is distilled from. If a feature exists here, it exists
-in the extension today; nothing below is aspirational.
+against this codebase — see [ARP-ARCHITECTURE.md](ARP-ARCHITECTURE.md) for
+the structural read that comparison came from. If a feature exists here, it
+exists in the extension today; nothing below is aspirational.
 
 Every row names the popup tab or Settings section it lives under, so this
 doubles as a map of the UI, not just a list of capabilities.
@@ -55,7 +55,7 @@ doubles as a map of the UI, not just a list of capabilities.
 | Active tabs list | Every running job in one place — live counts, pause/stop, time to next reload. |
 | Duplicate a running job | Clone a job's full config to a new tab in one click, from the Tabs panel. |
 | "Keep them open" | A wildcard-free Autostart URL is checked every minute and reopened/restarted any time nothing is already running it — not just once at browser launch. |
-| URL rules with schedule windows | Attach settings to a URL pattern (**Settings → Autostart → URL rules**); rules can be restricted to chosen days and hours. |
+| URL rules with schedule windows | Attach settings to a URL pattern (**Settings → Autostart → URL rules**); rules can be restricted to chosen days and hours via the Add rule form's day picker and from/to fields, and set to run once and then turn themselves off. |
 | Stop-suppression | Pressing Stop on an auto-started job suppresses that rule for that tab until it navigates somewhere no rule covers — a rule can't fight you. |
 | URL changes & redirects | Follow a redirect, or reload back to the URL you started on. |
 | Captcha detection | Alerts when a CAPTCHA challenge appears mid-cycle (Popup → Monitor → Detection behaviour). |
@@ -110,7 +110,7 @@ area / Detection behaviour accordions).*
 | Notification message templates 🆕 | Title/message text using `{keyword}`, `{event}` and `{website}` placeholders — set globally in **Settings → Notifications** or overridden per-site in the popup. Blank keeps the built-in text unchanged. |
 | On-page notification banner 🆕 | A toast drawn on the matched page itself, separate from the "outline the match" highlight — fires even for a `changed`/`lost`/captcha/error alert with nothing specific to ring. Auto-dismisses; hovering pauses the dismiss timer. |
 | Focus the tab | Brings the tab to the front on a match. |
-| Webhooks | POST a match to any endpoint you name — service auto-detected, each one individually switchable, managed in **Settings → Notifications**. Payload carries only metadata (matched keyword, match type, URL, title, timestamp) — never page contents. |
+| Webhooks | POST a match to any endpoint you name — service auto-detected, each one individually switchable, managed in **Settings → Notifications**. Payload carries only metadata (matched keyword, match type, URL, title, timestamp) — never page contents. Discord, Slack, Telegram, Mattermost and ntfy can each be picked explicitly, shaping the request the way that service actually expects; "Custom" keeps sending the plain generic body. |
 | Live countdown | On the toolbar badge always, and optionally on the page itself, in any corner. |
 
 ## Automation Tools
@@ -128,7 +128,8 @@ area / Detection behaviour accordions).*
 | Additional click targets 🆕 | A list of extra CSS-selector targets, independent of and in sequence alongside the single target above. Each fires on every refresh or on a keyword match, and a match-triggered one can open the link in a new tab instead of clicking it in place. A job whose only targets are "new tab" ones never attaches `chrome.debugger`. |
 | Cookie automation 🆕 | Named rules — add, edit or delete a cookie by name/value — run immediately before or after each reload. Gated behind its own switch, independent of whether any rules exist, so an imported profile with saved rules never touches a cookie until the switch is explicitly on. |
 | Custom scripts ✨ | Run your own JavaScript on pages matching a URL pattern (whitelist or blacklist), at any of six moments: when the URL opens, on each refresh, before a refresh, or on found/lost/changed. Managed in **Settings → Custom scripts** — the form stays hidden until you click Add New Script or edit an existing one, since a code editor isn't something to leave open on a page that's just showing a list. New scripts install disabled, whichever way they were added, so you review the code before it can run. |
-| Script marketplace ✨ | A small catalog of ready-made scripts, browsed on demand from **Settings → Custom scripts** — nothing is fetched until you click Browse. Installing one adds it to Custom scripts, disabled. |
+| Script marketplace ✨ | A real, standalone page (not fetched inline into Settings) — **Settings → Custom scripts → Browse marketplace** opens it in a new tab. Browsable without Loop installed at all; if it is, the page detects it and offers one-click install straight into Custom scripts, always disabled until you review it. Otherwise: copy the code by hand. |
+| Macros | Record a real sequence of clicks, typing, dropdown choices, key presses, hovers, scrolling, waits and navigation (**Monitor** tab → Macros accordion), or build one by hand from a step-type picker or raw JSON. Replays on a keyword match, the same trigger an "on keyword match" click target uses. Steps run as synthetic page interactions, not `chrome.debugger` clicks — no extra permission, works on Firefox too. A new macro starts disabled, like every other new automation entry here. Reorder steps, test-run before saving, per-step pass/fail reported back. |
 | Hotkeys | Three commands, rebindable via Chrome's own shortcut page — **Settings → Hotkeys**. |
 
 ## Account & Sync
@@ -149,35 +150,26 @@ area / Detection behaviour accordions).*
 
 ## Known gaps
 
-As of 5.5.0, Loop does not have: macro replay (a recorded point-and-click
-action sequence, distinct from custom scripts), an AI expression generator,
-email alerts, or multi-device account management. Everything else this
-section used to list as a gap — the expression library, boolean AND/OR
-expressions, a global default keyword list, notification templates, voice
-announcements, an on-page banner, interactive timer controls, sequenced
-click targets, cookie automation (5.4.0), and — previously filed as
-deliberately-not-planned rather than merely not-yet-built — custom script
-execution, the script marketplace, start-at-a-specific-time, and
-site-independent settings profiles (5.5.0) — is documented in the tables
-above.
+As of 5.12.0, Loop does not have: an AI expression generator, email alerts,
+or multi-device account management. Everything else this section used to
+list as a gap — the expression library, boolean AND/OR expressions, a
+global default keyword list, notification templates, voice announcements,
+an on-page banner, interactive timer controls, sequenced click targets,
+cookie automation, custom script execution and its marketplace,
+start-at-a-specific-time, site-independent settings profiles, named webhook
+presets, a recurring-schedule UI, and macro replay — is documented in the
+tables above.
 
-Custom scripts and the marketplace were reassessed rather than left as
-permanently out of scope: the original objection assumed running
-user-authored code at specific page-lifecycle moments needed the
-`chrome.userScripts` permission, the most heavily scrutinised one in Web
-Store review. It doesn't — `chrome.scripting.executeScript({world:'MAIN'})`
-at the same lifecycle points Loop's own reload/watch machinery already
-tracks gives the same capability using the `scripting` permission Loop
-already has, with no manifest CSP change, and it works on Firefox too. What
-remains genuinely out of scope: macro replay is a materially larger UI (a
-recorder, a step list, a test-run mode) rather than a smaller version of
-custom scripts; email alerts and device sync need a hosted backend and
-account system Loop doesn't run; the AI expression generator is a
-bring-your-own-key companion webpage, not an extension feature, which is the
-only reason it hasn't shipped alongside everything else — its AI Script
-Generator counterpart doesn't get the same pass, since it feeds arbitrary
-code into script execution rather than an inert match expression. The full
+What remains is left deliberately, not by omission: email alerts and device
+sync both need a hosted backend and account system Loop's client-only
+architecture doesn't run; the AI expression generator is a bring-your-own-
+key companion webpage, not an extension feature, which is the only reason
+it hasn't shipped alongside everything else — its AI Script Generator
+counterpart doesn't get the same pass, since it feeds arbitrary code into
+script execution rather than an inert match expression, undermining the
+"only run code you've read" posture custom scripts depend on. The full
 reasoning, checked feature-by-feature against
 [autorefresh.io](https://autorefresh.io) — including its script marketplace,
 ready-made expression library, and AI generator pages, each visited directly
-rather than assumed from a summary — is in [PARITY.md](PARITY.md).
+rather than assumed from a summary — is in
+[ARP-ARCHITECTURE.md](ARP-ARCHITECTURE.md)'s §10.

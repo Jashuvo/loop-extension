@@ -120,13 +120,18 @@ async function persist() {
 /**
  * The popup writes to the same `settings` object — its Autostart toggle adds a
  * URL to the very list this page edits. Without this, an options tab left open
- * holds a stale copy and the next save here silently deletes that URL.
+ * holds a stale copy and the next save here silently deletes that URL. The
+ * marketplace webpage is the same situation one hop further out: it reaches
+ * `prefs.customScripts` through background.js's handleExternalMessage(), and
+ * an options tab already sitting on the Scripts section needs the same
+ * "don't hold a stale copy" treatment, not just a page reload to notice.
  */
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local' || !changes.settings || writing) return;
   if (document.activeElement && document.activeElement !== document.body) return;
   prefs = { ...DEFAULTS, ...(changes.settings.newValue || {}) };
   paint();
+  if (!document.querySelector('.osec[data-sec="scripts"]')?.classList.contains('hidden')) renderScripts();
 });
 
 // ------------------------------------------------------------------- form
@@ -235,14 +240,102 @@ async function loadRules() {
       loadRules();
     });
     sw.append(cb, document.createElement('span'));
-    row.append(sw, miniBtn('✕', 'Delete rule', 'x', async () => {
-      await send({ type: 'deleteRule', id: r.id });
-      flashSaved();
-      loadRules();
-    }));
+    row.append(
+      sw,
+      miniBtn('✎', 'Edit rule', '', () => populateRuleForm(r)),
+      miniBtn('✕', 'Delete rule', 'x', async () => {
+        await send({ type: 'deleteRule', id: r.id });
+        if (ruleEditing === r.id) resetRuleForm();
+        flashSaved();
+        loadRules();
+      }),
+    );
     box.appendChild(row);
   }
 }
+
+/** id of the rule currently being edited, or '' when the form is adding a new one. */
+let ruleEditing = '';
+let ruleDays = [];
+
+function renderRuleDayPicker() {
+  $('ruleDayPicker').querySelectorAll('.daybtn').forEach((b) => {
+    b.classList.toggle('active', ruleDays.includes(Number(b.dataset.day)));
+  });
+}
+
+$('ruleDayPicker').querySelectorAll('.daybtn').forEach((b) => {
+  b.addEventListener('click', () => {
+    const d = Number(b.dataset.day);
+    ruleDays = ruleDays.includes(d) ? ruleDays.filter((x) => x !== d) : [...ruleDays, d];
+    renderRuleDayPicker();
+  });
+});
+
+function updateRuleScheduleFields() {
+  $('ruleScheduleFields').classList.toggle('hidden', !$('ruleScheduleEnabled').checked);
+}
+$('ruleScheduleEnabled').addEventListener('change', updateRuleScheduleFields);
+
+function resetRuleForm() {
+  ruleEditing = '';
+  ruleDays = [];
+  $('rulePattern').value = '';
+  $('ruleScheduleEnabled').checked = false;
+  $('ruleFrom').value = '';
+  $('ruleTo').value = '';
+  $('ruleAutoDisableOnFirst').checked = false;
+  renderRuleDayPicker();
+  updateRuleScheduleFields();
+  $('ruleAddLabel').textContent = t('settingsAddRule', 'Add rule');
+  $('ruleCancel').classList.add('hidden');
+  $('ruleNote').textContent = '';
+}
+
+function populateRuleForm(r) {
+  ruleEditing = r.id;
+  ruleDays = Array.isArray(r.schedule?.days) ? [...r.schedule.days] : [];
+  $('rulePattern').value = r.pattern || '';
+  $('ruleScheduleEnabled').checked = !!r.schedule?.enabled;
+  $('ruleFrom').value = r.schedule?.from || '';
+  $('ruleTo').value = r.schedule?.to || '';
+  $('ruleAutoDisableOnFirst').checked = !!r.schedule?.autoDisableOnFirst;
+  renderRuleDayPicker();
+  updateRuleScheduleFields();
+  $('ruleAddLabel').textContent = t('settingsHookSaveChanges', 'Save changes');
+  $('ruleCancel').classList.remove('hidden');
+  $('rulePattern').focus();
+}
+
+$('ruleCancel').addEventListener('click', resetRuleForm);
+
+$('ruleAdd').addEventListener('click', async () => {
+  const pattern = $('rulePattern').value.trim();
+  if (!pattern) {
+    $('ruleNote').textContent = t('settingsRuleEnterPattern', 'Enter a URL pattern.');
+    return;
+  }
+  const scheduleEnabled = $('ruleScheduleEnabled').checked;
+  const schedule = scheduleEnabled ? {
+    enabled: true,
+    days: ruleDays,
+    from: $('ruleFrom').value || '00:00',
+    to: $('ruleTo').value || '23:59',
+    autoDisableOnFirst: $('ruleAutoDisableOnFirst').checked,
+  } : null;
+  if (ruleEditing) {
+    await send({ type: 'updateRule', id: ruleEditing, patch: { pattern, schedule } });
+  } else {
+    // A rule created here has no site profile to draw a config from — it
+    // starts with the same defaults a brand-new, unconfigured job would.
+    // background.js's addRule handler runs `cfg` through normalise() itself.
+    await send({ type: 'addRule', pattern, schedule, cfg: {} });
+  }
+  resetRuleForm();
+  loadRules();
+  flashSaved();
+  $('ruleNote').textContent = t('settingsHookSaved', 'Saved.');
+});
 
 const AUTO_LABEL = () => ({
   started: [t('settingsAutoStarted', 'started'), ''],
@@ -444,6 +537,44 @@ function hookKind(url) {
   return t('settingsHookCustomUrl', 'Custom URL');
 }
 
+/** Every value `service` may take — kept in one place so a stray/old value never reaches the select. */
+const HOOK_SERVICES = ['custom', 'discord', 'slack', 'telegram', 'mattermost', 'ntfy'];
+
+/**
+ * Guesses `service` from a pasted URL, purely to pre-fill the select — the
+ * user can still change it. Only URLs with a payload-shaping counterpart in
+ * webhookRequest() (background.js) are guessed; Make/Zapier/IFTTT still get
+ * a cosmetic label from hookKind() above but stay 'custom' since ARP has no
+ * special shape for them either.
+ */
+function hookServiceGuess(url) {
+  if (/api\.telegram\.org/i.test(url || '')) return 'telegram';
+  if (/discord(app)?\.com\/api\/webhooks/i.test(url || '')) return 'discord';
+  if (/hooks\.slack\.com/i.test(url || '')) return 'slack';
+  if (/ntfy\.sh/i.test(url || '')) return 'ntfy';
+  return 'custom';
+}
+
+const HOOK_SERVICE_LABELS = {
+  custom: () => t('settingsHookCustomUrl', 'Custom URL'),
+  discord: () => 'Discord',
+  slack: () => 'Slack',
+  telegram: () => 'Telegram',
+  mattermost: () => 'Mattermost',
+  ntfy: () => 'ntfy',
+};
+
+/** Shows/hides and relabels the service-specific fields for the selected service. */
+function updateHookServiceFields() {
+  const svc = $('hookService').value;
+  $('hookAccessTokenRow').classList.toggle('hidden', svc !== 'telegram' && svc !== 'ntfy');
+  $('hookChatIdRow').classList.toggle('hidden', svc !== 'telegram');
+  $('hookTopicRow').classList.toggle('hidden', svc !== 'ntfy');
+  $('hookAccessTokenLbl').textContent = svc === 'ntfy'
+    ? t('settingsHookAccessToken', 'Access token (optional)')
+    : t('settingsHookBotToken', 'Bot token');
+}
+
 function iconBtn(paths, title, cls, fn) {
   const b = document.createElement('button');
   b.type = 'button';
@@ -488,7 +619,8 @@ function renderWebhooks() {
     meta.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" `
       + `stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${GLOBE}</svg>`;
     const kind = document.createElement('b');
-    kind.textContent = hookKind(h.url);
+    kind.textContent = h.service && h.service !== 'custom'
+      ? HOOK_SERVICE_LABELS[h.service]() : hookKind(h.url);
     const url = document.createElement('code');
     url.textContent = h.url || '';
     meta.append(kind, document.createTextNode(' · '), url);
@@ -516,7 +648,7 @@ function renderWebhooks() {
     test.addEventListener('click', async () => {
       test.disabled = true;
       test.textContent = t('settingsHookTesting', '…');
-      const r = await send({ type: 'testWebhook', url: h.url });
+      const r = await send({ type: 'testWebhook', hook: h });
       test.disabled = false;
       test.textContent = t('settingsHookTest', 'Test');
       $('hookNote').textContent = r?.ok
@@ -530,6 +662,11 @@ function renderWebhooks() {
       iconBtn(PENCIL, 'Edit', '', () => {
         $('hookName').value = h.name || '';
         $('hookUrl').value = h.url || '';
+        $('hookService').value = HOOK_SERVICES.includes(h.service) ? h.service : 'custom';
+        $('hookAccessToken').value = h.accessToken || '';
+        $('hookChatId').value = h.chatId || '';
+        $('hookTopic').value = h.topic || '';
+        updateHookServiceFields();
         editing = i;
         $('hookAddLabel').textContent = t('settingsHookSaveChanges', 'Save changes');
         $('hookCancel').classList.remove('hidden');
@@ -552,6 +689,11 @@ function resetHookForm() {
   editing = -1;
   $('hookName').value = '';
   $('hookUrl').value = '';
+  $('hookService').value = 'custom';
+  $('hookAccessToken').value = '';
+  $('hookChatId').value = '';
+  $('hookTopic').value = '';
+  updateHookServiceFields();
   $('hookAddLabel').textContent = t('settingsAddWebhook', 'Add webhook');
   $('hookCancel').classList.add('hidden');
 }
@@ -665,6 +807,7 @@ const DEEP_LINKS = {
   webhooks: ['notify', 'hookBlock'],
   templates: ['monitor', 'templateBlock'],
   profiles: ['profiles', 'profileBlock'],
+  schedules: ['autostart', 'ruleFormCard'],
 };
 
 function openDeepLink() {
@@ -786,6 +929,19 @@ $('hookCancel').addEventListener('click', () => {
   $('hookNote').textContent = '';
 });
 
+$('hookService').addEventListener('change', updateHookServiceFields);
+
+// Pre-fill only — never overrides a service the user already picked, and
+// never touches an entry that's being edited (it has its own saved service).
+$('hookUrl').addEventListener('blur', () => {
+  if (editing >= 0 || $('hookService').value !== 'custom') return;
+  const guess = hookServiceGuess($('hookUrl').value.trim());
+  if (guess !== 'custom') {
+    $('hookService').value = guess;
+    updateHookServiceFields();
+  }
+});
+
 $('hookAdd').addEventListener('click', () => {
   const name = $('hookName').value.trim() || 'Webhook';
   const url = $('hookUrl').value.trim();
@@ -793,9 +949,22 @@ $('hookAdd').addEventListener('click', () => {
     $('hookNote').textContent = t('settingsHookEnterUrl', 'Enter a full http(s) URL.');
     return;
   }
+  const service = HOOK_SERVICES.includes($('hookService').value) ? $('hookService').value : 'custom';
+  const accessToken = $('hookAccessToken').value.trim();
+  const chatId = $('hookChatId').value.trim();
+  const topic = $('hookTopic').value.trim();
+  if (service === 'telegram' && (!accessToken || !chatId)) {
+    $('hookNote').textContent = t('settingsHookTelegramRequired', 'Telegram needs a bot token and a chat ID.');
+    return;
+  }
+  if (service === 'ntfy' && !topic) {
+    $('hookNote').textContent = t('settingsHookNtfyRequired', 'ntfy needs a topic.');
+    return;
+  }
   prefs.webhooks = prefs.webhooks || [];
-  if (editing >= 0) prefs.webhooks[editing] = { ...prefs.webhooks[editing], name, url };
-  else prefs.webhooks.push({ name, url, enabled: true });
+  const entry = { name, url, enabled: true, service, accessToken, chatId, topic };
+  if (editing >= 0) prefs.webhooks[editing] = { ...prefs.webhooks[editing], ...entry };
+  else prefs.webhooks.push(entry);
   editing = -1;
   resetHookForm();
   renderWebhooks();
@@ -995,7 +1164,7 @@ let pendingDeleteIndex = -1;
 // Order matches the real dropdown in settings.html, and ARP's own five
 // "Execution Timing" options — 'beforeRefresh' is the one extra Loop offers
 // beyond that set, kept rather than dropped since it was already shipped and
-// tested (see PARITY.md/CLAUDE.md's own note on the distinction).
+// tested (see ARP-ARCHITECTURE.md/CLAUDE.md's own note on the distinction).
 const SCRIPT_TRIGGER_LABEL = {
   onUrlOpen: ['settingsScriptOnUrlOpen', 'When URL opens'],
   afterLoad: ['settingsScriptAfterLoad', 'On each page refresh'],
@@ -1176,70 +1345,19 @@ $('scriptDeleteConfirm').addEventListener('click', () => {
 });
 
 /**
- * Fetched only on click, never automatically — see CLAUDE.md's
- * data_collection_permissions note on why an outbound request has to stay an
- * explicit user action rather than something that just happens on page load.
+ * The marketplace lives on its own page now (5.6.0), not fetched inline into
+ * Settings — a real site the extension can point at from its listing, that
+ * anyone can browse without Loop installed at all. That page talks back to
+ * whichever copy of Loop is actually installed via `externally_connectable`
+ * (see handleExternalMessage() in background.js) to install a script with
+ * one click; installing still always lands the entry disabled, exactly like
+ * writing one by hand, so Settings only ever needs to re-render the list —
+ * it never has to duplicate the install logic itself.
  */
-const MARKETPLACE_URL = 'https://jashuvo.github.io/loop-extension/marketplace.json';
+const MARKETPLACE_URL = 'https://jashuvo.github.io/loop-extension/marketplace.html';
 
-$('browseMarketplace').addEventListener('click', async () => {
-  const note = $('marketplaceNote');
-  const box = $('marketplaceList');
-  note.textContent = t('settingsMarketplaceLoading', 'Loading…');
-  box.textContent = '';
-  let entries;
-  try {
-    const res = await fetch(MARKETPLACE_URL);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    entries = await res.json();
-    if (!Array.isArray(entries)) throw new Error('unexpected response shape');
-  } catch (e) {
-    note.textContent = t('settingsMarketplaceFailed', 'Could not load the marketplace: {msg}', { msg: e.message });
-    return;
-  }
-  note.textContent = entries.length
-    ? t('settingsMarketplaceFound', '{n} available.', { n: entries.length })
-    : t('settingsMarketplaceEmpty', 'Nothing there right now.');
-  entries.forEach((entry) => {
-    const row = document.createElement('div');
-    row.className = 'hookrow';
-    const main = document.createElement('div');
-    main.className = 'hookmain';
-    const name = document.createElement('div');
-    name.className = 'hookname';
-    name.textContent = entry.name || t('settingsScriptDefault', 'Script');
-    const meta = document.createElement('div');
-    meta.className = 'hookmeta';
-    meta.textContent = entry.description || '';
-    main.append(name, meta);
-    const acts = document.createElement('div');
-    acts.className = 'hookacts';
-    const install = document.createElement('button');
-    install.type = 'button';
-    install.className = 'hookb text';
-    install.textContent = t('commonInstall', 'Install');
-    install.addEventListener('click', () => {
-      // Installed disabled by default — browsing the marketplace must never
-      // silently start running someone else's code; the user still has to
-      // open the edit form (or flip the switch) after reviewing it.
-      prefs.customScripts = prefs.customScripts || [];
-      prefs.customScripts.push({
-        name: entry.name || t('settingsScriptDefault', 'Script'),
-        code: entry.code || '',
-        pattern: entry.suggestedPattern || '',
-        patternMode: 'whitelist',
-        trigger: SCRIPT_TRIGGER_LABEL[entry.trigger] ? entry.trigger : 'afterLoad',
-        enabled: false,
-      });
-      renderScripts();
-      persist();
-      install.disabled = true;
-      install.textContent = t('commonInstalled', 'Installed');
-    });
-    acts.appendChild(install);
-    row.append(main, acts);
-    box.appendChild(row);
-  });
+$('browseMarketplace').addEventListener('click', () => {
+  chrome.tabs.create({ url: MARKETPLACE_URL });
 });
 
 $('openShortcuts').addEventListener('click', () =>

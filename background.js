@@ -18,6 +18,21 @@ const SESSION_KEY = 'jobs';
 const SUPPRESS_KEY = 'suppressed';
 const RULES_KEY = 'rules';
 const ALERTS_KEY = 'alerts';
+// A `chrome.action.default_popup` closes the instant its user clicks
+// anywhere outside it — including the very page a macro recording needs
+// them to interact with. The popup cannot hold the in-progress step list in
+// memory the way it holds `clickTargets`/`cookieRules` drafts, because it
+// will not still be open by the time there is anything to record. This key
+// is the recording's real home: background.js appends to it as
+// `macroStepRecorded` messages arrive, and the popup only ever reads it back
+// (on Stop, and on reopen mid-recording), never accumulates it itself.
+const MACRO_REC_KEY = 'macroRecording'; // {tabId, steps} | null
+// Two clicks a moment apart can each trigger their own onMessage delivery
+// before the first's read-modify-write of MACRO_REC_KEY finishes — without
+// serializing, both read the same starting array and the second's write
+// clobbers the first's step, silently dropping it. Every append chains onto
+// this instead of racing chrome.storage.session directly.
+let macroRecordQueue = Promise.resolve();
 const REVIEW_KEY = 'reviewPrompt';
 const KEEPALIVE_MS = 20000;
 const HEARTBEAT_ALARM = 'mcr-heartbeat';
@@ -149,6 +164,12 @@ const DEFAULTS = {
   // watchDom()'s own comment for how it specifically avoids firing on the
   // user's own clicks, which is the exact bug that killed timer-based polling.
   instantDetection: false,
+  // 'advanced' (default) keeps the SUPPRESS_MS guard in watchDom() — a
+  // mutation caused by the user's own click/keydown/wheel/input is ignored.
+  // 'basic' trades that guard away on purpose, matching a faster-but-noisier
+  // style some competing extensions use — see CLAUDE.md for why this must
+  // never be silently "fixed" by re-adding the guard for basic mode.
+  instantDetectionEngine: 'advanced', // 'advanced' | 'basic'
   // Check the page immediately before each reload, and alert *then* — so the
   // highlight is on screen while you can still see it, and the reload follows.
   scanBeforeReload: true,
@@ -212,6 +233,12 @@ const DEFAULTS = {
   // cookies
   cookieRulesEnabled: false, // independent of cookieRules.length — see normalise()
   cookieRules: [], // [{ name, value, action, timing }]
+
+  // macros — recorded or hand-built interaction sequences, fired on detection
+  // the same way clickTargets' 'onDetection' trigger is. Job-level like
+  // clickTargets/cookieRules above, not global like customScripts: a macro is
+  // "this site's specific interaction sequence," not a portable script.
+  macros: [], // [{ id, name, enabled, steps }]
 
   // shared
   jitter: 0,
@@ -531,6 +558,52 @@ function jitterMs(seconds, jitterPct) {
   return Math.max(200, base * factor);
 }
 
+const MACRO_STEP_TYPES = [
+  'click', 'fill', 'select', 'keypress', 'hover', 'scroll',
+  'wait', 'waitFor', 'navigate', 'reload', 'openTab',
+];
+
+/** Clamps one macro step to a safe shape, keyed off `type` — mirrors the
+ * per-field clamping normalise() already does for the rest of a job's cfg. */
+function normaliseMacroStep(s) {
+  const type = MACRO_STEP_TYPES.includes(s?.type) ? s.type : 'click';
+  const out = { type };
+  switch (type) {
+    case 'click':
+    case 'hover':
+      out.selector = String(s.selector || '').trim();
+      break;
+    case 'fill':
+    case 'select':
+      out.selector = String(s.selector || '').trim();
+      out.value = String(s.value ?? '');
+      break;
+    case 'keypress':
+      out.key = String(s.key || '').trim();
+      out.selector = String(s.selector || '').trim();
+      break;
+    case 'scroll':
+      out.selector = String(s.selector || '').trim();
+      out.to = ['top', 'bottom'].includes(s.to) ? s.to : '';
+      break;
+    case 'wait':
+      out.ms = clamp(Math.round(finite(s.ms, 500)), 0, 60000);
+      break;
+    case 'waitFor':
+      out.selector = String(s.selector || '').trim();
+      out.timeoutMs = clamp(Math.round(finite(s.timeoutMs, 5000)), 100, 60000);
+      break;
+    case 'navigate':
+    case 'openTab':
+      out.url = String(s.url || '').trim();
+      out.waitForLoad = !!s.waitForLoad;
+      break;
+    case 'reload':
+      break;
+  }
+  return out;
+}
+
 function normalise(cfg = {}) {
   const out = { ...DEFAULTS, ...cfg };
   out.reloadInterval = clamp(Number(out.reloadInterval) || 30, 0.5, 86400);
@@ -582,6 +655,9 @@ function normalise(cfg = {}) {
   if (!['configured', 'element'].includes(out.clickMatchTarget)) out.clickMatchTarget = 'configured';
   if (!['any', 'all'].includes(out.matchLogic)) out.matchLogic = 'any';
   if (!['full', 'xhr'].includes(out.reloadMode)) out.reloadMode = 'full';
+  if (!['advanced', 'basic'].includes(out.instantDetectionEngine)) {
+    out.instantDetectionEngine = 'advanced';
+  }
   out.xhrSelector = String(out.xhrSelector || '').trim();
   out.notifyTitleTemplate = String(out.notifyTitleTemplate || '').trim();
   out.notifyMessageTemplate = String(out.notifyMessageTemplate || '').trim();
@@ -601,6 +677,16 @@ function normalise(cfg = {}) {
     action: ['add', 'edit', 'delete'].includes(r.action) ? r.action : 'add',
     timing: r.timing === 'after' ? 'after' : 'before',
   })).filter((r) => r.name) : [];
+  out.macros = Array.isArray(out.macros) ? out.macros.map((m) => ({
+    id: String(m.id || '').trim() || `m${Date.now()}${Math.random().toString(36).slice(2, 6)}`,
+    name: String(m.name || '').trim() || 'Macro',
+    // Not the marketplace's install-disabled gate — a macro's steps come from
+    // the user's own live interactions or their own typing, never a third
+    // party. Off by default for the ordinary "review before it fires
+    // unattended" reason every other feature here starts unconfigured/off.
+    enabled: !!m.enabled,
+    steps: Array.isArray(m.steps) ? m.steps.map(normaliseMacroStep) : [],
+  })) : [];
   return out;
 }
 
@@ -614,6 +700,7 @@ function snapshot() {
       url: j.url || j.startUrl || '',
       docUrl: j.docUrl || '',
       cfg: j.cfg,
+      auto: !!j.auto,
       paused: j.paused,
       reloads: j.reloads,
       clicks: j.clicks,
@@ -1251,7 +1338,15 @@ function pushInteractionWatcher(job) {
  * a click merely started could still resolve outside that window — but the
  * cycle-based scan stays the safety net regardless, since this is additive.
  */
-function watchDom() {
+function watchDom(engine) {
+  // Refreshed on every injection call, even when the observer below is
+  // already attached — watchDom() no-ops re-injection (next line), which is
+  // what lets pushDomWatcher() call this unconditionally on every
+  // applyConfig(). Without writing the flag before that early return, a live
+  // Advanced<->Basic toggle on an already-running job would silently do
+  // nothing until the next fresh document, since the observer's own closure
+  // would still be reading whatever value it captured at first injection.
+  window.__mcrEngine = engine;
   if (window.__mcrWatchingDom) return;
   window.__mcrWatchingDom = true;
 
@@ -1274,7 +1369,8 @@ function watchDom() {
     if (records.every((r) => ours(r.target))) return;
     clearTimeout(quiet);
     quiet = setTimeout(() => {
-      if (Date.now() - lastInput < SUPPRESS_MS) return; // likely the user's own doing
+      // 'basic' trades this guard away on purpose — see CLAUDE.md.
+      if (window.__mcrEngine !== 'basic' && Date.now() - lastInput < SUPPRESS_MS) return;
       try {
         chrome.runtime.sendMessage({ type: 'domActivity' });
       } catch {
@@ -1289,6 +1385,7 @@ function pushDomWatcher(job) {
   chrome.scripting.executeScript({
     target: { tabId: job.tabId },
     func: watchDom,
+    args: [job.cfg.instantDetectionEngine],
   }).catch(() => {});
 }
 
@@ -1306,7 +1403,10 @@ function pushOverlay(job, remove = false) {
 /**
  * Runs inside the page. Returns which keywords are present plus a cheap
  * fingerprint of the watched region, which 'changed' mode compares between
- * runs. Kept dependency-free because it is injected as a bare function.
+ * runs. When `opts.wantRaw` is set it also returns the scanned text itself
+ * (capped), so 'changed' mode can diff two scans for a highlight snippet
+ * instead of only knowing *that* something changed — see `diffSnippet()`.
+ * Kept dependency-free because it is injected as a bare function.
  */
 function scanPage(opts) {
   const root = opts.scope ? document.querySelector(opts.scope) : document.body;
@@ -1411,6 +1511,16 @@ function scanPage(opts) {
   let fp = 0;
   for (let i = 0; i < raw.length; i++) fp = (Math.imul(fp, 31) + raw.charCodeAt(i)) | 0;
 
+  // 'changed' mode opts into getting the actual scanned text back (capped —
+  // this is a defensive ceiling for the unscoped whole-page case, not the
+  // expected path; monitorScope already lets a job narrow this on purpose),
+  // so runMonitor() can diff two scans against each other for a highlight
+  // snippet instead of just knowing *that* something changed. 200000 has to
+  // be a literal here, not a shared top-level constant — this function is
+  // serialised to a string and re-run standalone in the page, so it cannot
+  // close over anything outside itself.
+  const rawOut = opts.wantRaw && raw.length <= 200000 ? raw : undefined;
+
   // Cheap heuristics for the two states worth interrupting a run for.
   let captcha = false;
   let errored = false;
@@ -1428,7 +1538,7 @@ function scanPage(opts) {
     }
   }
 
-  return { hits, fingerprint: `${fp}:${raw.length}`, captcha, errored };
+  return { hits, fingerprint: `${fp}:${raw.length}`, captcha, errored, raw: rawOut };
 }
 
 /** scanPage() runs inside the page and can't reach t() — translate its error code here instead. */
@@ -1772,6 +1882,48 @@ async function recordAlert(entry) {
   await chrome.storage.session.set({ [ALERTS_KEY]: list.slice(0, 30) });
 }
 
+const jsonPost = (obj) => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(obj),
+});
+
+/**
+ * Shapes a webhook's URL/body/headers per `hook.service`, matching Auto
+ * Refresh Plus's own per-service formats so an existing Discord/Slack/
+ * Telegram/Mattermost/ntfy target just works. `body` is the same metadata
+ * object every hook has always received — `default`/'custom' returns it
+ * unchanged, which is what keeps the generic-webhook shape (and its tests)
+ * byte-identical for anyone who hasn't picked a service.
+ */
+function webhookRequest(hook, body) {
+  const { keyword, type, url } = body;
+  switch (hook.service) {
+    case 'discord':
+      return { url: hook.url, options: jsonPost({ content: `New event triggered: ${keyword} (${type}) from ${url}` }) };
+    case 'slack':
+      return { url: hook.url, options: jsonPost({ text: `New event triggered: ${keyword} (${type}) from ${url}` }) };
+    case 'telegram':
+      return {
+        url: `${hook.url}/bot${hook.accessToken}/sendMessage`,
+        options: jsonPost({ chat_id: hook.chatId, text: `New event triggered: ${keyword} (${type}) from ${url}` }),
+      };
+    case 'mattermost':
+      return { url: hook.url, options: jsonPost({ text: `New event triggered: (${type}) ${keyword} from ${url}` }) };
+    case 'ntfy':
+      return {
+        url: `${hook.url}/${hook.topic}`,
+        options: {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${hook.accessToken}`, 'X-Priority': '3', 'X-Title': `${type} the target text` },
+          body: `New event triggered: ${keyword} (${type}) from ${url}`,
+        },
+      };
+    default:
+      return { url: hook.url, options: jsonPost(body) };
+  }
+}
+
 /** Everything that happens when a watch condition is met. */
 async function fireAlert(job, hits, why) {
   const cfg = job.cfg;
@@ -1819,11 +1971,15 @@ async function fireAlert(job, hits, why) {
   // The click has to come first: stopping detaches the debugger it needs.
   if (cfg.clickOnMatch) {
     try {
-      // 'changed'/'lost'/captcha/error alerts carry no specific keyword to
-      // locate, and a vanished element by the time we get here is a real
-      // possibility either way — both fall back to the configured target
-      // rather than clicking nothing.
-      const point = cfg.clickMatchTarget === 'element' && hits.length
+      // 'lost'/captcha/error alerts carry no specific keyword to locate, and
+      // a vanished element by the time we get here is a real possibility
+      // either way — both fall back to the configured target rather than
+      // clicking nothing. 'changed' is excluded here on purpose too, even
+      // though it can carry a diff snippet in `hits` now (see fireAlert's
+      // caller) — a snippet is just changed *text*, not necessarily inside
+      // anything clickable, so click-on-match keeps its existing, predictable
+      // fallback to the configured target rather than chasing it.
+      const point = cfg.clickMatchTarget === 'element' && hits.length && why !== 'changed'
         ? await locateMatchPoint(job, hits[0])
         : null;
       await doClick(job, undefined, point || undefined);
@@ -1866,12 +2022,27 @@ async function fireAlert(job, hits, why) {
     await runCustomScripts(job, SCRIPT_TRIGGER_FOR_WHY[why]);
   }
 
+  // Same reasoning as custom scripts above: no chrome.debugger involved, so no
+  // reason to run before the halt. Every enabled macro fires on any detection —
+  // found/lost/changed, same scope custom scripts cover; captcha/error carry no
+  // matched element for a macro's steps to reasonably act on.
+  if (SCRIPT_TRIGGER_FOR_WHY[why] && (cfg.macros || []).some((m) => m.enabled)) {
+    for (const macro of cfg.macros.filter((m) => m.enabled)) {
+      await runMacroSteps(job, macro.steps);
+    }
+  }
+
   if (cfg.alertHighlight && hits.length) {
     chrome.scripting.executeScript({
       target: { tabId: job.tabId },
       func: highlightMatch,
       args: [{
-        keyword: hits[0], matchType: cfg.matchType,
+        // 'changed' mode doesn't use matchType for matching at all (it can
+        // bypass keywords entirely), so a job's matchType here may just be
+        // leftover from prior use in Found/Lost mode — treating a diff
+        // snippet as a regex/selector/XPath would silently fail to locate
+        // it. Force literal text for 'changed' specifically.
+        keyword: hits[0], matchType: why === 'changed' ? 'text' : cfg.matchType,
         scope: cfg.monitorScope, caseSensitive: cfg.caseSensitive,
         // Stopping on the match means the page is not going anywhere, so the
         // mark stays put rather than clearing itself a few seconds later.
@@ -1946,26 +2117,33 @@ async function fireAlert(job, hits, why) {
     ...(cfg.webhookUrl ? [{ name: 'Webhook', url: cfg.webhookUrl, enabled: true }] : []),
     ...(prefs.webhooks || []).filter((h) => h.enabled !== false && h.url),
   ] : [];
+  // 'changed' mode's hits can now carry a diff snippet (see runMonitor) —
+  // that snippet is scraped page text, not a keyword the user typed, so
+  // unlike every other value of `hits` it must never reach here: the
+  // webhook leaves the browser, for a URL the user supplies, and "the
+  // page's contents are never posted out" (below) has to stay true
+  // regardless of what a local feature starts putting in `hits`.
+  const hookHits = why === 'changed' ? [] : hits;
+  const hookBody = {
+    // `keyword`, `type` and `url` are the names Auto Refresh Plus posts, so
+    // an existing Telegram/Zapier template keeps working unchanged. The rest
+    // is extra context; page contents are still never included.
+    keyword: hookHits.join(', ') || why,
+    type: why,
+    url,
+    title: job.lastTitle || '',
+    host,
+    at: new Date(job.lastMatchAt).toISOString(),
+    event: 'match',
+    mode: why,
+    matched: hookHits,
+  };
   for (const hook of hooks) {
     // Deliberately metadata only — the page's contents are never posted out.
-    fetch(hook.url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      // `keyword`, `type` and `url` are the names Auto Refresh Plus posts, so
-      // an existing Telegram/Zapier template keeps working unchanged. The rest
-      // is extra context; page contents are still never included.
-      body: JSON.stringify({
-        keyword: hits.join(', ') || why,
-        type: why,
-        url,
-        title: job.lastTitle || '',
-        host,
-        at: new Date(job.lastMatchAt).toISOString(),
-        event: 'match',
-        mode: why,
-        matched: hits,
-      }),
-    }).catch((e) => {
+    // webhookRequest() only ever sees hookBody (already scrubbed above for
+    // 'changed'), so that guarantee holds for every service, not just custom.
+    const { url: reqUrl, options } = webhookRequest(hook, hookBody);
+    fetch(reqUrl, options).catch((e) => {
       job.lastError = t('bgWebhookFailed', 'Webhook "{name}" failed: {msg}', { name: hook.name, msg: e.message });
       job.lastErrorSource = 'webhook';
     });
@@ -2029,6 +2207,33 @@ function sweepAfterLoad(job) {
   }
 }
 
+// A diff spanning more than this (a near-total page rewrite, e.g. an SPA
+// re-render) isn't "point at what changed" material anyway — falls back to
+// no snippet, same as before this existed.
+const DIFF_SNIPPET_MAX = 200;
+
+/**
+ * Common-prefix/common-suffix trim — the cheapest diff shape that still
+ * localises a single-region change (a price, a stock-status label, a
+ * countdown) without pulling in a real diff library. Runs in the background
+ * script, not injected into the page, so — unlike scanPage() — it can be a
+ * normal function that closes over nothing but its own arguments.
+ */
+function diffSnippet(oldStr, newStr, maxLen) {
+  if (oldStr === newStr) return '';
+  let start = 0;
+  const minLen = Math.min(oldStr.length, newStr.length);
+  while (start < minLen && oldStr[start] === newStr[start]) start++;
+  let endOld = oldStr.length;
+  let endNew = newStr.length;
+  while (endOld > start && endNew > start && oldStr[endOld - 1] === newStr[endNew - 1]) {
+    endOld--;
+    endNew--;
+  }
+  const snippet = newStr.slice(start, endNew).trim();
+  return snippet.length && snippet.length <= maxLen ? snippet : '';
+}
+
 async function runMonitor(job, { baseline = false } = {}) {
   const cfg = job.cfg;
   if (!cfg.monitorEnabled) return;
@@ -2044,10 +2249,15 @@ async function runMonitor(job, { baseline = false } = {}) {
       keywords: cfg.keywords, matchType: cfg.matchType, scope: cfg.monitorScope,
       source: cfg.matchSource, caseSensitive: cfg.caseSensitive,
       wantCaptcha: cfg.alarmOnCaptcha, wantError: cfg.alarmOnError,
+      wantRaw: cfg.monitorMode === 'changed',
     }],
   });
 
-  const good = frames.map((f) => f?.result).filter((r) => r && !r.error);
+  // frameId carried through (not just the result) so 'changed' mode can
+  // diff each frame against its own previous scan, not a blob of every
+  // frame's text joined together — see the monitorMode==='changed' branch.
+  const good = frames.filter((f) => f?.result && !f.result.error)
+    .map((f) => ({ frameId: f.frameId, ...f.result }));
   if (!good.length) {
     const firstOut = frames.map((f) => f?.result).find((r) => r?.error);
     throw new Error(scanErrorMessage(firstOut) || t('bgErrMonitorUnreadable', 'Monitor could not read the page'));
@@ -2091,10 +2301,28 @@ async function runMonitor(job, { baseline = false } = {}) {
   job.lastScanAt = Date.now();
 
   if (cfg.monitorMode === 'changed') {
+    // The trigger is unchanged from before this diffing existed: did the
+    // joined fingerprint change. The snippet search below is purely
+    // additive best-effort on top of that — if no frame has a usable raw
+    // pair (cap exceeded, or a frame seen for the first time), `snippet`
+    // stays '' and this fires exactly as it always did, with empty hits.
     const prev = job.fingerprint;
+    const prevFrames = job.frameSnapshots;
     job.fingerprint = out.fingerprint;
+    job.frameSnapshots = Object.fromEntries(
+      good.map((r) => [r.frameId, { fingerprint: r.fingerprint, raw: r.raw }]));
     if (!baseline && prev !== undefined && prev !== out.fingerprint) {
-      await fireAlert(job, [], 'changed');
+      let snippet = '';
+      if (prevFrames) {
+        for (const r of good) {
+          const p = prevFrames[r.frameId];
+          if (p && p.fingerprint !== r.fingerprint && r.raw !== undefined && p.raw !== undefined) {
+            snippet = diffSnippet(p.raw, r.raw, DIFF_SNIPPET_MAX);
+            if (snippet) break;
+          }
+        }
+      }
+      await fireAlert(job, snippet ? [snippet] : [], 'changed');
     }
     return;
   }
@@ -2519,6 +2747,7 @@ async function startJob(tabId, rawCfg, { auto = false } = {}) {
     // race (routeChanged may land after the reload's complete event).
     docUrl: tab.url || '',
     fingerprint: undefined,
+    frameSnapshots: undefined,
     lastCondition: undefined,
     seen: new Set(),
     sweeps: new Set(),
@@ -3116,6 +3345,242 @@ async function runCustomScripts(job, trigger) {
   }
 }
 
+/**
+ * Runs one macro step in the page. Injected as `func`, so — same constraint
+ * as scanPage()/watchDom() — it is serialized to a string and re-run
+ * standalone: no closing over background.js, no calling another function.
+ * Synthetic, not CDP-trusted, matching runCustomScripts' own precedent above:
+ * a macro's steps come from the user's own recording or typing, not a page
+ * this needs to fool into thinking it was really clicked.
+ */
+function runMacroStepInPage(step) {
+  return new Promise((resolve) => {
+    const done = (ok, error) => resolve({ ok, error });
+    try {
+      switch (step.type) {
+        case 'click': {
+          const el = document.querySelector(step.selector);
+          if (!el) return done(false, 'selector not found');
+          el.click();
+          return done(true);
+        }
+        case 'hover': {
+          const el = document.querySelector(step.selector);
+          if (!el) return done(false, 'selector not found');
+          el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+          el.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+          return done(true);
+        }
+        case 'fill': {
+          const el = document.querySelector(step.selector);
+          if (!el) return done(false, 'selector not found');
+          el.value = step.value;
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+          return done(true);
+        }
+        case 'select': {
+          const el = document.querySelector(step.selector);
+          if (!el) return done(false, 'selector not found');
+          el.value = step.value;
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+          return done(true);
+        }
+        case 'keypress': {
+          const el = step.selector ? document.querySelector(step.selector) : document.activeElement;
+          if (!el) return done(false, 'selector not found');
+          el.dispatchEvent(new KeyboardEvent('keydown', { key: step.key, bubbles: true }));
+          el.dispatchEvent(new KeyboardEvent('keyup', { key: step.key, bubbles: true }));
+          return done(true);
+        }
+        case 'scroll': {
+          if (step.to === 'top') { window.scrollTo(0, 0); return done(true); }
+          if (step.to === 'bottom') { window.scrollTo(0, document.body.scrollHeight); return done(true); }
+          const el = document.querySelector(step.selector);
+          if (!el) return done(false, 'selector not found');
+          el.scrollIntoView();
+          return done(true);
+        }
+        case 'wait':
+          setTimeout(() => done(true), step.ms || 0);
+          return;
+        case 'waitFor': {
+          const timeout = step.timeoutMs || 5000;
+          const start = Date.now();
+          const tick = () => {
+            if (document.querySelector(step.selector)) return done(true);
+            if (Date.now() - start >= timeout) return done(false, 'timed out waiting for selector');
+            setTimeout(tick, 100);
+          };
+          tick();
+          return;
+        }
+        default:
+          return done(false, `'${step.type}' is not run in the page`);
+      }
+    } catch (e) {
+      done(false, String((e && e.message) || e));
+    }
+  });
+}
+
+/** Resolves once `tabId` reaches status:'complete', or after `timeoutMs` regardless —
+ * mirrors the wait duplicateJob() already does before starting a job on a fresh tab. */
+function waitForTabComplete(tabId, timeoutMs = 8000) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      chrome.tabs.onUpdated.removeListener(onUpdate);
+      resolve();
+    };
+    const onUpdate = (id, info) => {
+      if (id === tabId && info.status === 'complete') finish();
+    };
+    chrome.tabs.onUpdated.addListener(onUpdate);
+    setTimeout(finish, timeoutMs);
+  });
+}
+
+/**
+ * Runs a macro's steps in order against `job`'s tab. `navigate`/`reload`/
+ * `openTab` need chrome.tabs itself, not a page injection — every other step
+ * type runs via one runMacroStepInPage() injection. Returns one {ok, error?}
+ * result per step, in order, for Test-run to report back to the popup.
+ */
+async function runMacroSteps(job, steps) {
+  const results = [];
+  for (const step of steps) {
+    try {
+      if (step.type === 'navigate') {
+        await chrome.tabs.update(job.tabId, { url: step.url });
+        if (step.waitForLoad) await waitForTabComplete(job.tabId);
+        results.push({ ok: true });
+      } else if (step.type === 'reload') {
+        await chrome.tabs.reload(job.tabId);
+        results.push({ ok: true });
+      } else if (step.type === 'openTab') {
+        const created = await chrome.tabs.create({ url: step.url, active: false });
+        if (step.waitForLoad) await waitForTabComplete(created.id);
+        results.push({ ok: true });
+      } else {
+        const [{ result } = {}] = await chrome.scripting.executeScript({
+          target: { tabId: job.tabId },
+          func: runMacroStepInPage,
+          args: [step],
+        });
+        results.push(result || { ok: false, error: 'no result' });
+      }
+    } catch (e) {
+      results.push({ ok: false, error: String((e && e.message) || e) });
+    }
+  }
+  return results;
+}
+
+/**
+ * Injected to record real interactions into an ordered step list, sent back
+ * one message at a time via `macroStepRecorded` — the popup accumulates them
+ * in memory. Modeled on watchDom()'s injection/self-exclusion/message-back
+ * shape, not on what it captures: that's a one-shot boolean signal, this is
+ * an ordered log.
+ *
+ * `window.__mcrRecording` is refreshed on every injection call, same as
+ * watchDom()'s `window.__mcrEngine` — this is what lets macroRecordStop()
+ * flip recording off with a second, tiny injection rather than re-running
+ * this whole function with a stop flag threaded through it.
+ */
+function recordSteps() {
+  window.__mcrRecording = true;
+  if (window.__mcrRecordingArmed) return;
+  window.__mcrRecordingArmed = true;
+
+  // Copied inline from picker.js's cssPath(), not called — a second injected
+  // function is serialized to a string and re-run standalone, same as
+  // locateMatchPoint() vs highlightMatch(). Keep the two in step by hand.
+  function cssPath(el) {
+    if (!el || el.nodeType !== 1) return '';
+    if (el.id && /^[A-Za-z][\w-]*$/.test(el.id)) return `#${el.id}`;
+    const parts = [];
+    let node = el;
+    while (node && node.nodeType === 1 && parts.length < 5) {
+      let part = node.tagName.toLowerCase();
+      if (node.id && /^[A-Za-z][\w-]*$/.test(node.id)) {
+        parts.unshift(`#${node.id}`);
+        break;
+      }
+      const classes = [...node.classList]
+        .filter((c) => /^[A-Za-z][\w-]*$/.test(c) && !/^(is|has)-/.test(c))
+        .slice(0, 2);
+      if (classes.length) part += '.' + classes.join('.');
+      const parent = node.parentElement;
+      if (parent) {
+        const siblings = [...parent.children].filter((s) => s.tagName === node.tagName);
+        if (siblings.length > 1) part += `:nth-of-type(${siblings.indexOf(node) + 1})`;
+      }
+      parts.unshift(part);
+      node = node.parentElement;
+      if (node === document.body) break;
+    }
+    return parts.join(' > ');
+  }
+
+  const send = (step) => {
+    if (!window.__mcrRecording) return;
+    try {
+      chrome.runtime.sendMessage({ type: 'macroStepRecorded', step });
+    } catch {
+      /* worker asleep; the step is simply missed, same tradeoff watchDom() makes */
+    }
+  };
+
+  document.addEventListener('click', (e) => {
+    if (!window.__mcrRecording || !(e.target instanceof Element)) return;
+    send({ type: 'click', selector: cssPath(e.target) });
+  }, true);
+
+  // One 'fill'/'select' step per field, committed on change/blur — not one
+  // per keystroke, which is what a raw 'input' listener would record.
+  document.addEventListener('change', (e) => {
+    if (!window.__mcrRecording || !(e.target instanceof Element)) return;
+    const el = e.target;
+    if (el.tagName === 'SELECT') {
+      send({ type: 'select', selector: cssPath(el), value: el.value });
+    } else if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+      send({ type: 'fill', selector: cssPath(el), value: el.value });
+    }
+  }, true);
+
+  // Only the non-text keys worth replaying — every other keystroke is
+  // already captured as the 'fill' step above once the field loses focus.
+  document.addEventListener('keydown', (e) => {
+    if (!window.__mcrRecording || !['Enter', 'Escape', 'Tab'].includes(e.key)) return;
+    send({ type: 'keypress', key: e.key, selector: e.target instanceof Element ? cssPath(e.target) : '' });
+  }, true);
+}
+
+/**
+ * Clamps a schedule object to a safe shape the same way normalise() clamps a
+ * job config — every write path (addRule, updateRule) goes through this
+ * rather than trusting the popup/settings form's own validation alone.
+ */
+function normaliseSchedule(sched) {
+  if (!sched) return null;
+  const days = Array.isArray(sched.days)
+    ? [...new Set(sched.days.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))]
+    : [];
+  const time = (v) => (/^\d{1,2}:\d{2}$/.test(String(v || '')) ? String(v) : '');
+  return {
+    enabled: !!sched.enabled,
+    days,
+    from: time(sched.from),
+    to: time(sched.to),
+    // Fires the job once, then flips its own `enabled` off — see sweepSchedules().
+    autoDisableOnFirst: !!sched.autoDisableOnFirst,
+  };
+}
+
 /** A schedule of {days:[0-6], from:'HH:MM', to:'HH:MM'}; no schedule = always. */
 function scheduleOpen(sched, now = new Date()) {
   if (!sched || !sched.enabled) return true;
@@ -3313,6 +3778,12 @@ async function sweepSchedules() {
     const rule = rules.find((r) => ruleMatches(r, tab.url) && r.schedule?.enabled);
     if (rule && scheduleOpen(rule.schedule) && !suppressedNow(tab.id)) {
       startJob(tab.id, { ...rule.cfg }, { auto: true }).catch(() => {});
+      // "Fires once, then turns itself off" — ride the rule's own persistence
+      // rather than tracking separate runtime state for it.
+      if (rule.schedule.autoDisableOnFirst) {
+        rule.schedule.enabled = false;
+        await setRules(rules);
+      }
     }
   }
 }
@@ -3337,7 +3808,10 @@ async function restore() {
       cfg: normalise(s.cfg),
       running: true,
       paused: !!s.paused,
-      auto: false,
+      // Carried through from the snapshot, not hardcoded false — a schedule-
+      // started job that survives a worker eviction still needs sweepSchedules()
+      // to stop it when its window closes. See CLAUDE.md's note on this.
+      auto: !!s.auto,
       reloads: s.reloads || 0,
       clicks: s.clicks || 0,
       matches: s.matches || 0,
@@ -3356,6 +3830,7 @@ async function restore() {
       url: s.url || '',
       docUrl: s.docUrl || s.url || '',
       fingerprint: undefined,
+      frameSnapshots: undefined,
       lastCondition: undefined,
       seen: new Set(),
       sweeps: new Set(),
@@ -3433,9 +3908,17 @@ chrome.runtime.onInstalled.addListener(() => boot().then(sweepAutoStart));
 chrome.alarms.create(SCHEDULE_ALARM, { periodInMinutes: 1 });
 boot().then(sweepAutoStart);
 
-chrome.commands.onCommand.addListener(async (command) => {
-  await boot();
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+/**
+ * Named for the same reason `handleDebuggerDetach` is: a real global OS
+ * keyboard shortcut can't be synthesised over CDP (there is no page or frame
+ * to dispatch a key event *to* — it has to reach Chrome's own chrome://
+ * shortcut dispatch, outside anything Input.dispatchKeyEvent can target), so
+ * a test calls this directly instead. Takes `tab` as a parameter rather than
+ * querying `{active:true, currentWindow:true}` itself so a test can pass the
+ * fixture tab in without needing to fight for OS-level window focus the way
+ * `chrome.action.openPopup()` already can't be tested for the same reason.
+ */
+async function handleCommand(command, tab) {
   if (command === 'silence-alerts') return killAlarm();
   if (!tab) return;
 
@@ -3454,6 +3937,12 @@ chrome.commands.onCommand.addListener(async (command) => {
     const job = jobs.get(tab.id);
     if (job) (job.paused ? resumeJob : pauseJob)(tab.id);
   }
+}
+
+chrome.commands.onCommand.addListener(async (command) => {
+  await boot();
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  await handleCommand(command, tab);
 });
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {
@@ -3490,7 +3979,13 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
 
   // A redirect or an in-page navigation can carry the job somewhere it was
   // never pointed at. "Follow" is the sane default; "original" sends it back.
-  if (info.url && job.cfg.urlMode === 'original' && job.startUrl
+  // Gating this on `info.url`, on top of the `tab.url` comparison already
+  // here, meant it never actually fired: `changeInfo.url` and
+  // `changeInfo.status: 'complete'` arrive in *separate* onUpdated events
+  // (see the NOTE a little further down, for the auto-start-preset bug this
+  // is the same mistake as), so `info.url` is essentially always undefined
+  // by the time a real redirect's 'complete' event reaches here.
+  if (job.cfg.urlMode === 'original' && job.startUrl
       && tab.url !== job.startUrl) {
     // Guard against a redirect that fires again on arrival: one attempt per
     // navigation, and never against the URL we are already trying to reach.
@@ -3646,6 +4141,51 @@ chrome.notifications.onClosed.addListener((id) => {
   hushAlert();
   notifTabs.delete(id);
 });
+
+/**
+ * The marketplace webpage (jashuvo.github.io/loop-extension/marketplace.html)
+ * talks to whichever copy of Loop is actually installed through this
+ * channel — the only origin `externally_connectable` allows to reach it.
+ * 'ping' lets the page tell whether Loop is installed at all before it draws
+ * an Install button; 'installScript' is the one thing this exists for.
+ * Named (not an inline arrow passed straight to addListener) so a test can
+ * call it directly the way `handleDebuggerDetach` already does — an actual
+ * cross-origin `chrome.runtime.sendMessage` from a real page can't be
+ * synthesised over CDP, so this is the only way the logic gets exercised at
+ * all. The payload is exactly as untrusted as any other page's DOM content:
+ * every field is coerced to the same shape and enum `normalise()` already
+ * enforces for a hand-typed script, and it always lands disabled — the page
+ * can add a script for you to review, never switch one on.
+ */
+function handleExternalMessage(msg, sender, sendResponse) {
+  (async () => {
+    await boot();
+    if (msg?.type === 'ping') {
+      sendResponse({ ok: true, version: chrome.runtime.getManifest().version });
+      return;
+    }
+    if (msg?.type === 'installScript' && msg.script && typeof msg.script === 'object') {
+      const s = msg.script;
+      const trigger = ['onUrlOpen', 'afterLoad', 'beforeRefresh', 'onFound', 'onLost', 'onChanged']
+        .includes(s.trigger) ? s.trigger : 'afterLoad';
+      const entry = {
+        name: String(s.name || 'Script').slice(0, 200),
+        pattern: String(s.pattern || '').slice(0, 500),
+        patternMode: s.patternMode === 'blacklist' ? 'blacklist' : 'whitelist',
+        trigger,
+        code: String(s.code || '').slice(0, 1000000),
+        enabled: false, // never trust the page to turn itself on
+      };
+      prefs.customScripts = [...(prefs.customScripts || []), entry];
+      await chrome.storage.local.set({ settings: prefs });
+      sendResponse({ ok: true });
+      return;
+    }
+    sendResponse({ ok: false, error: 'Unknown request' });
+  })();
+  return true; // keep the message channel open for the async sendResponse
+}
+chrome.runtime.onMessageExternal.addListener(handleExternalMessage);
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
@@ -3816,13 +4356,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           break;
 
         case 'testWebhook': {
-          const url = String(msg.url || '').trim();
-          if (!url) throw new Error(t('bgErrNoWebhookUrl', 'No webhook URL set'));
-          const r = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ event: 'test', at: new Date().toISOString() }),
+          // A bare `url` (no `hook`) still works — it's what a plain custom
+          // webhook needs, and keeps this message's older, simpler shape valid.
+          const hook = msg.hook || { url: msg.url, service: 'custom' };
+          if (!hook.url) throw new Error(t('bgErrNoWebhookUrl', 'No webhook URL set'));
+          // Routed through webhookRequest() so Test actually exercises the same
+          // per-service URL/body/headers a real match would send — a Telegram
+          // hook, for instance, needs its bot-token path appended, not the bare URL.
+          const { url: reqUrl, options } = webhookRequest(hook, {
+            keyword: 'test', type: 'test', url: 'https://example.com/', title: '', host: 'example.com',
+            at: new Date().toISOString(), event: 'test', mode: 'test', matched: [],
           });
+          const r = await fetch(reqUrl, options);
           sendResponse({ ok: true, data: { status: r.status } });
           break;
         }
@@ -3879,6 +4424,109 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             else await detach({ tabId, attached: true });
           }
           sendResponse({ ok: true });
+          break;
+        }
+
+        // Sent from the page by recordSteps() — see MACRO_REC_KEY's comment
+        // for why this appends to session storage rather than to anything
+        // the popup holds itself.
+        case 'macroStepRecorded': {
+          const tabId = sender.tab?.id;
+          // Chained, not awaited directly against a fresh read — see
+          // macroRecordQueue's comment. Each append waits for every earlier
+          // one's full read-modify-write before starting its own. `.catch`
+          // here, not just at the end: an unhandled rejection would leave
+          // the chain permanently rejected, silently dropping every step
+          // recorded after the first failure.
+          macroRecordQueue = macroRecordQueue.then(async () => {
+            const rec = (await chrome.storage.session.get(MACRO_REC_KEY))[MACRO_REC_KEY];
+            if (rec && rec.tabId === tabId) {
+              rec.recordedSteps.push(msg.step);
+              await chrome.storage.session.set({ [MACRO_REC_KEY]: rec });
+            }
+          }).catch(() => {});
+          await macroRecordQueue;
+          sendResponse({ ok: true });
+          break;
+        }
+
+        case 'macroRecordStart':
+          try {
+            // editingIndex/name/enabled/priorSteps are the editor's state at
+            // the moment recording started — carried through so a reopened
+            // popup can restore the *same* macro draft, not just the newly
+            // recorded steps as an unrelated new one. See MACRO_REC_KEY.
+            await chrome.storage.session.set({
+              [MACRO_REC_KEY]: {
+                tabId: msg.tabId,
+                editingIndex: Number.isInteger(msg.editingIndex) ? msg.editingIndex : -1,
+                name: String(msg.name || ''),
+                enabled: !!msg.enabled,
+                priorSteps: Array.isArray(msg.priorSteps) ? msg.priorSteps : [],
+                recordedSteps: [],
+              },
+            });
+            await chrome.scripting.executeScript({
+              target: { tabId: msg.tabId },
+              func: recordSteps,
+            });
+            sendResponse({ ok: true });
+          } catch (e) {
+            await chrome.storage.session.remove(MACRO_REC_KEY);
+            sendResponse({ ok: false, error: String(e?.message || e) });
+          }
+          break;
+
+        case 'macroRecordStop': {
+          // Wait for any macroStepRecorded append already queued (the very
+          // last click/keystroke before Stop) to finish before reading —
+          // otherwise Stop can race that append and read the record one
+          // step short.
+          await macroRecordQueue;
+          const rec = (await chrome.storage.session.get(MACRO_REC_KEY))[MACRO_REC_KEY];
+          try {
+            await chrome.scripting.executeScript({
+              target: { tabId: msg.tabId },
+              func: () => { window.__mcrRecording = false; },
+            });
+          } catch { /* tab may already be gone — the steps recorded so far still matter */ }
+          await chrome.storage.session.remove(MACRO_REC_KEY);
+          const match = rec?.tabId === msg.tabId;
+          sendResponse({
+            ok: true,
+            data: {
+              editingIndex: match ? rec.editingIndex : -1,
+              name: match ? rec.name : '',
+              enabled: match ? rec.enabled : false,
+              steps: match ? [...rec.priorSteps, ...rec.recordedSteps] : [],
+            },
+          });
+          break;
+        }
+
+        // Lets the popup, which just reopened after the auto-close a page
+        // click causes, tell whether this tab is still mid-recording and
+        // restore the full draft, not just the newly captured steps.
+        case 'macroRecordingStatus': {
+          const rec = (await chrome.storage.session.get(MACRO_REC_KEY))[MACRO_REC_KEY];
+          const recording = !!rec && rec.tabId === msg.tabId;
+          sendResponse({
+            ok: true,
+            data: recording ? {
+              recording: true,
+              editingIndex: rec.editingIndex,
+              name: rec.name,
+              enabled: rec.enabled,
+              steps: [...rec.priorSteps, ...rec.recordedSteps],
+            } : { recording: false },
+          });
+          break;
+        }
+
+        case 'macroTest': {
+          const steps = Array.isArray(msg.steps) ? msg.steps.map(normaliseMacroStep) : [];
+          const results = await runMacroSteps({ tabId: msg.tabId }, steps);
+          sendResponse({ ok: true, data: results });
           break;
         }
 
@@ -4083,7 +4731,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             id: `r${Date.now()}`,
             pattern: String(msg.pattern || '').trim(),
             enabled: true,
-            schedule: msg.schedule || null,
+            schedule: normaliseSchedule(msg.schedule),
             cfg: normalise(msg.cfg),
           });
           await setRules(rules);
@@ -4094,7 +4742,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         case 'updateRule': {
           const rules = await getRules();
           const r = rules.find((x) => x.id === msg.id);
-          if (r) Object.assign(r, msg.patch || {});
+          if (r) {
+            const patch = { ...(msg.patch || {}) };
+            if ('schedule' in patch) patch.schedule = normaliseSchedule(patch.schedule);
+            if ('cfg' in patch) patch.cfg = normalise(patch.cfg);
+            Object.assign(r, patch);
+          }
           await setRules(rules);
           sendResponse({ ok: true, data: rules });
           break;

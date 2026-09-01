@@ -507,8 +507,15 @@ button.mitem:hover {
 }
 
 /* Covers the whole popup regardless of scroll position — fixed, not part of
-   #scroll's flow, since the compose box has to sit above every panel. */
-.reportoverlay {
+   #scroll's flow, since a dialog has to sit above every panel. Generic
+   component: any feature that needs a modal (the bug/feature report
+   compose box, Click automation, Cookie automation) reuses this one shape
+   rather than growing its own overlay. Being outside #scroll's box model
+   is also why .dialogbody below is allowed its own scroller — it can never
+   contribute to body.scrollHeight or trigger the window-beside-panel
+   double-scrollbar the 600px cap exists to avoid; that rule is about
+   #scroll's own nested scrollers, not this one. */
+.dialogoverlay {
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.55);
@@ -520,18 +527,29 @@ button.mitem:hover {
   box-sizing: border-box;
 }
 
-.reportcard {
+.dialogcard {
   width: 100%;
-  max-width: 380px;
+  max-width: 460px;
   background: var(--elev);
   border-radius: 16px;
   padding: 14px;
   box-shadow: 0 12px 32px var(--shadow), 0 0 0 1px var(--sheen);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
 }
 
-.reporttitle {
+.dialogtitle {
   font: 700 13px/1.2 'Manrope', sans-serif;
   margin-bottom: 8px;
+}
+
+.dialogbody {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 10px 0;
 }
 
 .reporttext {
@@ -547,7 +565,7 @@ button.mitem:hover {
   box-sizing: border-box;
 }
 
-.reportfoot {
+.dialogfoot {
   display: flex;
   align-items: center;
   gap: 8px;

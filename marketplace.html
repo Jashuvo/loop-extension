@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Script Marketplace — Loop (Auto Refresh, Click &amp; Page Monitor)</title>
+<meta name="description" content="A small catalog of ready-made scripts for Loop's Custom scripts feature. Install with one click if you have Loop, or copy the code by hand." />
+<style>
+  :root {
+    --bg: #ede8db;
+    --card: #faf7ee;
+    --elev: #ffffff;
+    --recessed: #e0dac8;
+    --rule: rgba(52, 48, 31, 0.16);
+    --accent: #a54524;
+    --accent-ink: #fff1e8;
+    --text: #34301f;
+    --text2: rgba(52, 48, 31, 0.7);
+    --muted: #68624f;
+    --good: #3f7a4a;
+    --good-wash: rgba(63, 122, 74, 0.12);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e1e1e;
+      --card: #2a2a1c;
+      --elev: #32321e;
+      --recessed: #181811;
+      --rule: rgba(250, 230, 210, 0.2);
+      --accent: #fa966e;
+      --accent-ink: #201008;
+      --text: #fae6d2;
+      --text2: rgba(250, 230, 210, 0.7);
+      --muted: #969682;
+      --good: #7dc98a;
+      --good-wash: rgba(125, 201, 138, 0.14);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0 20px 96px;
+    background: var(--bg);
+    color: var(--text);
+    font: 400 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 920px; margin: 0 auto; }
+  a { color: var(--accent); }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 28px 0 20px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 17px; }
+  .brand .mark {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: var(--accent); color: var(--accent-ink);
+    display: grid; place-items: center; font-size: 15px; font-weight: 800;
+  }
+  header nav { display: flex; gap: 18px; font-size: 14px; }
+  header nav a { color: var(--text2); text-decoration: none; }
+  header nav a:hover { color: var(--accent); }
+
+  .hero { padding: 44px 0 8px; }
+  .hero h1 { font-size: 34px; line-height: 1.15; margin: 0 0 10px; letter-spacing: -0.02em; }
+  .hero p { margin: 0 0 20px; color: var(--muted); max-width: 62ch; font-size: 16.5px; }
+
+  .status-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 32px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 8px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 700;
+  }
+  .pill.good { background: var(--good-wash); color: var(--good); }
+  .pill.warn { background: var(--recessed); color: var(--muted); }
+  .pill svg { width: 15px; height: 15px; }
+  .cta {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--accent); color: var(--accent-ink);
+    padding: 10px 18px; border-radius: 12px; font-weight: 700; font-size: 14px;
+    text-decoration: none;
+  }
+  .cta:hover { filter: brightness(1.06); }
+  .warning-note {
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 18px;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card h3 { margin: 0; font-size: 16.5px; letter-spacing: -0.01em; }
+  .card .desc { margin: 0; color: var(--text2); font-size: 14px; line-height: 1.5; flex: 1; }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; }
+  .badge {
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+    padding: 4px 8px; border-radius: 6px;
+    background: var(--elev); color: var(--muted);
+    border: 1px solid var(--rule);
+  }
+  details.code-preview { margin: 0; }
+  details.code-preview summary {
+    cursor: pointer; font-size: 13px; color: var(--accent); font-weight: 600;
+    list-style: none;
+  }
+  details.code-preview summary::-webkit-details-marker { display: none; }
+  details.code-preview summary::before { content: "▸ "; }
+  details.code-preview[open] summary::before { content: "▾ "; }
+  pre {
+    background: var(--recessed);
+    color: var(--text);
+    padding: 12px;
+    border-radius: 10px;
+    overflow-x: auto;
+    font: 400 12.5px/1.5 ui-monospace, Menlo, monospace;
+    margin: 8px 0 0;
+    max-height: 220px;
+  }
+  .card-actions { display: flex; gap: 8px; margin-top: 4px; }
+  button {
+    font: inherit;
+    cursor: pointer;
+    border: 0;
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-size: 13.5px;
+    font-weight: 700;
+  }
+  .btn-install { background: var(--accent); color: var(--accent-ink); flex: 1; }
+  .btn-install:hover:not(:disabled) { filter: brightness(1.06); }
+  .btn-install:disabled { opacity: 0.55; cursor: default; }
+  .btn-copy { background: var(--elev); color: var(--text); border: 1px solid var(--rule); }
+  .btn-copy:hover { background: var(--recessed); }
+
+  .empty, .error {
+    padding: 32px; text-align: center; color: var(--muted);
+    background: var(--card); border-radius: 16px;
+  }
+
+  footer {
+    margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--rule);
+    color: var(--muted); font-size: 14px;
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand">
+      <span class="mark">L</span>
+      Loop
+    </div>
+    <nav>
+      <a href="https://github.com/Jashuvo/loop-extension">GitHub</a>
+      <a href="privacy.html">Privacy</a>
+      <a href="https://chromewebstore.google.com/detail/auto-refresh-click-page-m/ainlihomgljcihhkphdidkmnimmlgcfd">Get Loop</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <h1>Script Marketplace</h1>
+    <p>A small catalog of ready-made scripts for Loop's Custom scripts feature.
+      Install one with a click if Loop is already in your browser, or copy the
+      code by hand and paste it into Settings → Custom scripts yourself.</p>
+
+    <div class="status-row" id="statusRow">
+      <span class="pill warn" id="statusPill">Checking for Loop…</span>
+    </div>
+  </div>
+
+  <div class="grid" id="grid">
+    <div class="empty">Loading the catalog…</div>
+  </div>
+
+  <p class="warning-note">Every script here runs with full access to the page
+    it matches. Read the code before installing anything — Loop always adds a
+    new script <strong>disabled</strong>, whether it came from here or you
+    wrote it yourself, so nothing runs until you turn it on.</p>
+
+  <footer>
+    Loop is open source. This catalog is
+    <a href="marketplace.json">a plain JSON file</a> in the same repository —
+    <a href="https://github.com/Jashuvo/loop-extension">github.com/Jashuvo/loop-extension</a>.
+  </footer>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  // The extension's ID differs by how it was installed: the Chrome Web Store
+  // issues its own ID on publish, distinct from the fixed dev-signing key a
+  // side-loaded copy carries. Try the real one first since that's what an
+  // actual user has; the dev ID only matters for testing this page itself.
+  const CANDIDATE_IDS = [
+    'ainlihomgljcihhkphdidkmnimmlgcfd', // Chrome Web Store
+    'ocdgenlcgjdclhjngnbiifnfehcdcakd', // side-loaded / dev key
+  ];
+
+  const TRIGGER_LABEL = {
+    onUrlOpen: 'When URL opens',
+    afterLoad: 'On each refresh',
+    beforeRefresh: 'Before each refresh',
+    onFound: 'Target found',
+    onLost: 'Target lost',
+    onChanged: 'Any change',
+  };
+
+  const statusPill = document.getElementById('statusPill');
+  const statusRow = document.getElementById('statusRow');
+  const grid = document.getElementById('grid');
+
+  function sendToExtension(id, msg) {
+    return new Promise((resolve) => {
+      if (!(window.chrome && chrome.runtime && chrome.runtime.sendMessage)) {
+        resolve(null);
+        return;
+      }
+      try {
+        chrome.runtime.sendMessage(id, msg, (res) => {
+          // An uninstalled/mismatched ID surfaces as chrome.runtime.lastError,
+          // never a thrown exception — read it once so it doesn't become an
+          // "Unchecked runtime.lastError" console warning for every miss.
+          void chrome.runtime.lastError;
+          resolve(res || null);
+        });
+      } catch (e) {
+        resolve(null);
+      }
+    });
+  }
+
+  async function findInstalledLoop() {
+    for (const id of CANDIDATE_IDS) {
+      const res = await sendToExtension(id, { type: 'ping' });
+      if (res && res.ok) return id;
+    }
+    return null;
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[c]));
+  }
+
+  function renderCard(entry, extensionId) {
+    const card = document.createElement('div');
+    card.className = 'card';
+
+    const h3 = document.createElement('h3');
+    h3.textContent = entry.name || 'Script';
+    card.appendChild(h3);
+
+    const badges = document.createElement('div');
+    badges.className = 'badges';
+    const triggerBadge = document.createElement('span');
+    triggerBadge.className = 'badge';
+    triggerBadge.textContent = TRIGGER_LABEL[entry.trigger] || 'On each refresh';
+    badges.appendChild(triggerBadge);
+    if (entry.suggestedPattern) {
+      const patBadge = document.createElement('span');
+      patBadge.className = 'badge';
+      patBadge.textContent = entry.suggestedPattern;
+      badges.appendChild(patBadge);
+    }
+    card.appendChild(badges);
+
+    const desc = document.createElement('p');
+    desc.className = 'desc';
+    desc.textContent = entry.description || '';
+    card.appendChild(desc);
+
+    const details = document.createElement('details');
+    details.className = 'code-preview';
+    const summary = document.createElement('summary');
+    summary.textContent = 'View code';
+    const pre = document.createElement('pre');
+    pre.innerHTML = `<code>${escapeHtml(entry.code || '')}</code>`;
+    details.append(summary, pre);
+    card.appendChild(details);
+
+    const actions = document.createElement('div');
+    actions.className = 'card-actions';
+
+    const installBtn = document.createElement('button');
+    installBtn.className = 'btn-install';
+    installBtn.textContent = extensionId ? 'Install to Loop' : 'Install (needs Loop)';
+    installBtn.disabled = !extensionId;
+    installBtn.addEventListener('click', async () => {
+      installBtn.disabled = true;
+      installBtn.textContent = 'Installing…';
+      const res = await sendToExtension(extensionId, {
+        type: 'installScript',
+        script: {
+          name: entry.name, description: entry.description, trigger: entry.trigger,
+          pattern: entry.suggestedPattern || '', code: entry.code,
+        },
+      });
+      if (res && res.ok) {
+        installBtn.textContent = 'Installed — enable it in Loop';
+      } else {
+        installBtn.textContent = 'Could not install — try again';
+        installBtn.disabled = false;
+      }
+    });
+    actions.appendChild(installBtn);
+
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'btn-copy';
+    copyBtn.textContent = 'Copy code';
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(entry.code || '');
+        copyBtn.textContent = 'Copied!';
+      } catch (e) {
+        copyBtn.textContent = 'Select the code above';
+      }
+      setTimeout(() => { copyBtn.textContent = 'Copy code'; }, 1800);
+    });
+    actions.appendChild(copyBtn);
+
+    card.appendChild(actions);
+    return card;
+  }
+
+  async function init() {
+    const extensionId = await findInstalledLoop();
+    statusRow.innerHTML = '';
+    const pill = document.createElement('span');
+    if (extensionId) {
+      pill.className = 'pill good';
+      pill.textContent = '✓ Loop detected — one-click install is on';
+    } else {
+      pill.className = 'pill warn';
+      pill.textContent = 'Loop not detected in this browser';
+      const cta = document.createElement('a');
+      cta.className = 'cta';
+      cta.href = 'https://chromewebstore.google.com/detail/auto-refresh-click-page-m/ainlihomgljcihhkphdidkmnimmlgcfd';
+      cta.textContent = 'Get Loop for Chrome';
+      statusRow.appendChild(cta);
+    }
+    statusRow.prepend(pill);
+
+    let entries;
+    try {
+      const res = await fetch('marketplace.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      entries = await res.json();
+      if (!Array.isArray(entries)) throw new Error('unexpected shape');
+    } catch (e) {
+      grid.innerHTML = '';
+      const err = document.createElement('div');
+      err.className = 'error';
+      err.textContent = 'Could not load the catalog — try reloading this page.';
+      grid.appendChild(err);
+      return;
+    }
+
+    grid.innerHTML = '';
+    if (!entries.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = 'Nothing in the catalog right now — check back later.';
+      grid.appendChild(empty);
+      return;
+    }
+    entries.forEach((entry) => grid.appendChild(renderCard(entry, extensionId)));
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

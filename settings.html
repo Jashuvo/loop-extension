@@ -194,8 +194,58 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4l12 8-12 8z"/></svg>
             <div>
               <div class="et1" data-i18n="settingsNoUrlRules">No URL rules</div>
-              <div class="et2" data-i18n="settingsNoUrlRulesNote">Rules arrive with an imported settings file. For
-                everything else, a pattern in Auto start URLs above is enough.</div>
+              <div class="et2" data-i18n="settingsNoUrlRulesNote">Add one below, or import a settings file that
+                already carries some.</div>
+            </div>
+          </div>
+
+          <div class="card hookform" id="ruleFormCard">
+            <div class="hookfields">
+              <label class="fld grow">
+                <span class="lbl" data-i18n="settingsUrlPattern">URL pattern</span>
+                <input type="text" id="rulePattern" class="wide mono" placeholder="example.com/queue*" data-i18n-placeholder="settingsAutoStartUrlsPlaceholder" />
+              </label>
+            </div>
+            <div class="row">
+              <label class="sw sm"><input type="checkbox" id="ruleScheduleEnabled" /><span></span></label>
+              <span class="lbl2" data-i18n="settingsRuleLimitSchedule">Limit to a schedule</span>
+            </div>
+            <div class="hidden" id="ruleScheduleFields">
+              <label class="fld">
+                <span class="lbl" data-i18n="settingsRuleDays">Days (none = every day)</span>
+                <div class="row wrap" id="ruleDayPicker">
+                  <button type="button" class="daybtn" data-day="0" data-i18n="settingsDaySun">Sun</button>
+                  <button type="button" class="daybtn" data-day="1" data-i18n="settingsDayMon">Mon</button>
+                  <button type="button" class="daybtn" data-day="2" data-i18n="settingsDayTue">Tue</button>
+                  <button type="button" class="daybtn" data-day="3" data-i18n="settingsDayWed">Wed</button>
+                  <button type="button" class="daybtn" data-day="4" data-i18n="settingsDayThu">Thu</button>
+                  <button type="button" class="daybtn" data-day="5" data-i18n="settingsDayFri">Fri</button>
+                  <button type="button" class="daybtn" data-day="6" data-i18n="settingsDaySat">Sat</button>
+                </div>
+              </label>
+              <div class="hookfields">
+                <label class="fld">
+                  <span class="lbl" data-i18n="settingsRuleFrom">From</span>
+                  <input type="time" id="ruleFrom" />
+                </label>
+                <label class="fld">
+                  <span class="lbl" data-i18n="settingsRuleTo">To</span>
+                  <input type="time" id="ruleTo" />
+                </label>
+              </div>
+              <div class="row">
+                <label class="sw sm"><input type="checkbox" id="ruleAutoDisableOnFirst" /><span></span></label>
+                <span class="lbl2" data-i18n="settingsRuleAutoDisable">Run once, then turn this rule off</span>
+              </div>
+            </div>
+            <div class="row wrap">
+              <button type="button" id="ruleAdd" class="ghost accentb">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                <span id="ruleAddLabel" data-i18n="settingsAddRule">Add rule</span>
+              </button>
+              <button type="button" id="ruleCancel" class="ghost hidden" data-i18n="commonCancel">Cancel</button>
+              <span id="ruleNote" class="note"></span>
             </div>
           </div>
 
@@ -500,6 +550,31 @@
                 <span class="lbl" data-i18n="settingsEndpointUrl">Endpoint URL</span>
                 <input type="text" id="hookUrl" class="mono" placeholder="https://…" />
               </label>
+              <label class="fld">
+                <span class="lbl" data-i18n="settingsHookService">Service</span>
+                <select id="hookService">
+                  <option value="custom" data-i18n="settingsHookServiceCustom">Custom / generic</option>
+                  <option value="discord">Discord</option>
+                  <option value="slack">Slack</option>
+                  <option value="telegram">Telegram</option>
+                  <option value="mattermost">Mattermost</option>
+                  <option value="ntfy">ntfy</option>
+                </select>
+              </label>
+            </div>
+            <div class="row wrap" id="hookServiceFields">
+              <label class="fld hidden" id="hookAccessTokenRow">
+                <span class="lbl" id="hookAccessTokenLbl" data-i18n="settingsHookBotToken">Bot token</span>
+                <input type="text" id="hookAccessToken" class="mono" placeholder="123456:ABC-DEF…" />
+              </label>
+              <label class="fld hidden" id="hookChatIdRow">
+                <span class="lbl" data-i18n="settingsHookChatId">Chat ID</span>
+                <input type="text" id="hookChatId" class="mono" placeholder="-1001234567890" />
+              </label>
+              <label class="fld hidden" id="hookTopicRow">
+                <span class="lbl" data-i18n="settingsHookTopic">Topic</span>
+                <input type="text" id="hookTopic" class="mono" placeholder="my-alerts" />
+              </label>
             </div>
             <div class="row wrap">
               <button type="button" id="hookAdd" class="ghost accentb">
@@ -638,20 +713,20 @@
               <span class="lbl" data-i18n="settingsScriptMarketplaceTitle">Community scripts</span>
             </div>
             <p class="note" data-i18n-html="settingsScriptMarketplaceNote">
-              A small catalog of ready-made scripts, hosted on GitHub. Nothing is fetched until you click Browse.
+              A small catalog of ready-made scripts, on its own page — nothing about you is sent, and you don't
+              need Loop installed at all to browse it.
             </p>
             <div class="row wrap">
               <button type="button" id="browseMarketplace" class="ghost accentb">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                  <path d="M15 3h6v6"/><path d="M10 14 21 3"/>
                 </svg>
                 <span data-i18n="settingsBrowseMarketplace">Browse marketplace</span>
               </button>
-              <span id="marketplaceNote" class="note"></span>
             </div>
           </div>
-          <div id="marketplaceList" class="hooks"></div>
         </section>
 
         <!-- --------------------------------------------------- appearance -->
@@ -823,11 +898,13 @@
       </div>
     </div>
 
-    <div id="reportOverlay" class="reportoverlay hidden">
-      <div class="reportcard">
-        <div class="reporttitle" id="reportTitle" data-i18n="popupReportBugTitle">Report a bug</div>
-        <textarea id="reportBody" class="reporttext" rows="6"></textarea>
-        <div class="reportfoot">
+    <div id="reportOverlay" class="dialogoverlay hidden">
+      <div class="dialogcard">
+        <div class="dialogtitle" id="reportTitle" data-i18n="popupReportBugTitle">Report a bug</div>
+        <div class="dialogbody">
+          <textarea id="reportBody" class="reporttext" rows="6"></textarea>
+        </div>
+        <div class="dialogfoot">
           <span class="reportstatus" id="reportStatus"></span>
           <button type="button" id="reportCancel" class="ghost" data-i18n="commonCancel">Cancel</button>
           <button type="button" id="reportSend" class="ghost accentbtn" data-i18n="commonSend">Send</button>

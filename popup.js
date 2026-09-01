@@ -21,8 +21,10 @@ const CAN_SOUND = typeof chrome !== 'undefined' && !!chrome.offscreen;
 
 function gateUnavailableFeatures() {
   if (!CAN_CLICK) {
-    $('clickGrpTrigger').classList.add('hidden');
-    $('clickGrp').classList.add('hidden');
+    // Only the click half is unavailable here — Cookie automation shares
+    // this accordion (matching ARP's own grouping) but needs the `cookies`
+    // permission, not `chrome.debugger`, so it stays reachable on Firefox.
+    $('clickSection').classList.add('hidden');
     $('clickUnavailableNote').classList.remove('hidden');
   }
   if (!CAN_SOUND) {
@@ -55,7 +57,7 @@ const SEG_KEYS = [
   'intervalMode', 'stopMode', 'clickMode', 'clickTrigger',
   'monitorMode', 'matchType', 'matchSource', 'onDetect', 'timerPosition',
   'soundLength', 'urlMode', 'interactionAction', 'clickMatchTarget', 'matchLogic', 'reloadMode',
-  'startMode',
+  'startMode', 'instantDetectionEngine',
 ];
 
 // Looked up through t() rather than read directly, so a translation can
@@ -105,6 +107,13 @@ const RELOAD_MODE_NOTE = {
     "Fetches the page and swaps fresh content in without a real navigation — keeps your scroll position and any debugger-based clicking attached, but a chart or view a page's own script draws will not redraw."],
 };
 
+const ENGINE_NOTE = {
+  advanced: ['popupEngineNoteAdvanced',
+    "Ignores changes caused by your own click, keypress or scroll, so it won't false-alarm on things you did yourself."],
+  basic: ['popupEngineNoteBasic',
+    'Reacts to every page change immediately, including ones your own clicks or typing cause — faster, but noisier.'],
+};
+
 /** Resolves one of the lookup tables above through t(), defaulting to ''. */
 const note = (table, key) => (table[key] ? t(table[key][0], table[key][1]) : '');
 
@@ -121,6 +130,7 @@ let seg = {};
 let keywords = [];
 let clickTargets = [];
 let cookieRules = [];
+let macros = [];
 let lastTone = 'chime';
 
 const send = (msg) => chrome.runtime.sendMessage({ tabId, ...msg });
@@ -137,6 +147,7 @@ const UNIT_WORDS = {
   click: ['unitClick', 'click', 'unitClicks', 'clicks'],
   match: ['unitMatch', 'match', 'unitMatches', 'matches'],
   endpoint: ['unitEndpoint', 'endpoint', 'unitEndpoints', 'endpoints'],
+  step: ['unitStep', 'step', 'unitSteps', 'steps'],
 };
 function plural(n, unit) {
   const [sKey, sFallback, pKey, pFallback] = UNIT_WORDS[unit];
@@ -180,6 +191,7 @@ function readForm() {
   cfg.voiceRate = Number($('voiceRate').value) || 1;
   cfg.clickTargets = [...clickTargets];
   cfg.cookieRules = [...cookieRules];
+  cfg.macros = [...macros];
   return cfg;
 }
 
@@ -199,9 +211,11 @@ function writeForm(cfg) {
   keywords = [...(cfg.keywords || [])];
   clickTargets = [...(cfg.clickTargets || [])];
   cookieRules = [...(cfg.cookieRules || [])];
+  macros = [...(cfg.macros || [])];
   renderKeywords();
   renderClickTargets();
   renderCookieRules();
+  renderMacros();
   sync();
 }
 
@@ -347,6 +361,280 @@ $('crCancel').addEventListener('click', () => {
   $('crNote').textContent = '';
 });
 
+// ------------------------------------------------------------------ macros
+
+/** -1 = adding a new macro; >=0 = the index of the one being edited in place. */
+let editingMacro = -1;
+let macroDraftSteps = [];
+let macroRecording = false;
+
+const MACRO_STEP_FIELDS = {
+  click: ['selector'], hover: ['selector'], fill: ['selector', 'value'],
+  select: ['selector', 'value'], keypress: ['selector', 'key'], waitFor: ['selector', 'timeout'],
+  scroll: ['selector', 'to'], wait: ['ms'], navigate: ['url', 'waitForLoad'],
+  openTab: ['url', 'waitForLoad'], reload: [],
+};
+
+function macroStepLabel(s) {
+  switch (s.type) {
+    case 'click': return t('popupMsSummaryClick', 'Click {sel}', { sel: s.selector });
+    case 'hover': return t('popupMsSummaryHover', 'Hover {sel}', { sel: s.selector });
+    case 'fill': return t('popupMsSummaryFill', 'Fill {sel} = "{val}"', { sel: s.selector, val: s.value });
+    case 'select': return t('popupMsSummarySelect', 'Choose "{val}" in {sel}', { sel: s.selector, val: s.value });
+    case 'keypress': return s.selector
+      ? t('popupMsSummaryKeypressIn', 'Press {key} in {sel}', { key: s.key, sel: s.selector })
+      : t('popupMsSummaryKeypress', 'Press {key}', { key: s.key });
+    case 'scroll': return s.to
+      ? t('popupMsSummaryScrollTo', 'Scroll to {to}', { to: s.to })
+      : t('popupMsSummaryScrollSel', 'Scroll to {sel}', { sel: s.selector });
+    case 'wait': return t('popupMsSummaryWait', 'Wait {ms}ms', { ms: s.ms });
+    case 'waitFor': return t('popupMsSummaryWaitFor', 'Wait for {sel}', { sel: s.selector });
+    case 'navigate': return t('popupMsSummaryNavigate', 'Go to {url}', { url: s.url });
+    case 'reload': return t('popupMsSummaryReload', 'Reload the page');
+    case 'openTab': return t('popupMsSummaryOpenTab', 'Open {url} in a new tab', { url: s.url });
+    default: return s.type;
+  }
+}
+
+function renderMacroSteps() {
+  const box = $('macroStepList');
+  box.textContent = '';
+  macroDraftSteps.forEach((s, i) => {
+    const d = row(macroStepLabel(s), '', true);
+    if (i > 0) d.appendChild(mini('↑', t('popupMoveUp', 'Move up'), '', () => {
+      [macroDraftSteps[i - 1], macroDraftSteps[i]] = [macroDraftSteps[i], macroDraftSteps[i - 1]];
+      renderMacroSteps();
+    }));
+    if (i < macroDraftSteps.length - 1) d.appendChild(mini('↓', t('popupMoveDown', 'Move down'), '', () => {
+      [macroDraftSteps[i + 1], macroDraftSteps[i]] = [macroDraftSteps[i], macroDraftSteps[i + 1]];
+      renderMacroSteps();
+    }));
+    d.appendChild(mini('✕', t('commonRemove', 'Remove'), 'x', () => {
+      macroDraftSteps.splice(i, 1);
+      renderMacroSteps();
+    }));
+    box.appendChild(d);
+  });
+}
+
+function renderMacros() {
+  const box = $('macroList');
+  box.textContent = '';
+  macros.forEach((m, i) => {
+    const sub = plural(m.steps.length, 'step') + (m.enabled ? '' : ` · ${t('commonOff', 'off')}`);
+    const d = row(m.name || t('popupMacroDefault', 'Macro'), sub, false);
+    d.appendChild(mini('✎', t('commonEdit', 'Edit'), '', () => openMacroEditor(i)));
+    d.appendChild(mini('✕', t('commonRemove', 'Remove'), 'x', () => {
+      macros.splice(i, 1);
+      if (editingMacro === i) resetMacroEditor();
+      renderMacros();
+      persist();
+    }));
+    box.appendChild(d);
+  });
+}
+
+function updateMacroStepFields() {
+  const fields = MACRO_STEP_FIELDS[$('macroStepType').value] || [];
+  $('macroStepSelectorRow').classList.toggle('hidden', !fields.includes('selector'));
+  $('macroStepValueRow').classList.toggle('hidden', !fields.includes('value'));
+  $('macroStepKeyRow').classList.toggle('hidden', !fields.includes('key'));
+  $('macroStepToRow').classList.toggle('hidden', !fields.includes('to'));
+  $('macroStepMsRow').classList.toggle('hidden', !fields.includes('ms'));
+  $('macroStepTimeoutRow').classList.toggle('hidden', !fields.includes('timeout'));
+  $('macroStepUrlRow').classList.toggle('hidden', !fields.includes('url'));
+  $('macroStepWaitForLoadRow').classList.toggle('hidden', !fields.includes('waitForLoad'));
+}
+$('macroStepType').addEventListener('change', updateMacroStepFields);
+
+function resetMacroRecordButtons() {
+  $('macroRecord').classList.remove('hidden');
+  $('macroRecordStop').classList.add('hidden');
+  $('macroRecordNote').textContent = '';
+}
+
+function resetMacroEditor() {
+  editingMacro = -1;
+  macroDraftSteps = [];
+  macroRecording = false;
+  $('macroName').value = '';
+  $('macroEnabled').checked = false;
+  $('macroNote').textContent = '';
+  $('macroTestNote').textContent = '';
+  $('macroStepNote').textContent = '';
+  $('macroJson').classList.add('hidden');
+  $('macroJson').value = '';
+  $('macroJsonNote').textContent = '';
+  $('macroSave').textContent = t('popupSaveMacro', 'Save macro');
+  $('macroCancel').classList.add('hidden');
+  resetMacroRecordButtons();
+  renderMacroSteps();
+  updateMacroStepFields();
+}
+
+function openMacroEditor(i) {
+  const m = macros[i];
+  editingMacro = i;
+  macroDraftSteps = [...(m.steps || [])];
+  macroRecording = false;
+  $('macroName').value = m.name || '';
+  $('macroEnabled').checked = !!m.enabled;
+  $('macroNote').textContent = '';
+  $('macroTestNote').textContent = '';
+  $('macroStepNote').textContent = '';
+  $('macroJson').classList.add('hidden');
+  $('macroSave').textContent = t('commonSave', 'Save');
+  $('macroCancel').classList.remove('hidden');
+  resetMacroRecordButtons();
+  renderMacroSteps();
+  updateMacroStepFields();
+}
+
+$('macroCancel').addEventListener('click', resetMacroEditor);
+
+$('macroStepAdd').addEventListener('click', () => {
+  const type = $('macroStepType').value;
+  const fields = MACRO_STEP_FIELDS[type] || [];
+  const note = $('macroStepNote');
+  const step = { type };
+  if (fields.includes('selector')) {
+    step.selector = $('macroStepSelector').value.trim();
+    if (!step.selector && type !== 'keypress' && !(type === 'scroll' && $('macroStepTo').value)) {
+      note.textContent = t('popupMsNeedSelector', 'Enter a selector first');
+      return;
+    }
+  }
+  if (fields.includes('value')) step.value = $('macroStepValue').value;
+  if (fields.includes('key')) step.key = $('macroStepKey').value;
+  if (fields.includes('to')) step.to = $('macroStepTo').value;
+  if (fields.includes('ms')) step.ms = Number($('macroStepMs').value) || 500;
+  if (fields.includes('timeout')) step.timeoutMs = Number($('macroStepTimeout').value) || 5000;
+  if (fields.includes('url')) {
+    step.url = $('macroStepUrl').value.trim();
+    if (!/^https?:\/\//i.test(step.url)) {
+      note.textContent = t('popupMsNeedUrl', 'Enter a full http(s) URL');
+      return;
+    }
+  }
+  if (fields.includes('waitForLoad')) step.waitForLoad = $('macroStepWaitForLoad').checked;
+  macroDraftSteps.push(step);
+  note.textContent = '';
+  $('macroStepSelector').value = '';
+  $('macroStepValue').value = '';
+  $('macroStepUrl').value = '';
+  renderMacroSteps();
+});
+
+$('macroJsonToggle').addEventListener('click', () => {
+  const ta = $('macroJson');
+  if (ta.classList.contains('hidden')) {
+    ta.value = JSON.stringify(macroDraftSteps, null, 2);
+    ta.classList.remove('hidden');
+  } else {
+    ta.classList.add('hidden');
+  }
+});
+
+$('macroJson').addEventListener('blur', () => {
+  const ta = $('macroJson');
+  if (ta.classList.contains('hidden')) return;
+  try {
+    const parsed = JSON.parse(ta.value);
+    if (!Array.isArray(parsed)) throw new Error(t('popupMsJsonNotArray', 'must be an array of steps'));
+    macroDraftSteps = parsed;
+    $('macroJsonNote').textContent = '';
+    renderMacroSteps();
+  } catch (e) {
+    $('macroJsonNote').textContent = t('popupMsInvalidJson', 'Invalid JSON: {msg}', { msg: e.message });
+  }
+});
+
+$('macroTest').addEventListener('click', async () => {
+  const note = $('macroTestNote');
+  note.textContent = t('popupTesting', 'Testing…');
+  const res = await send({ type: 'macroTest', steps: macroDraftSteps });
+  if (!res?.ok) {
+    note.textContent = res?.error || t('popupMacroTestFailed', 'Test failed');
+    return;
+  }
+  const results = res.data || [];
+  const failed = results.filter((r) => !r.ok).length;
+  note.textContent = failed
+    ? t('popupMacroTestSomeFailed', '{failed} of {total} steps failed', { failed, total: results.length })
+    : t('popupMacroTestAllPassed', 'All {total} steps ran', { total: results.length });
+});
+
+// See MACRO_REC_KEY's comment in background.js: the popup cannot hold the
+// in-progress recording itself, since clicking the page to record anything
+// closes this very popup. Start/Stop only ever touch session storage through
+// background.js; macroRecordStop's response is this popup's one chance to
+// read the final list back while it's guaranteed to still be open.
+$('macroRecord').addEventListener('click', async () => {
+  const res = await send({
+    type: 'macroRecordStart',
+    editingIndex: editingMacro,
+    name: $('macroName').value.trim(),
+    enabled: $('macroEnabled').checked,
+    priorSteps: macroDraftSteps,
+  });
+  if (!res?.ok) {
+    $('macroRecordNote').textContent = res?.error || t('popupCouldNotStartRecording', 'Could not start recording');
+    return;
+  }
+  macroRecording = true;
+  $('macroRecord').classList.add('hidden');
+  $('macroRecordStop').classList.remove('hidden');
+  $('macroRecordNote').textContent = t('popupRecordingNow', 'Recording — interact with the page, then reopen this popup.');
+});
+
+$('macroRecordStop').addEventListener('click', async () => {
+  const res = await send({ type: 'macroRecordStop' });
+  macroRecording = false;
+  if (res?.data) macroDraftSteps = res.data.steps;
+  resetMacroRecordButtons();
+  $('macroRecordNote').textContent = t('popupRecordingStopped', 'Recording stopped.');
+  renderMacroSteps();
+});
+
+$('macroSave').addEventListener('click', () => {
+  const name = $('macroName').value.trim();
+  if (!name) {
+    $('macroNote').textContent = t('popupMacroNeedName', 'Enter a name first');
+    return;
+  }
+  const entry = { name, enabled: $('macroEnabled').checked, steps: macroDraftSteps };
+  if (editingMacro >= 0) macros[editingMacro] = { ...macros[editingMacro], ...entry };
+  else macros.push(entry);
+  resetMacroEditor();
+  renderMacros();
+  persist();
+  $('macroNote').textContent = t('settingsHookSaved', 'Saved.');
+});
+
+/**
+ * A recording started, the popup closed for the user to interact with the
+ * page (or was just closed by Chrome the moment they clicked it), and has
+ * now reopened — restore the in-progress state rather than silently losing
+ * it, which is what made this worth checking on every init() in the first
+ * place.
+ */
+async function restoreMacroRecording() {
+  const res = await send({ type: 'macroRecordingStatus' });
+  if (!res?.ok || !res.data?.recording) return;
+  const d = res.data;
+  editingMacro = d.editingIndex;
+  macroRecording = true;
+  macroDraftSteps = [...d.steps];
+  $('macroName').value = d.name || '';
+  $('macroEnabled').checked = !!d.enabled;
+  $('macroSave').textContent = editingMacro >= 0 ? t('commonSave', 'Save') : t('popupSaveMacro', 'Save macro');
+  $('macroCancel').classList.toggle('hidden', editingMacro < 0);
+  $('macroRecord').classList.add('hidden');
+  $('macroRecordStop').classList.remove('hidden');
+  $('macroRecordNote').textContent = t('popupRecordingNow', 'Recording — interact with the page, then reopen this popup.');
+  renderMacroSteps();
+}
+
 function sync() {
   for (const k of SEG_KEYS) {
     all(`[data-group="${k}"] .segb`).forEach((b) =>
@@ -386,6 +674,8 @@ function sync() {
     : t('popupUrlModeFollow', 'Keeps reloading wherever the page ends up');
   $('xhrSelectorRow').classList.toggle('hidden', seg.reloadMode !== 'xhr');
   $('reloadModeNote').textContent = note(RELOAD_MODE_NOTE, seg.reloadMode);
+  $('instantDetectionEngineRow').classList.toggle('hidden', !$('instantDetection').checked);
+  $('instantDetectionEngineNote').textContent = note(ENGINE_NOTE, seg.instantDetectionEngine);
   $('interactDelayRow').classList.toggle('hidden', seg.interactionAction !== 'restart');
   $('ignoreInputsRow').classList.toggle('hidden', seg.interactionAction === 'off');
   $('soundUrlRow').classList.toggle('hidden', $('alertTone').value !== 'url');
@@ -740,6 +1030,9 @@ all('.grp').forEach((a) =>
 const DRAFT_FIELD_IDS = new Set([
   'kwInput', 'ctSelector', 'ctTrigger', 'crName', 'crValue', 'crAction', 'crTiming',
   'profileNameInput',
+  'macroName', 'macroEnabled', 'macroStepType', 'macroStepSelector', 'macroStepValue',
+  'macroStepKey', 'macroStepTo', 'macroStepMs', 'macroStepTimeout', 'macroStepUrl',
+  'macroStepWaitForLoad',
 ]);
 all('input, select').forEach((el) =>
   el.addEventListener('change', () => {
@@ -837,6 +1130,37 @@ $('openOptions').addEventListener('click', () => chrome.runtime.openOptionsPage(
  * which does the fetch — see `reportIssue` there), so "did it send" is
  * something Loop can observe and tell the reporter, not a black box.
  */
+/**
+ * Generic dialog component — `#reportOverlay`'s show/hide/backdrop/Escape
+ * mechanics, generalized so a future modal doesn't have to grow its own
+ * copy. Any `.dialogoverlay` in the document is wired by this one block; a
+ * dialog only needs a `data-dialog-close` button inside it (or its own call
+ * to `closeDialog`) to be dismissible.
+ */
+function openDialog(id) {
+  // The header menu's own click handler stops propagation (so a click
+  // inside it doesn't also count as "clicked outside, close the menu") —
+  // which means a button *inside* the menu that opens a dialog, like
+  // Report bug/Feature, never triggers the document-level auto-close
+  // either. Without this, the dialog opens right on top of a menu that's
+  // still fully rendered underneath it.
+  showMenu(false);
+  $(id).classList.remove('hidden');
+}
+function closeDialog(id) { $(id).classList.add('hidden'); }
+
+all('.dialogoverlay').forEach((ov) => {
+  // Clicking the dimmed backdrop closes it; clicking the card itself must not.
+  ov.addEventListener('click', (e) => { if (e.target === ov) closeDialog(ov.id); });
+  ov.querySelectorAll('[data-dialog-close]').forEach((b) =>
+    b.addEventListener('click', () => closeDialog(ov.id)));
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  const open = all('.dialogoverlay').find((ov) => !ov.classList.contains('hidden'));
+  if (open) closeDialog(open.id);
+});
+
 let reportKind = null;
 
 function openReport(kind, prompt) {
@@ -848,7 +1172,7 @@ function openReport(kind, prompt) {
   $('reportStatus').className = 'reportstatus';
   $('reportSend').disabled = false;
   $('reportSend').textContent = t('commonSend', 'Send');
-  $('reportOverlay').classList.remove('hidden');
+  openDialog('reportOverlay');
   $('reportBody').focus();
   $('reportBody').setSelectionRange(prompt.length, prompt.length);
 }
@@ -857,17 +1181,6 @@ $('reportBug').addEventListener('click', () => openReport('bug',
   t('popupReportBugPrompt', 'What happened:\n\n\nWhat you expected instead:\n\n')));
 $('requestFeature').addEventListener('click', () => openReport('feature',
   t('popupRequestFeaturePrompt', 'What should Loop do:\n\n')));
-
-$('reportCancel').addEventListener('click', () => $('reportOverlay').classList.add('hidden'));
-// Clicking the dimmed backdrop is the same as Cancel; clicking the card itself must not be.
-$('reportOverlay').addEventListener('click', (e) => {
-  if (e.target === $('reportOverlay')) $('reportOverlay').classList.add('hidden');
-});
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !$('reportOverlay').classList.contains('hidden')) {
-    $('reportOverlay').classList.add('hidden');
-  }
-});
 
 $('reportSend').addEventListener('click', async () => {
   const body = $('reportBody').value.trim();
@@ -884,7 +1197,7 @@ $('reportSend').addEventListener('click', async () => {
   if (res?.ok) {
     $('reportStatus').textContent = t('popupSentThankYou', 'Sent — thank you!');
     $('reportStatus').className = 'reportstatus good';
-    setTimeout(() => $('reportOverlay').classList.add('hidden'), 1100);
+    setTimeout(() => closeDialog('reportOverlay'), 1100);
   } else {
     $('reportStatus').textContent = res?.error || t('popupCouldNotSend', 'Could not send — try again.');
     $('reportStatus').className = 'reportstatus err';
@@ -1221,6 +1534,18 @@ async function paintHookCount() {
     + (off ? `, ${off} ${t('commonOff', 'off')}` : '');
 }
 
+/**
+ * Rules live under their own top-level storage key (RULES_KEY in
+ * background.js), not nested in `settings` — same direct-storage-read
+ * shortcut paintHookCount() above takes for webhooks, so this needs no
+ * message round trip either.
+ */
+async function paintScheduleCount() {
+  const { rules = [] } = await chrome.storage.local.get('rules');
+  const active = rules.filter((r) => r.enabled !== false && r.schedule?.enabled).length;
+  $('schedCount').textContent = t('popupSchedulesActive', '{n} active', { n: active });
+}
+
 $('stopAll').addEventListener('click', async () => {
   await send({ type: 'stopAll' });
   loadTabs();
@@ -1280,6 +1605,7 @@ async function loadCustomTones() {
   i18nApplyDom();
   applyPrefs(got.settings || {});
   await paintHookCount();
+  await paintScheduleCount();
   await paintTemplates();
   await paintProfiles();
   paintLibrary();
@@ -1310,6 +1636,7 @@ async function loadCustomTones() {
     writeForm(prof.data);
     loaded = true;
   }
+  await restoreMacroRecording();
 
   await refresh();
   ticker = setInterval(refresh, 500);
@@ -1368,4 +1695,5 @@ $('autoStartThis').addEventListener('change', async () => {
   }
 });
 
-$('openSchedules').addEventListener('click', () => chrome.runtime.openOptionsPage());
+$('openSchedules').addEventListener('click', () =>
+  chrome.tabs.create({ url: chrome.runtime.getURL('settings.html#schedules') }));
