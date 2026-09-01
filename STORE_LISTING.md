@@ -141,7 +141,7 @@ for user-specified text, notifying the user when that text appears or changes.
 
 **Permission justifications**
 
-These are the eight in `manifest.json` plus host permissions — no more, no less.
+These are the nine in `manifest.json` plus host permissions — no more, no less.
 
 `debugger`
 ```
@@ -200,6 +200,14 @@ Shows the desktop notification the user asked for when a watched page matches.
 ```
 A service worker has no AudioContext, so alert tones are synthesised in an
 offscreen document.
+```
+
+`cookies`
+```
+Used only for the optional per-job cookie rules the user configures — adding,
+editing or deleting a specific named cookie on the tab's own URL, immediately
+before or after a scheduled reload. Off by default (cookieRulesEnabled), and
+only ever acts on the tab the user has started a job on.
 ```
 
 `host permissions (<all_urls>)`
