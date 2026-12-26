@@ -242,8 +242,8 @@ async function loadRules() {
     sw.append(cb, document.createElement('span'));
     row.append(
       sw,
-      miniBtn('✎', 'Edit rule', '', () => populateRuleForm(r)),
-      miniBtn('✕', 'Delete rule', 'x', async () => {
+      miniBtn('✎', t('settingsEditRule', 'Edit rule'), '', () => populateRuleForm(r)),
+      miniBtn('✕', t('settingsDeleteRule', 'Delete rule'), 'x', async () => {
         await send({ type: 'deleteRule', id: r.id });
         if (ruleEditing === r.id) resetRuleForm();
         flashSaved();
@@ -384,7 +384,7 @@ async function loadSites() {
     ].filter(Boolean).join(' · ') || t('settingsSiteNoActions', 'no actions enabled');
 
     const row = itemRow(origin, what, true);
-    row.appendChild(miniBtn('✕', 'Forget this site', 'x', async () => {
+    row.appendChild(miniBtn('✕', t('settingsForgetSite', 'Forget this site'), 'x', async () => {
       await chrome.storage.local.remove(key);
       flashSaved();
       loadSites();
@@ -408,7 +408,7 @@ async function loadSounds() {
   for (const s of sounds) {
     const row = itemRow(s.name, `${Math.round(s.bytes / 1024)} KB`, false);
     row.append(
-      miniBtn('▶', 'Play', '', () =>
+      miniBtn('▶', t('commonPlay', 'Play'), '', () =>
         send({
           type: 'testAlert',
           cfg: {
@@ -419,7 +419,7 @@ async function loadSounds() {
         }).then((r) => {
           if (!r?.ok) $('soundNote').textContent = r?.error || t('settingsCouldNotPlay', 'Could not play that.');
         })),
-      miniBtn('✕', 'Delete', 'x', async () => {
+      miniBtn('✕', t('commonDelete', 'Delete'), 'x', async () => {
         const left = (await getSounds()).filter((x) => x.id !== s.id);
         await chrome.storage.local.set({ sounds: left });
         // Anything still pointing at the deleted sound falls back to a tone.
@@ -495,7 +495,7 @@ async function addSound(file) {
   const data = await new Promise((res, rej) => {
     const r = new FileReader();
     r.onload = () => res(r.result);
-    r.onerror = () => rej(new Error('could not read that file'));
+    r.onerror = () => rej(new Error(t('settingsFileReadFailed', 'could not read that file')));
     r.readAsDataURL(file);
   });
 
@@ -631,7 +631,7 @@ function renderWebhooks() {
 
     const sw = document.createElement('label');
     sw.className = 'sw sm';
-    sw.title = 'Enabled';
+    sw.title = t('commonEnabled', 'Enabled');
     const cb = document.createElement('input');
     cb.type = 'checkbox';
     cb.checked = h.enabled !== false;
@@ -659,7 +659,7 @@ function renderWebhooks() {
     acts.append(
       sw,
       test,
-      iconBtn(PENCIL, 'Edit', '', () => {
+      iconBtn(PENCIL, t('commonEdit', 'Edit'), '', () => {
         $('hookName').value = h.name || '';
         $('hookUrl').value = h.url || '';
         $('hookService').value = HOOK_SERVICES.includes(h.service) ? h.service : 'custom';
@@ -672,7 +672,7 @@ function renderWebhooks() {
         $('hookCancel').classList.remove('hidden');
         $('hookName').focus();
       }),
-      iconBtn(TRASH, 'Delete', 'danger', () => {
+      iconBtn(TRASH, t('commonDelete', 'Delete'), 'danger', () => {
         prefs.webhooks.splice(i, 1);
         if (editing === i) resetHookForm();
         renderWebhooks();
@@ -1019,7 +1019,7 @@ function renderTemplates() {
     const acts = document.createElement('div');
     acts.className = 'hookacts';
     acts.append(
-      iconBtn(PENCIL, 'Edit', '', () => {
+      iconBtn(PENCIL, t('commonEdit', 'Edit'), '', () => {
         $('templateName').value = tpl.name || '';
         $('templateMatchType').value = tpl.matchType || 'text';
         $('templateKeywords').value = (tpl.keywords || []).join('\n');
@@ -1028,7 +1028,7 @@ function renderTemplates() {
         $('templateCancel').classList.remove('hidden');
         $('templateName').focus();
       }),
-      iconBtn(TRASH, 'Delete', 'danger', () => {
+      iconBtn(TRASH, t('commonDelete', 'Delete'), 'danger', () => {
         prefs.keywordTemplates.splice(i, 1);
         if (editingTemplate === i) resetTemplateForm();
         renderTemplates();
@@ -1115,14 +1115,14 @@ function renderProfiles() {
     const acts = document.createElement('div');
     acts.className = 'hookacts';
     acts.append(
-      iconBtn(PENCIL, 'Rename', '', () => {
+      iconBtn(PENCIL, t('settingsRenameProfile', 'Rename'), '', () => {
         $('profileRenameInput').value = prof.name || '';
         editingProfile = i;
         $('profileRenameForm').classList.remove('hidden');
         $('profileRenameCancel').classList.remove('hidden');
         $('profileRenameInput').focus();
       }),
-      iconBtn(TRASH, 'Delete', 'danger', () => {
+      iconBtn(TRASH, t('commonDelete', 'Delete'), 'danger', () => {
         prefs.settingsProfiles.splice(i, 1);
         if (editingProfile === i) resetProfileForm();
         renderProfiles();
@@ -1228,7 +1228,7 @@ function renderScripts() {
     const acts = document.createElement('div');
     acts.className = 'hookacts';
     acts.append(
-      iconBtn(PENCIL, 'Edit', '', () => {
+      iconBtn(PENCIL, t('commonEdit', 'Edit'), '', () => {
         $('scriptName').value = script.name || '';
         $('scriptPattern').value = script.pattern || '';
         $('scriptPatternMode').value = script.patternMode === 'blacklist' ? 'blacklist' : 'whitelist';
@@ -1242,7 +1242,7 @@ function renderScripts() {
         $('scriptCancel').classList.remove('hidden');
         openScriptForm();
       }),
-      iconBtn(TRASH, 'Delete', 'danger', () => {
+      iconBtn(TRASH, t('commonDelete', 'Delete'), 'danger', () => {
         pendingDeleteIndex = i;
         $('scriptDeleteText').textContent = t(
           'settingsDeleteScriptText',

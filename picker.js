@@ -48,9 +48,10 @@
     <div class="line v"></div>
     <div class="box"></div>
     <div class="tag"></div>
-    <div class="hint">Click to set the target · Esc to cancel</div>
+    <div class="hint"></div>
   `;
 
+  root.querySelector('.hint').textContent = window.__mcrPickHint || 'Click to set the target · Esc to cancel';
   const hLine = root.querySelector('.h');
   const vLine = root.querySelector('.v');
   const box = root.querySelector('.box');

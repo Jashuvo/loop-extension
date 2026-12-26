@@ -89,7 +89,7 @@ function playTone(name, volume, repeat) {
   return at - c.currentTime;
 }
 
-async function playBuffer(id, dataUrl, volume, repeat) {
+async function playBuffer(id, dataUrl, volume, repeat, errors) {
   const c = audio();
 
   if (!decoded.has(id)) {
@@ -101,13 +101,13 @@ async function playBuffer(id, dataUrl, volume, repeat) {
     try {
       res = await fetch(dataUrl);
     } catch {
-      throw new Error('Could not reach that sound URL');
+      throw new Error(errors.unreachable);
     }
-    if (!res.ok) throw new Error(`Sound URL returned ${res.status}`);
+    if (!res.ok) throw new Error(errors.http.replace('{status}', res.status));
     try {
       decoded.set(id, await c.decodeAudioData(await res.arrayBuffer()));
     } catch {
-      throw new Error('That URL is not an audio file Chrome can play');
+      throw new Error(errors.decode);
     }
   }
 
@@ -181,9 +181,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     // A hosted file needs no `need: 'data'` round trip — the audio document can
     // fetch it itself, and playBuffer's cache keys on the URL just as happily
     // as on a sound id, so it is decoded once and replayed from memory.
-    if (tone === 'url') return playBuffer(msg.url, msg.url, volume, repeat);
+    if (tone === 'url') return playBuffer(msg.url, msg.url, volume, repeat, msg.errors);
     if (!tone.startsWith('custom:')) return playTone(tone, volume, repeat);
-    return playBuffer(tone.slice(7), msg.data, volume, repeat);
+    return playBuffer(tone.slice(7), msg.data, volume, repeat, msg.errors);
   };
 
   (async () => {

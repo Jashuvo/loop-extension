@@ -1165,7 +1165,7 @@ async function locateMatchPoint(job, keyword) {
  * pausing from the overlay's own button does not remove the very panel that
  * button lives on. See pushOverlay()'s pause handling for why that matters.
  */
-function overlayTimer(deadline, gone, position, customPos) {
+function overlayTimer(deadline, gone, position, customPos, labels) {
   const ID = '__mcr_timer';
   let el = document.getElementById(ID);
 
@@ -1227,9 +1227,9 @@ function overlayTimer(deadline, gone, position, customPos) {
       return b;
     };
     btns.append(
-      mkBtn(paused ? 'play' : 'pause', paused ? '▶' : '⏸', 'Play/pause'),
-      mkBtn('reset', '↺', 'Reset the countdown'),
-      mkBtn('stop', '✕', 'Stop'),
+      mkBtn(paused ? 'play' : 'pause', paused ? '▶' : '⏸', paused ? labels.resume : labels.pause),
+      mkBtn('reset', '↺', labels.reset),
+      mkBtn('stop', '✕', labels.stop),
     );
     el.append(text, btns);
     document.documentElement.appendChild(el);
@@ -1306,7 +1306,7 @@ function overlayTimer(deadline, gone, position, customPos) {
   const toggle = btns.firstChild;
   toggle.dataset.act = paused ? 'play' : 'pause';
   toggle.textContent = paused ? '▶' : '⏸';
-  toggle.setAttribute('aria-label', paused ? 'Play' : 'Pause');
+  toggle.setAttribute('aria-label', paused ? labels.resume : labels.pause);
 
   const paint = () => {
     const left = Math.max(0, deadline - Date.now());
@@ -1483,12 +1483,22 @@ function pushDomWatcher(job) {
   }).catch(() => {});
 }
 
+// The injected timer runs outside the worker and cannot call t() directly.
+function overlayLabels() {
+  return {
+    resume: t('commonResume', 'Resume'),
+    pause: t('commonPause', 'Pause'),
+    reset: t('bgResetTimer', 'Reset the countdown'),
+    stop: t('commonStop', 'Stop'),
+  };
+}
+
 function pushOverlay(job, remove = false) {
   if (!job.cfg.visualTimer && !remove) return;
   chrome.scripting.executeScript({
     target: { tabId: job.tabId },
     func: overlayTimer,
-    args: [job.nextReloadAt || 0, remove, job.cfg.timerPosition, job.timerCustomPos || null],
+    args: [job.nextReloadAt || 0, remove, job.cfg.timerPosition, job.timerCustomPos || null, overlayLabels()],
   }).catch(() => {});
 }
 
@@ -1917,6 +1927,11 @@ async function playAlert(cfg) {
     length: cfg.soundLength,
     seconds: cfg.soundSeconds,
     url: cfg.soundUrl,
+    errors: {
+      unreachable: t('bgSoundUnreachable', 'Could not reach that sound URL'),
+      http: t('bgSoundHttp', 'Sound URL returned {status}'),
+      decode: t('bgSoundDecode', 'That URL is not an audio file Chrome can play'),
+    },
   };
 
   if (cfg.alertTone === 'url' && !cfg.soundUrl) {
@@ -2511,8 +2526,8 @@ function xhrRefresh(opts) {
       const sel = opts.selector && opts.selector.trim();
       const target = sel ? document.querySelector(sel) : document.body;
       const source = sel ? fresh.querySelector(sel) : fresh.body;
-      if (!target) return { ok: false, error: `Selector not found on this page: ${sel}` };
-      if (!source) return { ok: false, error: sel ? `Selector not found in the fetched page: ${sel}` : 'The fetched page has no <body>' };
+      if (!target) return { ok: false, reason: 'no-target', sel };
+      if (!source) return { ok: false, reason: sel ? 'no-source' : 'no-body', sel };
       target.innerHTML = source.innerHTML;
       return { ok: true };
     });
@@ -2533,7 +2548,13 @@ async function doXhrRefresh(job) {
     out = { ok: false, error: e.message };
   }
   if (!out?.ok) {
-    job.lastError = t('bgErrXhrRefreshFailed', 'Update in place failed: {msg}', { msg: out?.error || t('bgErrUnknownError', 'unknown error') });
+    let msg = out?.error || t('bgErrUnknownError', 'unknown error');
+    switch (out?.reason) {
+      case 'no-target': msg = t('bgXhrNoTarget', 'Selector not found on this page: {sel}', { sel: out.sel }); break;
+      case 'no-source': msg = t('bgXhrNoSource', 'Selector not found in the fetched page: {sel}', { sel: out.sel }); break;
+      case 'no-body': msg = t('bgXhrNoBody', 'The fetched page has no <body>'); break;
+    }
+    job.lastError = t('bgErrXhrRefreshFailed', 'Update in place failed: {msg}', { msg });
     job.lastErrorSource = 'reload';
     return false;
   }
@@ -3746,12 +3767,12 @@ async function maybeAutoStart(tabId, url, knownRules) {
     // is there it blocks this tab silently. Clear it out rather than treating
     // it as a reason to do nothing.
     if (!existing.running) jobs.delete(tabId);
-    else return noteAutoStart(url, 'skipped', 'this tab already has a job running');
+    else return noteAutoStart(url, 'skipped', t('bgAutoAlreadyRunning', 'this tab already has a job running'));
   }
   if (!/^https?:/i.test(url || '')) return;
   if (suppressedNow(tabId)) {
     return noteAutoStart(url, 'skipped',
-      'this tab\'s job already ended (stopped, matched, or finished) — reload the page to start it again');
+      t('bgAutoEnded', 'this tab\'s job already ended (stopped, matched, or finished) — reload the page to start it again'));
   }
 
   const rules = knownRules || await getRules();
@@ -3768,25 +3789,25 @@ async function maybeAutoStart(tabId, url, knownRules) {
   // A rule carries its own settings; a bare Autostart URL uses whatever that
   // site was last configured with.
   let cfg = rule?.cfg;
-  let via = rule ? `rule "${rule.pattern}"` : '';
+  let via = rule ? t('bgAutoRule', 'rule "{pattern}"', { pattern: rule.pattern }) : '';
   if (!cfg && autoStartHit(url)) {
     if (!prefs.refreshOnUrlOpen) {
       return noteAutoStart(url, 'off',
-        'the URL is on the Autostart list, but "Refresh on URL opening" is switched off');
+        t('bgAutoOff', 'the URL is on the Autostart list, but "Refresh on URL opening" is switched off'));
     }
     cfg = await loadProfile(url);
-    via = 'the Autostart list';
+    via = t('bgAutoList', 'the Autostart list');
   }
   if (!cfg) {
     const outOfHours = rules.find((r) => ruleMatches(r, url));
     return noteAutoStart(url, 'no match', outOfHours
-      ? `rule "${outOfHours.pattern}" matches but is outside its schedule`
-      : 'no rule and no Autostart entry matches this URL');
+      ? t('bgAutoOutside', 'rule "{pattern}" matches but is outside its schedule', { pattern: outOfHours.pattern })
+      : t('bgAutoNoMatch', 'no rule and no Autostart entry matches this URL'));
   }
 
   try {
     await startJob(tabId, { ...cfg }, { auto: true });
-    noteAutoStart(url, 'started', `via ${via}`);
+    noteAutoStart(url, 'started', t('bgAutoVia', 'via {via}', { via }));
   } catch (e) {
     // Overwhelmingly this is "nothing is switched on for this site" — the
     // profile it loaded has reload, click and watch all off, so there is
@@ -4540,8 +4561,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           // the destination field in the isolated world for it to read.
           await chrome.scripting.executeScript({
             target: { tabId: msg.tabId },
-            func: (f) => { window.__mcrPickField = f; },
-            args: [msg.forField || 'click'],
+            func: (field, hint) => {
+              window.__mcrPickField = field;
+              window.__mcrPickHint = hint;
+            },
+            args: [msg.forField || 'click', t('bgPickHint', 'Click to set the target · Esc to cancel')],
           });
           await chrome.scripting.executeScript({
             target: { tabId: msg.tabId },
@@ -4766,7 +4790,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
               chrome.scripting.executeScript({
                 target: { tabId },
                 func: overlayTimer,
-                args: [frozenAt, 'paused', job.cfg.timerPosition, job.timerCustomPos || null],
+                args: [frozenAt, 'paused', job.cfg.timerPosition, job.timerCustomPos || null, overlayLabels()],
               }).catch(() => {});
             }
           } else if (msg.action === 'reset') {

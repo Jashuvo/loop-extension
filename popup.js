@@ -385,7 +385,9 @@ function macroStepLabel(s) {
       ? t('popupMsSummaryKeypressIn', 'Press {key} in {sel}', { key: s.key, sel: s.selector })
       : t('popupMsSummaryKeypress', 'Press {key}', { key: s.key });
     case 'scroll': return s.to
-      ? t('popupMsSummaryScrollTo', 'Scroll to {to}', { to: s.to })
+      ? t('popupMsSummaryScrollTo', 'Scroll to {to}', {
+        to: s.to === 'top' ? t('popupMsTop', 'top') : t('popupMsBottom', 'bottom'),
+      })
       : t('popupMsSummaryScrollSel', 'Scroll to {sel}', { sel: s.selector });
     case 'wait': return t('popupMsSummaryWait', 'Wait {ms}ms', { ms: s.ms });
     case 'waitFor': return t('popupMsSummaryWaitFor', 'Wait for {sel}', { sel: s.selector });
@@ -1497,8 +1499,8 @@ function paintLibrary() {
   EXPRESSION_LIBRARY.forEach((entry, i) => {
     const opt = document.createElement('option');
     opt.value = String(i);
-    opt.textContent = entry.name;
-    opt.title = entry.hint || '';
+    opt.textContent = t(entry.i18nKey, entry.name);
+    opt.title = t(entry.i18nKey + 'Hint', entry.hint || '');
     sel.appendChild(opt);
   });
 }
@@ -1665,9 +1667,7 @@ async function paintAutoStartWhy() {
   const when = new Date(mine.at).toLocaleTimeString();
   el.textContent = mine.outcome === 'started'
     ? t('popupLastCheckedStarted', 'Last checked {when}: started.', { when })
-    // mine.detail comes from the autostart log in background.js and stays
-    // English for now — see CLAUDE.md's autoStartLog note; it is diagnostic
-    // text for a power-user feature, not yet part of this translation pass.
+    // The worker records the detail in the language active at decision time.
     : t('popupLastCheckedNotStarted', 'Last checked {when}: did not start — {detail}',
       { when, detail: mine.detail });
   el.classList.toggle('warn', mine.outcome !== 'started');
