@@ -29,7 +29,7 @@
           <svg viewBox="0 0 24 24" class="ctaico stop" aria-hidden="true">
             <rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" />
           </svg>
-          <span id="toggleLabel">Start</span>
+          <span id="toggleLabel" data-i18n="popupStart">Start</span>
         </button>
         <button type="button" id="pause" class="iconbtn hidden" title="Pause" data-i18n-title="popupPauseTitle">
           <svg viewBox="0 0 24 24" aria-hidden="true" class="pico bars">
@@ -230,7 +230,7 @@
         <div><b id="statReloads">0</b><span data-i18n="popupStatReloads">reloads</span></div>
         <div><b id="statClicks">0</b><span data-i18n="popupStatClicks">clicks</span></div>
         <div><b id="statMatches">0</b><span data-i18n="popupStatMatches">matches</span></div>
-        <div><b id="statNext">—</b><span id="statNextLabel">next</span></div>
+        <div><b id="statNext">—</b><span id="statNextLabel" data-i18n="popupNext">next</span></div>
       </div>
 
       <div id="rateNudge" class="ratenudge hidden">
@@ -385,7 +385,7 @@
             </div>
             <div class="postxt">
               <div class="lbl" data-i18n="popupPosition">Position</div>
-              <div class="posname" id="posName">Bottom right</div>
+              <div class="posname" id="posName" data-i18n="popupBottomRight">Bottom right</div>
             </div>
           </div>
           </div>
@@ -411,7 +411,7 @@
               stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path
               d="M3 7h5l8 10h5M16 3l4 4-4 4M3 17h5l2-2.5M14 9.5L16 7h4M16 21l4-4"/></svg></div>
             <div class="otxt"><b data-i18n="popupUrlChanges">If the URL changes</b>
-              <span id="urlModeNote">Keeps reloading wherever the page ends up</span></div>
+              <span id="urlModeNote" data-i18n="popupUrlModeFollow">Keeps reloading wherever the page ends up</span></div>
           </div>
           <div class="osub col nodivider">
             <div class="seg" data-group="urlMode">
@@ -453,7 +453,7 @@
               fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle
               cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/></svg></div>
             <div class="otxt"><b data-i18n="popupWholeSite">Use for the whole site</b>
-              <span id="scopeNote">Off: these settings apply to this page only</span></div>
+              <span id="scopeNote" data-i18n="popupWholeSiteNote">Off: these settings apply to this page only</span></div>
             <label class="sw"><input type="checkbox" id="scopeSite" /><span></span></label>
           </div>
           <div class="ostack">
@@ -461,7 +461,7 @@
               <div class="oico"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.5-1.5"
                 fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
               <div class="otxt"><b data-i18n="popupAutostartThisPage">Autostart this page</b>
-                <span id="autoStartNote">Start by itself whenever this URL opens</span></div>
+                <span id="autoStartNote" data-i18n="popupAutoStartNote">Start by itself whenever this URL opens</span></div>
               <label class="sw"><input type="checkbox" id="autoStartThis" /><span></span></label>
             </div>
             <div class="osub why hidden" id="autoStartWhy"></div>
@@ -525,7 +525,7 @@
         <div class="card">
           <div class="secthead">
             <span class="lbl" data-i18n="popupSchedules">Schedules</span>
-            <span class="pill" id="schedCount">0 active</span>
+            <span class="pill" id="schedCount" data-i18n="popupNoActiveSchedules">0 active</span>
           </div>
           <p class="note" data-i18n="popupSchedulesNote">Run automatically at chosen times on selected days.
             Schedules attach to autostart rules — manage them in Settings.</p>
@@ -775,7 +775,7 @@
               d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path
               d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></div>
             <div class="otxt"><b data-i18n="popupSendWebhooks">Send webhook alerts</b>
-              <span id="hookCount">POST to the endpoints set up in Settings</span></div>
+              <span id="hookCount" data-i18n="popupHookNote">POST to the endpoints set up in Settings</span></div>
             <button type="button" id="openHooks" class="pill link" data-i18n="popupWebhooksLink">Webhooks</button>
             <label class="sw"><input type="checkbox" id="webhookEnabled" /><span></span></label>
           </div>
